@@ -3,6 +3,7 @@ package com.lzqlove.jiaowu;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.http.SslCertificate;
@@ -11,7 +12,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebResourceRequest;
@@ -143,6 +147,7 @@ public class SsoLoginActivity extends Activity {
                 getIntent().getIntExtra(EXTRA_TIMEOUT_MS, DEFAULT_SILENT_TIMEOUT_MS),
                 MIN_SILENT_TIMEOUT_MS), MAX_SILENT_TIMEOUT_MS);
         super.onCreate(savedInstanceState);
+        if (silent) applySilentWindow();
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -231,6 +236,27 @@ public class SsoLoginActivity extends Activity {
                     .apply();
         }
         startSso();
+    }
+
+    /**
+     * 静默换票期间用户不应看到任何变化：系统栏保持透明并沿用主界面的浅色图标，
+     * 窗口同时不接收焦点与触摸，保证换票的几秒里主界面看起来和用起来都正常。
+     */
+    private void applySilentWindow() {
+        Window window = getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS
+                | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        // 透明系统栏背后是窗口底色，跟随系统夜间模式：深色底用浅色图标，浅色底用深色图标
+        int nightMode = getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK;
+        window.getDecorView().setSystemUiVisibility(
+                nightMode == Configuration.UI_MODE_NIGHT_YES
+                        ? 0
+                        : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                                | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
     }
 
     /**

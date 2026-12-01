@@ -8,14 +8,14 @@
       <button
         v-if="selectedWeek !== currentWeek"
         class="back-week"
-        @click="selectedWeek = currentWeek"
+        @click="backToCurrentWeek"
       >
         回到本周
       </button>
     </header>
 
     <div v-if="hasSchedule" class="week-bar card">
-      <button class="week-btn" aria-label="上一周" @click="changeWeek(-1)">
+      <button class="week-btn" aria-label="上一周" @click="changeWeekBy(-1)">
         <AppIcon name="chevron-left" />
       </button>
       <button
@@ -43,7 +43,7 @@
         </span>
         <span class="tiny">{{ weekRange }}</span>
       </button>
-      <button class="week-btn" aria-label="下一周" @click="changeWeek(1)">
+      <button class="week-btn" aria-label="下一周" @click="changeWeekBy(1)">
         <AppIcon name="chevron-right" />
       </button>
     </div>
@@ -169,6 +169,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAcademicStore } from '../stores/academic'
 import { useChangesStore } from '../stores/changes'
 import { useScheduleSettingsStore } from '../stores/scheduleSettings'
+import { lastNavigation } from '../utils/navDirection'
 import { useUiStore } from '../stores/ui'
 import { getWeekday } from '../utils/date'
 import { readableTextColor } from '../utils/color'
@@ -191,12 +192,24 @@ let clockTimer = null
 const todayWeekday = computed(() => getWeekday(now.value))
 const weekPickerOpen = ref(false)
 
-// 深链 ?week= 优先；否则沿用本次会话上次查看的周次。返回 0 表示无偏好。
-function preferredWeek() {
+// 只有从课程详情返回（popstate）时才恢复上次查看的周次；从底部 Tab 打开课表落回本周。
+function cameFromCourseDetail() {
+  const nav = lastNavigation()
+  return nav.viaPop && nav.fromName === 'course-detail' && nav.toName === 'schedule'
+}
+
+// 本次进入课表的显式周次偏好（深链 ?week= 或从课程详情返回）；0 表示没有。
+function weekPreference() {
   const queryWeek = Number(route.query.week)
   if (Number.isInteger(queryWeek) && queryWeek > 0) return queryWeek
-  return scheduleSettings.viewWeek > 0 ? scheduleSettings.viewWeek : 0
+  if (cameFromCourseDetail() && scheduleSettings.viewWeek > 0) {
+    return scheduleSettings.viewWeek
+  }
+  return 0
 }
+
+const pinnedWeek = weekPreference()
+let weekTouched = pinnedWeek > 0
 
 const {
   weekdayLabels,
@@ -206,14 +219,27 @@ const {
   weekRange,
   dayDates,
   visibleSessions,
-  applyInitialWeek,
   changeWeek,
   selectWeek: applyWeek
-} = useScheduleGrid({ schedule, currentTerm, now, initialWeek: preferredWeek() || 1 })
+} = useScheduleGrid({ schedule, currentTerm, now, initialWeek: pinnedWeek || 1 })
 
-// 从课程详情返回时恢复上次查看的周次；没有偏好时落在当前周
-function resolveInitialWeek() {
-  return preferredWeek() || currentWeek.value
+// 学期/课表就绪后自动落到本周；用户手动翻过周次后不再自动跟随
+watch(
+  currentWeek,
+  (week) => {
+    if (!weekTouched) selectedWeek.value = week
+  },
+  { immediate: true }
+)
+
+function changeWeekBy(step) {
+  weekTouched = true
+  changeWeek(step)
+}
+
+function backToCurrentWeek() {
+  weekTouched = false
+  selectedWeek.value = currentWeek.value
 }
 
 watch(selectedWeek, (week) => scheduleSettings.setViewWeek(week))
@@ -281,6 +307,7 @@ function closeWeekPicker() {
 }
 
 function selectWeek(week) {
+  weekTouched = true
   applyWeek(week)
   closeWeekPicker()
 }
@@ -307,7 +334,6 @@ onMounted(async () => {
   }, 60 * 1000)
   await Promise.all([academic.initTerms(), changes.init()])
   if (!schedule.value) await academic.loadSchedule(currentTerm.value)
-  applyInitialWeek(resolveInitialWeek())
 })
 
 onUnmounted(() => {

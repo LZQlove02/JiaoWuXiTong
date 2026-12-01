@@ -1,29 +1,32 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { recordNavigation } from '../utils/navDirection'
+// 首屏与四个 Tab 直接打包；其余页面按路由懒加载，减小冷启动需要解析的 JS/CSS
 import Home from '../views/Home.vue'
 import Schedule from '../views/Schedule.vue'
 import Grades from '../views/Grades.vue'
 import Profile from '../views/Profile.vue'
 import Login from '../views/Login.vue'
-import Notices from '../views/Notices.vue'
-import PortalNoticeDetail from '../views/PortalNoticeDetail.vue'
-import Messages from '../views/Messages.vue'
-import ArticleDetail from '../views/ArticleDetail.vue'
-import CourseDetail from '../views/CourseDetail.vue'
-import Guide from '../views/Guide.vue'
-import Calendar from '../views/Calendar.vue'
-import Evaluation from '../views/Evaluation.vue'
-import CourseSelection from '../views/CourseSelection.vue'
-import ScheduleSettings from '../views/ScheduleSettings.vue'
-import ReminderSettings from '../views/ReminderSettings.vue'
-import AccountSettings from '../views/AccountSettings.vue'
-import AppSettings from '../views/AppSettings.vue'
-import Changes from '../views/Changes.vue'
-import Tutorial from '../views/Tutorial.vue'
-import About from '../views/About.vue'
-import Privacy from '../views/Privacy.vue'
-import OpenSource from '../views/OpenSource.vue'
-import Feedback from '../views/Feedback.vue'
+
+const Notices = () => import('../views/Notices.vue')
+const PortalNoticeDetail = () => import('../views/PortalNoticeDetail.vue')
+const Messages = () => import('../views/Messages.vue')
+const ArticleDetail = () => import('../views/ArticleDetail.vue')
+const CourseDetail = () => import('../views/CourseDetail.vue')
+const Guide = () => import('../views/Guide.vue')
+const Calendar = () => import('../views/Calendar.vue')
+const Evaluation = () => import('../views/Evaluation.vue')
+const CourseSelection = () => import('../views/CourseSelection.vue')
+const ScheduleSettings = () => import('../views/ScheduleSettings.vue')
+const ReminderSettings = () => import('../views/ReminderSettings.vue')
+const AccountSettings = () => import('../views/AccountSettings.vue')
+const AppSettings = () => import('../views/AppSettings.vue')
+const Changes = () => import('../views/Changes.vue')
+const Tutorial = () => import('../views/Tutorial.vue')
+const About = () => import('../views/About.vue')
+const Privacy = () => import('../views/Privacy.vue')
+const OpenSource = () => import('../views/OpenSource.vue')
+const Feedback = () => import('../views/Feedback.vue')
 
 const routes = [
   { path: '/login', name: 'login', component: Login, meta: { public: true } },
@@ -130,6 +133,10 @@ const routes = [
 const router = createRouter({
   history: createWebHashHistory(),
   routes
+})
+
+router.afterEach((to, from, failure) => {
+  recordNavigation(to, from, failure)
 })
 
 router.beforeEach(async (to) => {
