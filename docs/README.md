@@ -13,6 +13,7 @@
 | 阶段二修复记录与验证报告 | [reports/阶段二修复记录与验证报告-20261201.md](reports/阶段二修复记录与验证报告-20261201.md) | A5、A6、B1-B6、minSdk 兼容修复与验证结果 |
 | 阶段三修复记录与验证报告 | [reports/阶段三修复记录与验证报告-20261201.md](reports/阶段三修复记录与验证报告-20261201.md) | B7/B8、C1/C3/C6/C7/C8 与 Release 符号化验证 |
 | 本地缓存加密评估 | [reports/本地缓存加密评估-20261201.md](reports/本地缓存加密评估-20261201.md) | C5 威胁模型、现有保护与是否迁移的取舍结论 |
+| 全面审查报告 | [reports/全面审查报告-20261201.md](reports/全面审查报告-20261201.md) | 当前代码/文档/方案的整改状态、新发现问题与发布前阻塞项 |
 | 保持登录方案 | [superpowers/specs/2026-11-24-keep-alive-design.md](superpowers/specs/2026-11-24-keep-alive-design.md) | 保活现状权威版：状态机、判定表、失效先换票、30 分钟/3 小时退避、失败矩阵、排障与决策点（已实现，含 2.2.3 后台换票） |
 | 登录态保持方案 | [superpowers/specs/2026-11-09-session-resilience-design.md](superpowers/specs/2026-11-09-session-resilience-design.md) | 静默重登、失效保留缓存、前台补保活与可观测（已实现：P0 与可观测已落地，2.2.3 补上前台补保活） |
 | 设计规格 | [superpowers/specs/](superpowers/specs/) | 按功能拆分的实现规格（首启免责声明、课表变更提醒、更新检查与反馈等） |

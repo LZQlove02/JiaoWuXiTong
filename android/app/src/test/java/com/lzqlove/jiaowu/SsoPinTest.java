@@ -10,6 +10,8 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Base64;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -29,13 +31,21 @@ public class SsoPinTest {
         Matcher matcher = Pattern
                 .compile("<pin\\s+digest=\"SHA-256\"\\s*>\\s*([^<]+?)\\s*</pin>")
                 .matcher(content);
-        assertTrue("network_security_config.xml 中缺少 SHA-256 pin", matcher.find());
+        Set<String> pins = new HashSet<>();
+        while (matcher.find()) {
+            pins.add(toHex(Base64.getDecoder().decode(matcher.group(1).trim())));
+        }
+        assertFalse("network_security_config.xml 中缺少 SHA-256 pin", pins.isEmpty());
 
-        byte[] digest = Base64.getDecoder().decode(matcher.group(1).trim());
-        assertEquals(
-                "SsoPin 与 network_security_config 的 SPKI 指纹不一致",
-                toHex(digest),
-                SsoPin.SPKI_SHA256);
+        // 允许轮换期同时配置旧/新 pin：主 pin 与已配置的备用 pin 都必须出现在 XML 中
+        assertTrue(
+                "SsoPin 主指纹不在 network_security_config.xml 的 pin-set 中",
+                pins.contains(SsoPin.SPKI_SHA256));
+        if (!SsoPin.SPKI_SHA256_BACKUP.isEmpty()) {
+            assertTrue(
+                    "SsoPin 备用指纹不在 network_security_config.xml 的 pin-set 中",
+                    pins.contains(SsoPin.SPKI_SHA256_BACKUP));
+        }
     }
 
     @Test
