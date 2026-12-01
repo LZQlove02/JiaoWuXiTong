@@ -401,12 +401,12 @@ public class SsoLoginActivity extends Activity {
             blockSsl(handler, "证书已过期", "统一认证服务器证书不在有效期内，已停止登录。请检查系统时间后重试。");
             return;
         }
-        if (SsoPin.SHA256.equals(info.sha256)) {
+        if (SsoPin.SPKI_SHA256.equals(info.sha256)) {
             handler.proceed();
             return;
         }
         blockSsl(handler, "证书指纹不一致",
-                info.describe() + "\n\n内置指纹：\n" + SsoPin.SHA256
+                info.describe() + "\n\n内置指纹：\n" + SsoPin.SPKI_SHA256
                         + "\n\n证书可能已变更或被篡改，已阻止登录。请更新 App 后再试。");
     }
 
@@ -443,7 +443,7 @@ public class SsoLoginActivity extends Activity {
                     parsed.getIssuerX500Principal().getName(),
                     parsed.getNotBefore().toString(),
                     parsed.getNotAfter().toString(),
-                    SsoPin.sha256(parsed.getEncoded()));
+                    SsoPin.spkiSha256(parsed));
         } catch (Exception error) {
             return null;
         }
@@ -468,7 +468,7 @@ public class SsoLoginActivity extends Activity {
             return "主题：" + subject
                     + "\n颁发者：" + issuer
                     + "\n有效期：" + notBefore + " - " + notAfter
-                    + "\nSHA-256：" + sha256;
+                    + "\n公钥指纹（SPKI SHA-256）：" + sha256;
         }
     }
 

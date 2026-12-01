@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 
-// 原生侧实现见 android/app/src/main/java/com/lzpu/jwxt/change/ScheduleChangeBridge.java
+// 原生侧实现见 android/app/src/main/java/com/lzqlove/jiaowu/change/ScheduleChangeBridge.java
 export const ScheduleChange = registerPlugin('ScheduleChange')
 
 export function scheduleChangeAvailable() {

@@ -45,10 +45,10 @@ public final class SsoSilentRenewer {
                     + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
     private static final int MAX_HOPS = 8;
     /**
-     * 广播接收器的 goAsync 建议窗口约 10 秒：保活检查最长 9 秒，续期最多只留 6 秒。
+     * 广播接收器的 goAsync 建议窗口约 10 秒：保活检查最多 4 秒，续期也只留 4 秒。
      * CAS 换票正常只需 1–2 跳，这个上限只用于兜住异常跳转链。
      */
-    private static final long DEADLINE_MS = 6000;
+    private static final long DEADLINE_MS = 4000;
 
     /** 串行化整个换票事务：闹钟、回前台补保活可能同时触发，不能各自轮换票据。 */
     private static final Object RENEW_LOCK = new Object();
@@ -101,7 +101,8 @@ public final class SsoSilentRenewer {
         if (current == null) return fail("bad-login-url");
         long deadline = System.currentTimeMillis() + DEADLINE_MS;
         for (int hop = 0; hop < MAX_HOPS; hop += 1) {
-            if (System.currentTimeMillis() > deadline) return fail("deadline");
+            long remaining = deadline - System.currentTimeMillis();
+            if (remaining <= 0) return fail("deadline");
             HttpUrl requestUrl = useHttps(current);
             if (!"https".equals(requestUrl.scheme())) return fail("scheme");
             String host = requestUrl.host();
@@ -113,7 +114,11 @@ public final class SsoSilentRenewer {
                     .header("Cache-Control", "no-cache");
             String cookieHeader = cookieHeader(AUTH_HOST.equals(host) ? authCookies : zfjwCookies);
             if (!cookieHeader.isEmpty()) builder.header("Cookie", cookieHeader);
-            OkHttpClient client = AUTH_HOST.equals(host) ? AUTH_CLIENT : ZFJW_CLIENT;
+            OkHttpClient baseClient = AUTH_HOST.equals(host) ? AUTH_CLIENT : ZFJW_CLIENT;
+            // 单次请求不得超过剩余预算，避免循环入口判断被一次慢请求绕过
+            OkHttpClient client = baseClient.newBuilder()
+                    .callTimeout(remaining, TimeUnit.MILLISECONDS)
+                    .build();
             try (Response response = client.newCall(builder.build()).execute()) {
                 int code = response.code();
                 // 只记录主机与路径；jsessionid 之类的矩阵参数不进日志
@@ -322,9 +327,9 @@ public final class SsoSilentRenewer {
 
     private static OkHttpClient.Builder baseClient() {
         return new OkHttpClient.Builder()
-                .connectTimeout(4, TimeUnit.SECONDS)
-                .readTimeout(4, TimeUnit.SECONDS)
-                .callTimeout(5, TimeUnit.SECONDS)
+                .connectTimeout(2500, TimeUnit.MILLISECONDS)
+                .readTimeout(3000, TimeUnit.MILLISECONDS)
+                .callTimeout(4000, TimeUnit.MILLISECONDS)
                 .followRedirects(false)
                 .followSslRedirects(false);
     }

@@ -29,7 +29,8 @@ public class MainActivity extends BridgeActivity {
         GradeAlertNotifier.ensureChannel(this);
         PortalAlertNotifier.ensureChannel(this);
         ScheduleCheckScheduler.scheduleAll(this);
-        SessionKeepAliveScheduler.resumeIfEnabled(this);
+        // 普通启动不清失效退避；登录/换票成功由原生登录插件调用 resumeIfEnabled
+        SessionKeepAliveScheduler.resumeOnLaunch(this);
         applySystemFontScale();
     }
 
@@ -42,7 +43,8 @@ public class MainActivity extends BridgeActivity {
             WebView webView = getBridge() == null ? null : getBridge().getWebView();
             if (webView == null) return;
             float scale = getResources().getConfiguration().fontScale;
-            float clamped = Math.min(Math.max(scale, 0.85f), 1.5f);
+            // 尊重系统给的小字号，只限制上限，避免课表网格在大字体下溢出
+            float clamped = scale > 0f ? Math.min(scale, 1.5f) : 1f;
             webView.getSettings().setTextZoom(Math.round(clamped * 100));
         } catch (RuntimeException error) {
             // WebView 未就绪时忽略，使用系统默认缩放

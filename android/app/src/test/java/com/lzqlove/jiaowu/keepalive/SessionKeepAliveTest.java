@@ -38,6 +38,12 @@ public class SessionKeepAliveTest {
     }
 
     @Test
+    public void checkAndRenewFitInBroadcastWindow() {
+        // 检查 + 换票总预算必须留在 goAsync 约 10 秒的建议窗口内
+        assertTrue(SessionKeepAliveService.MAX_BACKGROUND_WORK_MS <= 10_000L);
+    }
+
+    @Test
     public void schedulesNextTriggerThirtyMinutesLater() {
         long now = 1762056000000L;
         assertEquals(now + 30L * 60 * 1000, SessionKeepAliveScheduler.nextTrigger(now));

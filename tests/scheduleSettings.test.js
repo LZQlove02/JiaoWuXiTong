@@ -142,3 +142,22 @@ describe('课表时间设置：store', () => {
     })
   })
 })
+
+describe('课表查看周次', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+  })
+
+  it('只保留正整数周次，非法值回到 0', () => {
+    const store = useScheduleSettingsStore()
+    store.setViewWeek(12)
+    expect(store.viewWeek).toBe(12)
+    store.setViewWeek('3')
+    expect(store.viewWeek).toBe(3)
+    store.setViewWeek(-1)
+    expect(store.viewWeek).toBe(0)
+    store.setViewWeek('bad')
+    expect(store.viewWeek).toBe(0)
+  })
+})

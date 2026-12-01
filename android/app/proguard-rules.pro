@@ -24,10 +24,6 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# 保留行号与源文件名，Release 崩溃栈才能配合 mapping 还原到具体代码位置
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

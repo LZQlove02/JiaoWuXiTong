@@ -18,7 +18,8 @@ public class ScheduleCheckReceiver extends BroadcastReceiver {
         final Context app = context.getApplicationContext();
         final int slot = intent == null ? 0 : intent.getIntExtra(EXTRA_SLOT, 0);
         if (slot >= ScheduleCheckScheduler.SLOT_MORNING && slot <= ScheduleCheckScheduler.SLOT_NOON) {
-            ScheduleCheckScheduler.scheduleSlot(app, slot);
+            // 本次闹钟已触发，强制排下一天，避免查询到尚未清理的旧 PendingIntent 而漏排
+            ScheduleCheckScheduler.scheduleSlot(app, slot, true);
         }
         final PendingResult pending = goAsync();
         new Thread(new Runnable() {

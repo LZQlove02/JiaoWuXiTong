@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { buildFeedbackMailto } from '../utils/feedback'
 
-// 原生实现见 android/app/src/main/java/com/lzpu/jwxt/SupportBridgePlugin.java
+// 原生实现见 android/app/src/main/java/com/lzqlove/jiaowu/SupportBridgePlugin.java
 export const SupportBridge = registerPlugin('SupportBridge')
 
 const REPO = 'LZQlove02/JiaoWuXiTong'
@@ -96,6 +96,12 @@ export async function getLastCrash() {
     return SupportBridge.getLastCrash()
   }
   return { found: false, summary: '' }
+}
+
+// 写入前端错误摘要；只写本机私有目录，不联网
+export async function saveJsError(summary) {
+  if (!supportAvailable()) return { saved: false }
+  return SupportBridge.saveJsError({ summary })
 }
 
 export async function clearCrashLog() {

@@ -37,12 +37,15 @@ public final class SessionKeepAliveService {
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                     + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
     private static final int MAX_REDIRECTS = 4;
-    private static final long DEADLINE_MS = 9000;
+    /** 检查与换票各留 4 秒，总计不超过广播 goAsync 约 10 秒的窗口。 */
+    private static final long DEADLINE_MS = 4000L;
+    private static final long RENEW_BUDGET_MS = 4000L;
+    static final long MAX_BACKGROUND_WORK_MS = DEADLINE_MS + RENEW_BUDGET_MS;
 
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(6, TimeUnit.SECONDS)
-            .callTimeout(8, TimeUnit.SECONDS)
+            .connectTimeout(2500, TimeUnit.MILLISECONDS)
+            .readTimeout(3000, TimeUnit.MILLISECONDS)
+            .callTimeout(4000, TimeUnit.MILLISECONDS)
             .followRedirects(false)
             .followSslRedirects(false)
             .build();
@@ -60,23 +63,23 @@ public final class SessionKeepAliveService {
     }
 
     static Result checkNow(Context context) {
-        // 先记开始时间：一次请求最长约 9 秒，记录「发起检查」的时刻更符合展示语义
+        // 先记开始时间：一次请求最长约 4 秒，记录「发起检查」的时刻更符合展示语义
         long checkedAt = System.currentTimeMillis();
         Result result = runCheck(context);
+        // 先落盘检查结果：即使换票中途进程被回收，本次结果也不会丢失
+        SessionKeepAliveStore.recordCheckResult(context, checkedAt, result.name());
         if (result == Result.EXPIRED && AuthCookieStore.hasStoredCookie(context)) {
             // 失效不等于没救：统一认证票据还在的话，先用它换一份新会话。
-            // 换票成功时 renew 已经拿到教务首页 200 与新的会话 Cookie，这里不再二次查询：
-            // goAsync 建议窗口约 10 秒，检查最长 9 秒、换票最长 6 秒，最坏约 15 秒；
-            // 并发由 SsoSilentRenewer 内部串行化，真的超时被杀也只是本次未记结果，下次重试。
+            // 换票成功时 renew 已经拿到教务首页 200 与新的会话 Cookie，这里不再二次查询。
+            // 检查与换票各 4 秒，总计 8 秒，落在 goAsync 建议窗口内。
             SsoSilentRenewer.Result renewed = SsoSilentRenewer.renew(context);
             DebugLog.i("JiaowuKeepAlive", "静默续期 " + renewed);
             if (renewed == SsoSilentRenewer.Result.OK) {
                 result = Result.ALIVE;
+                // 换票成功要把 EXPIRED 写入的 3 小时退避恢复为 30 分钟
+                SessionKeepAliveStore.recordCheckResult(context, checkedAt, result.name());
             }
         }
-        // 统一在出口记账：Cookie 为空、网络异常、正常判定等所有返回分支都不会漏记，
-        // 以后新增分支也不需要再改这里
-        SessionKeepAliveStore.recordCheckResult(context, checkedAt, result.name());
         return result;
     }
 
@@ -135,7 +138,8 @@ public final class SessionKeepAliveService {
         boolean usePost = true;
         long deadline = System.currentTimeMillis() + DEADLINE_MS;
         for (int hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-            if (System.currentTimeMillis() > deadline) return Result.FAILED;
+            long remaining = deadline - System.currentTimeMillis();
+            if (remaining <= 0) return Result.FAILED;
             try {
                 HttpPolicy.AUTH.check(current);
             } catch (IOException blocked) {
@@ -151,7 +155,11 @@ public final class SessionKeepAliveService {
             } else {
                 builder.get();
             }
-            try (Response response = CLIENT.newCall(builder.build()).execute()) {
+            // 用剩余预算覆盖 callTimeout：仅靠循环入口判断，单次请求仍可能越过 deadline
+            OkHttpClient client = CLIENT.newBuilder()
+                    .callTimeout(remaining, TimeUnit.MILLISECONDS)
+                    .build();
+            try (Response response = client.newCall(builder.build()).execute()) {
                 int code = response.code();
                 if (isRedirect(code)) {
                     String location = response.header("Location");

@@ -143,16 +143,16 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAcademicStore } from '../stores/academic'
 import { useChangesStore } from '../stores/changes'
 import { useScheduleSettingsStore } from '../stores/scheduleSettings'
 import { useUiStore } from '../stores/ui'
 import { WEEKDAY_LABELS, formatDate, getWeekNumber, getWeekday, termWeekStart } from '../utils/date'
-import { buildChangeMarks, markOf } from '../utils/changeMarks'
 import { changeMeta } from '../utils/changeLabels'
+import { useChangeMarks } from '../composables/useChangeMarks'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 
@@ -161,6 +161,7 @@ const changes = useChangesStore()
 const scheduleSettings = useScheduleSettingsStore()
 const ui = useUiStore()
 const router = useRouter()
+const route = useRoute()
 const { schedule, currentTerm, scheduleLoading, errors } = storeToRefs(academic)
 
 const weekdayLabels = WEEKDAY_LABELS.map((item) => `周${item}`)
@@ -174,6 +175,16 @@ const currentWeek = computed(() =>
 )
 const selectedWeek = ref(1)
 const weekPickerOpen = ref(false)
+
+// 从课程详情返回时恢复上次查看的周次；深链可用 ?week= 指定
+function resolveInitialWeek() {
+  const queryWeek = Number(route.query.week)
+  if (Number.isInteger(queryWeek) && queryWeek > 0) return queryWeek
+  if (scheduleSettings.viewWeek > 0) return scheduleSettings.viewWeek
+  return currentWeek.value
+}
+
+watch(selectedWeek, (week) => scheduleSettings.setViewWeek(week))
 
 // 课表可能排到 20 周以上；至少保留 20 周，避免最后几周无法选择
 const maxWeek = computed(() => {
@@ -210,16 +221,15 @@ const visibleSessions = computed(() => {
 
 const hasSchedule = computed(() => Boolean(schedule.value?.sessions?.length))
 
-const changeMarks = computed(() => buildChangeMarks(changes.entries))
-const showChangeMarks = computed(() => selectedWeek.value === currentWeek.value)
-const occupiedSlots = computed(
-  () => new Set(visibleSessions.value.map((item) => `${item.weekday}-${item.startSection}`))
-)
-const changeGhosts = computed(() => {
-  if (!showChangeMarks.value) return []
-  return changeMarks.value.ghosts.filter(
-    (entry) => entry.from && !occupiedSlots.value.has(`${entry.from.weekday}-${entry.from.startSection}`)
-  )
+const {
+  ghosts: changeGhosts,
+  hasMarks: hasChangeMarks,
+  markOfItem: changeMarkOf
+} = useChangeMarks({
+  entries: toRef(changes, 'entries'),
+  selectedWeek,
+  currentWeek,
+  visibleSessions
 })
 const maxUsedSection = computed(() => {
   const sessionEnds = visibleSessions.value.map((item) => Number(item.endSection) || 0)
@@ -231,16 +241,6 @@ const totalSections = computed(() => scheduleSettings.visibleRows(maxUsedSection
 function sectionStart(section) {
   return scheduleSettings.timeFor(section).start || '--:--'
 }
-const hasChangeMarks = computed(
-  () => showChangeMarks.value
-    && (Object.keys(changeMarks.value.marks).length > 0 || changeGhosts.value.length > 0)
-)
-
-function changeMarkOf(item) {
-  if (!showChangeMarks.value) return ''
-  return markOf(changeMarks.value.marks, item)
-}
-
 function changeMarkLabel(type) {
   return changeMeta(type).mark
 }
@@ -257,14 +257,18 @@ function emptyAction() {
   reloadSchedule()
 }
 
+const courseMap = computed(() => {
+  const map = new Map()
+  for (const item of schedule.value?.courses || []) map.set(item.id, item)
+  return map
+})
+
 function courseName(courseId) {
-  const course = schedule.value?.courses?.find((item) => item.id === courseId)
-  return course ? course.name : '课程'
+  return courseMap.value.get(courseId)?.name || '课程'
 }
 
 function courseColor(courseId) {
-  const course = schedule.value?.courses?.find((item) => item.id === courseId)
-  return course?.color || '#1B5FAA'
+  return courseMap.value.get(courseId)?.color || '#1B5FAA'
 }
 
 function changeWeek(step) {
@@ -299,7 +303,7 @@ function openCourse(id) {
 }
 
 function reloadSchedule() {
-  academic.loadSchedule(currentTerm.value)
+  academic.loadSchedule(currentTerm.value, { force: true })
 }
 
 onMounted(async () => {
@@ -308,7 +312,7 @@ onMounted(async () => {
   }, 60 * 1000)
   await Promise.all([academic.initTerms(), changes.init()])
   if (!schedule.value) await academic.loadSchedule(currentTerm.value)
-  selectedWeek.value = currentWeek.value
+  selectedWeek.value = Math.min(Math.max(resolveInitialWeek(), 1), maxWeek.value)
 })
 
 onUnmounted(() => {

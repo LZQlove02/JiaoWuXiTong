@@ -71,6 +71,9 @@ export const useUiStore = defineStore('ui', () => {
   function applyTheme() {
     const resolved = resolveTheme(theme.value)
     document.documentElement.dataset.theme = resolved
+    // 与 index.html 的首帧预置保持一致，运行时切换也同步浏览器主题色
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f1216' : '#f5f6f8')
     syncStatusBar(resolved)
   }
 

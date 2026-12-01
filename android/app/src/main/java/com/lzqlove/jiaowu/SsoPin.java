@@ -1,30 +1,47 @@
 package com.lzqlove.jiaowu;
 
 import java.security.MessageDigest;
-import java.security.cert.CertificateEncodingException;
+import java.security.PublicKey;
 import java.security.cert.X509Certificate;
 import java.util.Locale;
 
 /**
- * 学校统一认证服务器证书指纹的唯一来源。
- * 与 res/xml/network_security_config.xml 的 SPKI pin 对应；证书轮换时两处必须一起更新。
+ * 学校统一认证服务器公钥（SPKI）的 SHA-256 指纹，唯一来源。
+ * 与 res/xml/network_security_config.xml 的 SPKI pin 同源同格式；
+ * 证书轮换时两处必须一起核对（单测会校验两者一致）。
  */
 final class SsoPin {
 
-    static final String SHA256 =
-            "85:BA:F1:69:43:27:A8:B7:82:D2:CE:BC:A6:A1:A8:14:"
-                    + "E1:22:19:D3:F2:D6:4F:1B:F3:6B:A5:66:E9:13:4A:50";
+    static final String SPKI_SHA256 =
+            "99:5B:60:6A:41:BD:E0:47:96:43:DA:85:34:7A:D8:47:"
+                    + "1D:84:0A:65:E3:DE:66:D6:45:21:D3:7F:0D:E5:D5:A0";
+    /**
+     * 备用公钥指纹（SPKI SHA-256，十六进制，冒号分隔）。
+     * 证书轮换时填入新公钥，并在 network_security_config.xml 的 pin-set 中加入对应 Base64 pin；
+     * 留空表示未配置备用密钥。
+     */
+    static final String SPKI_SHA256_BACKUP = "";
 
     private SsoPin() {
     }
 
     static boolean matches(X509Certificate certificate) {
-        if (certificate == null) return false;
-        try {
-            return SHA256.equals(sha256(certificate.getEncoded()));
-        } catch (CertificateEncodingException error) {
-            return false;
-        }
+        return certificate != null && isPinnedHash(spkiSha256(certificate));
+    }
+
+    /** 主 pin 或已配置的备用 pin 任一命中即可。 */
+    static boolean isPinnedHash(String hash) {
+        if (hash == null || hash.isEmpty()) return false;
+        if (SPKI_SHA256.equals(hash)) return true;
+        return !SPKI_SHA256_BACKUP.isEmpty() && SPKI_SHA256_BACKUP.equals(hash);
+    }
+
+    /** 与 network_security_config.xml 的 pin 同一输入：公钥 SubjectPublicKeyInfo。 */
+    static String spkiSha256(X509Certificate certificate) {
+        if (certificate == null) return "";
+        PublicKey key = certificate.getPublicKey();
+        byte[] encoded = key == null ? null : key.getEncoded();
+        return encoded == null ? "" : sha256(encoded);
     }
 
     static String sha256(byte[] data) {

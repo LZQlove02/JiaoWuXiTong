@@ -21,14 +21,23 @@ public final class ScheduleCheckScheduler {
     private ScheduleCheckScheduler() {
     }
 
+    /**
+     * 默认不覆盖已存在的待执行闹钟：Doze 可能把 07:10 的检查延迟到 07:25，
+     * 用户 07:15 打开 App 时不能把它重排到次日，否则当天检查被取消。
+     * 只有用户修改检查时间、开机/换时区等明确需要重排的场景才传 force=true。
+     */
     public static void scheduleAll(Context context) {
+        scheduleAll(context, false);
+    }
+
+    public static void scheduleAll(Context context, boolean force) {
         Context app = context.getApplicationContext();
         if (!BackgroundCheckPolicy.isAnyEnabled(app)) {
             cancelAll(app);
             return;
         }
-        scheduleSlot(app, SLOT_MORNING);
-        scheduleSlot(app, SLOT_NOON);
+        scheduleSlot(app, SLOT_MORNING, force);
+        scheduleSlot(app, SLOT_NOON, force);
     }
 
     public static void cancelAll(Context context) {
@@ -40,11 +49,22 @@ public final class ScheduleCheckScheduler {
     }
 
     static void scheduleSlot(Context context, int slot) {
+        scheduleSlot(context, slot, false);
+    }
+
+    static void scheduleSlot(Context context, int slot, boolean force) {
         if (slot < SLOT_MORNING || slot > SLOT_NOON) return;
         Context app = context.getApplicationContext();
-        if (!BackgroundCheckPolicy.isAnyEnabled(app)) return;
         AlarmManager manager = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
         if (manager == null) return;
+
+        boolean enabled = BackgroundCheckPolicy.isAnyEnabled(app);
+        boolean hasPending = existing(app, slot) != null;
+        if (!shouldSchedule(enabled, hasPending, force)) {
+            // 功能关闭时清掉旧排程；仍有待执行闹钟时保持原样，避免取消 Doze 延迟中的检查
+            if (!enabled) cancelSlot(manager, app, slot);
+            return;
+        }
 
         long triggerAt = nextTrigger(slot, System.currentTimeMillis(), CheckTimeStore.read(app));
         PendingIntent pending = pending(app, slot);
@@ -66,6 +86,16 @@ public final class ScheduleCheckScheduler {
         if (pending != null) manager.cancel(pending);
     }
 
+    /** 只查询不创建：判断该时段是否已有待执行闹钟。 */
+    private static PendingIntent existing(Context context, int slot) {
+        Intent intent = new Intent(context, ScheduleCheckReceiver.class);
+        intent.setAction(ScheduleCheckReceiver.ACTION_CHECK);
+        intent.putExtra(ScheduleCheckReceiver.EXTRA_SLOT, slot);
+        int flags = PendingIntent.FLAG_NO_CREATE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getBroadcast(context, REQUEST_BASE + slot, intent, flags);
+    }
+
     private static PendingIntent pending(Context context, int slot) {
         Intent intent = new Intent(context, ScheduleCheckReceiver.class);
         intent.setAction(ScheduleCheckReceiver.ACTION_CHECK);
@@ -73,6 +103,11 @@ public final class ScheduleCheckScheduler {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
         return PendingIntent.getBroadcast(context, REQUEST_BASE + slot, intent, flags);
+    }
+
+    /** 单测用：已有待执行闹钟时默认跳过，force 才覆盖。 */
+    static boolean shouldSchedule(boolean enabled, boolean hasPending, boolean force) {
+        return enabled && (force || !hasPending);
     }
 
     /** 单测用：按给定时段计算下一次触发；早于当前时间则顺延到明天。 */

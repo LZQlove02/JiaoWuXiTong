@@ -57,7 +57,7 @@
         :title="errors.schedule ? '课表加载失败' : '课表暂无课程'"
         :description="errors.schedule || '课表同步后会显示在这里。'"
         :action-label="errors.schedule ? '重试' : ''"
-        @action="academic.loadSchedule()"
+        @action="retrySchedule"
       />
       <EmptyState v-else icon="calendar" title="今天没有课" description="好好休息，或者去图书馆看看。" />
     </section>
@@ -471,9 +471,14 @@ const todayCourses = computed(() => {
     .sort((a, b) => a.startSection - b.startSection)
 })
 
+const courseMap = computed(() => {
+  const map = new Map()
+  for (const item of schedule.value?.courses || []) map.set(item.id, item)
+  return map
+})
+
 function courseName(courseId) {
-  const course = schedule.value?.courses?.find((item) => item.id === courseId)
-  return course ? course.name : '课程'
+  return courseMap.value.get(courseId)?.name || '课程'
 }
 
 const latestNotices = computed(() => (portalNotices.value?.items || []).slice(0, 3))
@@ -490,6 +495,10 @@ function openMessage(id) {
 function shortTime(value) {
   const text = String(value || '')
   return text.length >= 16 ? text.slice(5, 16) : text
+}
+
+function retrySchedule() {
+  academic.loadSchedule(academic.currentTerm, { force: true })
 }
 
 function scrollContainer() {
@@ -568,9 +577,9 @@ async function refreshHome() {
     // 强制刷新学期列表，跨学期后无需重启 App
     await academic.loadTerms()
     await Promise.all([
-      academic.loadSchedule(academic.currentTerm),
-      academic.loadPortalNotices(),
-      academic.loadMessages()
+      academic.loadSchedule(academic.currentTerm, { force: true }),
+      academic.loadPortalNotices({ force: true }),
+      academic.loadMessages('unread', { force: true })
     ])
     const failed = Boolean(
       errors.value.schedule || errors.value.portalNotices || errors.value.messages

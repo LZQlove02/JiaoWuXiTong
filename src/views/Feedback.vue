@@ -39,11 +39,11 @@
 
       <pre v-if="withDiagnostics" class="diagnostics">{{ diagnosticsText }}</pre>
       <div v-if="crash" class="crash-row">
-        <span>已记录最近一次崩溃</span>
+        <span>已记录最近一次错误</span>
         <button type="button" class="crash-clear" @click="clearCrash">清除记录</button>
       </div>
       <p class="note">
-        诊断信息只含版本、机型、系统版本与应用/原生崩溃摘要，不含学号、姓名、成绩或登录会话。
+        诊断信息只含版本、机型、系统版本与应用/原生/前端错误摘要，不含学号、姓名、成绩或登录会话。
       </p>
     </section>
 

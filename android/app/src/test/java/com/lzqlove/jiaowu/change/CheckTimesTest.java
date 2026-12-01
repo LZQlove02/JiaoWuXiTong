@@ -59,6 +59,16 @@ public class CheckTimesTest {
                 ScheduleCheckScheduler.nextTrigger(2, before, times));
     }
 
+    @Test
+    public void keepsExistingAlarmUnlessForced() {
+        // Doze 延迟中的待执行闹钟不能被回前台重排覆盖
+        assertFalse(ScheduleCheckScheduler.shouldSchedule(true, true, false));
+        // 用户修改检查时间 / 开机 / 换时区时才强制覆盖
+        assertTrue(ScheduleCheckScheduler.shouldSchedule(true, true, true));
+        assertTrue(ScheduleCheckScheduler.shouldSchedule(true, false, false));
+        assertFalse(ScheduleCheckScheduler.shouldSchedule(false, false, true));
+    }
+
     private static Calendar at(int year, int month, int day, int hour, int minute) {
         Calendar calendar = Calendar.getInstance();
         calendar.set(year, month - 1, day, hour, minute, 0);

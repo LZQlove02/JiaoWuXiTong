@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { authGet, authPost } from '../src/api/nativeHttp'
+import { authGet, authPost, isDebugBuild } from '../src/api/nativeHttp'
 import {
   ZfAcademicApi,
   clearScheduleSnapshot,
@@ -142,6 +142,99 @@ describe('登录页判定规则', () => {
     const error = await api.restoreSession().catch((failure) => failure)
     expect(error.parseError).toBe(true)
     expect(error.sessionExpired).toBeUndefined()
+  })
+})
+
+describe('全部学期成绩并发加载', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    authGet.mockReset()
+    authPost.mockReset()
+  })
+
+  it('有限并发请求，单学期失败时保留其余学期并记录失败项', async () => {
+    let active = 0
+    let maxActive = 0
+    authPost.mockImplementation(async (url, body) => {
+      active += 1
+      maxActive = Math.max(maxActive, active)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      active -= 1
+      if (String(body).includes('xnm=2025')) {
+        throw new Error('网络中断')
+      }
+      return {
+        status: 200,
+        body: JSON.stringify({
+          items: [{ kch: 'c1', kcmc: '课程', cj: '90', xf: '2', jd: '4.0' }],
+          totalResult: 1,
+          totalPage: 1
+        })
+      }
+    })
+
+    const terms = [
+      { ...term, xnm: '2026', xqm: '3', label: '2026-2027 第一学期' },
+      { ...term, xnm: '2026', xqm: '12', label: '2026-2027 第二学期' },
+      { ...term, xnm: '2025', xqm: '12', label: '2025-2026 第二学期' }
+    ]
+    const api = new ZfAcademicApi()
+    api.term = { ...term }
+
+    const result = await api.getAllGrades(terms)
+
+    expect(maxActive).toBeGreaterThan(1)
+    expect(maxActive).toBeLessThanOrEqual(3)
+    expect(result.groups).toHaveLength(2)
+    expect(result.partial).toEqual([
+      { termLabel: '2025-2026 第二学期', message: '无法连接教务系统' }
+    ])
+  })
+})
+
+describe('学期列表错误处理', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    authGet.mockReset()
+  })
+
+  it('成绩页被重定向到登录页时，学期列表向上抛会话失效', async () => {
+    authGet.mockResolvedValue({
+      status: 200,
+      body: '<html><body><form>login_slogin</form></body></html>'
+    })
+    const api = new ZfAcademicApi()
+    api.term = { ...term }
+
+    await expect(api.getTerms()).rejects.toMatchObject({ sessionExpired: true })
+  })
+
+  it('解析失败向上抛出，并在 debug 包记录原因', async () => {
+    const failure = new Error('成绩页结构无法解析')
+    failure.parseError = true
+    const zfApi = new ZfAcademicApi()
+    zfApi.term = { ...term }
+    vi.spyOn(zfApi, 'requestText').mockRejectedValueOnce(failure)
+    isDebugBuild.mockResolvedValueOnce(true)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await expect(zfApi.getTerms()).rejects.toMatchObject({ parseError: true })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(warn).toHaveBeenCalledWith('[terms] 成绩页解析失败：', '成绩页结构无法解析')
+    warn.mockRestore()
+  })
+
+  it('网络失败时仍回退到按入学年份推算的学期', async () => {
+    authGet.mockRejectedValue(networkError())
+    const api = new ZfAcademicApi()
+    api.term = { ...term }
+    api.profile = { ...snapshot.profile, enrollmentYear: 2024 }
+
+    const terms = await api.getTerms()
+
+    expect(Array.isArray(terms)).toBe(true)
+    expect(terms.length).toBeGreaterThan(0)
   })
 })
 

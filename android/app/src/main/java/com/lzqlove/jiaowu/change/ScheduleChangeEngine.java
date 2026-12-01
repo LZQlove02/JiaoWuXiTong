@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -40,8 +41,9 @@ public final class ScheduleChangeEngine {
 
         List<Candidate> candidates = new ArrayList<>();
         for (String courseId : courseIds) {
-            List<ScheduleSession> olds = new ArrayList<>(oldByCourse.getOrDefault(courseId, new ArrayList<>()));
-            List<ScheduleSession> news = new ArrayList<>(newByCourse.getOrDefault(courseId, new ArrayList<>()));
+            // minSdk 23：不能用 Map.getOrDefault（API 24）
+            List<ScheduleSession> olds = copyOf(oldByCourse.get(courseId));
+            List<ScheduleSession> news = copyOf(newByCourse.get(courseId));
             classify(courseId, olds, news, candidates);
         }
 
@@ -54,15 +56,25 @@ public final class ScheduleChangeEngine {
             ChangeEntry entry = buildEntry(candidate, term, reference, occurrence, range, now, detectedBy);
             entries.add(entry);
         }
-        entries.sort(entryOrder());
+        // minSdk 23：List.sort 是 API 24，改用 Collections.sort
+        Collections.sort(entries, entryOrder());
         return entries;
+    }
+
+    private static List<ScheduleSession> copyOf(List<ScheduleSession> sessions) {
+        return sessions == null ? new ArrayList<>() : new ArrayList<>(sessions);
     }
 
     private static Map<String, List<ScheduleSession>> groupByCourse(List<ScheduleSession> sessions) {
         Map<String, List<ScheduleSession>> grouped = new TreeMap<>();
         for (ScheduleSession session : sessions) {
             if (session == null) continue;
-            grouped.computeIfAbsent(session.courseId, key -> new ArrayList<>()).add(session);
+            List<ScheduleSession> bucket = grouped.get(session.courseId);
+            if (bucket == null) {
+                bucket = new ArrayList<>();
+                grouped.put(session.courseId, bucket);
+            }
+            bucket.add(session);
         }
         return grouped;
     }
@@ -124,9 +136,16 @@ public final class ScheduleChangeEngine {
                 pairs.add(new Pair(cost, i, j));
             }
         }
-        pairs.sort(Comparator.comparingInt((Pair pair) -> pair.cost)
-                .thenComparingInt(pair -> pair.oldIndex)
-                .thenComparingInt(pair -> pair.newIndex));
+        // 匹配代价相同时按旧/新下标稳定排序；Comparator.comparingInt 需要 API 24
+        Collections.sort(pairs, new Comparator<Pair>() {
+            @Override
+            public int compare(Pair left, Pair right) {
+                if (left.cost != right.cost) return left.cost < right.cost ? -1 : 1;
+                if (left.oldIndex != right.oldIndex) return left.oldIndex < right.oldIndex ? -1 : 1;
+                if (left.newIndex != right.newIndex) return left.newIndex < right.newIndex ? -1 : 1;
+                return 0;
+            }
+        });
 
         boolean[] usedOld = new boolean[olds.size()];
         boolean[] usedNew = new boolean[news.size()];

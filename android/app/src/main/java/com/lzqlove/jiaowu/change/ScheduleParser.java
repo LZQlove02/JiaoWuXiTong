@@ -70,7 +70,9 @@ public final class ScheduleParser {
         for (ScheduleSession session : sessions) {
             normalized.add(new ScheduleSession(
                     session.courseId,
-                    names.getOrDefault(session.courseId, session.courseName),
+                    names.containsKey(session.courseId)
+                            ? names.get(session.courseId)
+                            : session.courseName,
                     session.weekday,
                     session.startSection,
                     session.endSection,

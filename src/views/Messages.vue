@@ -128,7 +128,7 @@ function switchMode(next) {
 }
 
 function reload() {
-  academic.loadMessages(mode.value)
+  academic.loadMessages(mode.value, { force: true })
 }
 
 onMounted(reload)

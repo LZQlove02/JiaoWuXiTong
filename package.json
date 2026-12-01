@@ -10,6 +10,8 @@
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
+    "version:check": "node scripts/check-version.mjs",
+    "release:mapping": "node scripts/archive-mapping.mjs",
     "format": "prettier --write \"src/**/*.{js,vue}\" \"tests/**/*.js\" \"*.{js,json}\"",
     "sync": "cap sync android"
   },

@@ -18,7 +18,7 @@
       :loading="loading"
       :error="error"
       loading-text="正在加载教务通知…"
-      @retry="academic.loadPortalNoticeList"
+      @retry="reload"
     />
 
     <section v-if="items.length" class="card list">
@@ -76,6 +76,10 @@ const error = computed(() => errors.value.portalNoticeList)
 
 function open(id) {
   router.push(`/notices/${id}`)
+}
+
+function reload() {
+  academic.loadPortalNoticeList({ force: true })
 }
 
 onMounted(() => {

@@ -27,7 +27,12 @@
       </div>
     </section>
 
-    <div v-if="gradesLoading && !displayGroups.length" class="card loading">正在加载成绩…</div>
+    <div v-if="gradesLoading && !displayGroups.length" class="card loading">
+      正在加载成绩…
+      <span v-if="gradesProgress.total" class="tiny">
+        （{{ gradesProgress.done }}/{{ gradesProgress.total }} 学期）
+      </span>
+    </div>
 
     <section v-else-if="!displayGroups.length" class="card">
       <EmptyState
@@ -111,6 +116,7 @@ const {
   terms,
   currentTerm,
   grades,
+  gradesProgress,
   gradesLoading,
   gradesOffline,
   gradesCachedAt,
@@ -210,7 +216,7 @@ function selectAll() {
   if (allMode.value) return
   allMode.value = true
   selectedTerm.value = null
-  academic.loadAllGrades(terms.value)
+  academic.loadAllGrades(terms.value, { force: true })
 }
 
 function selectTerm(term) {
@@ -218,12 +224,12 @@ function selectTerm(term) {
   allMode.value = false
   if (selectedTerm.value && sameTerm(selectedTerm.value, term)) return
   selectedTerm.value = term
-  academic.loadGrades(term)
+  academic.loadGrades(term, { force: true })
 }
 
 function reload() {
-  if (allMode.value) return academic.loadAllGrades(terms.value)
-  academic.loadGrades(selectedTerm.value || currentTerm.value)
+  if (allMode.value) return academic.loadAllGrades(terms.value, { force: true })
+  academic.loadGrades(selectedTerm.value || currentTerm.value, { force: true })
 }
 
 watch(sheetOpen, (open) => {

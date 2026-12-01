@@ -25,14 +25,27 @@ public final class SessionKeepAliveScheduler {
     private SessionKeepAliveScheduler() {
     }
 
-    /** 开启时排下一次；本地是否仍有会话由闹钟触发时的接收器判断。 */
+    /**
+     * 登录成功 / 静默换票成功 / 用户重新开启开关：清掉失效退避，按正常 30 分钟节奏排第一次。
+     */
     public static void resumeIfEnabled(Context context) {
         if (!SessionKeepAliveStore.isEnabled(context)) {
             cancel(context);
             return;
         }
-        // 刚拿到新会话（登录 / 静默重登）：清掉失效退避，按正常 30 分钟节奏排第一次
         SessionKeepAliveStore.setBackoff(context, false);
+        scheduleNext(context);
+    }
+
+    /**
+     * 普通启动 / 开机 / 换时区：只补排闹钟，保留上次 EXPIRED 的 3 小时退避。
+     * 否则用户每打开一次 App 都会把退避重置为 30 分钟，后台请求与设置页展示都会失真。
+     */
+    public static void resumeOnLaunch(Context context) {
+        if (!SessionKeepAliveStore.isEnabled(context)) {
+            cancel(context);
+            return;
+        }
         scheduleNext(context);
     }
 

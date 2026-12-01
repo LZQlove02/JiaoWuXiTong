@@ -161,6 +161,8 @@ watch(
 async function startApp() {
   pruneLocalData()
   const booting = auth.bootstrap()
+  // 首启同意路径同样要先完成子同意停用，不能绕过 onMounted 的前置检查
+  await ensureSubConsents()
   setupNative()
   await router.isReady()
   await booting
@@ -289,7 +291,19 @@ function installWidgetSync() {
 watch(
   () => auth.isLoggedIn,
   (loggedIn) => {
-    if (!loggedIn) router.replace('/login')
+    if (!loggedIn) {
+      // 退出登录后不把上一个账号查看的周次带到下一次登录
+      scheduleSettings.setViewWeek(0)
+      router.replace('/login')
+    }
+  }
+)
+
+// 恢复超时后迟到成功：用户可能还停在登录页，补一次跳转
+watch(
+  () => auth.lateRecoveredAt,
+  (at) => {
+    if (at && router.currentRoute.value.name === 'login') router.replace('/')
   }
 )
 
@@ -340,6 +354,15 @@ async function setupNative() {
   changes.listen()
   CapApp.addListener('appStateChange', async ({ isActive }) => {
     if (!isActive) return
+    // 冷启动恢复失败（弱网/超时）后回到前台再试一次，避免一直停在登录页
+    if (!auth.isLoggedIn && !auth.restoring) {
+      auth
+        .retryBootstrap()
+        .then((recovered) => {
+          if (recovered && router.currentRoute.value.name === 'login') router.replace('/')
+        })
+        .catch(() => {})
+    }
     // 回前台先补一次保活：后台失效时在这里用票据换票，随后的数据请求才能直接用新会话。
     // 原生按「距上次检查超过 25 分钟」节流，未到点会立刻返回，不会每次切前台都打网络。
     const topUp = await topUpKeepAliveOnResume()
@@ -354,10 +377,10 @@ async function setupNative() {
     if (auth.sessionSuspended) auth.retrySession().catch(() => {})
     // 切回 App 也重新对一次账，不能只读原生旧状态
     if (auth.isLoggedIn) {
-      academic.loadSchedule(academic.currentTerm)
+      academic.loadSchedule(academic.currentTerm, { force: true })
       // 上次因断网降级成缓存的板块，回前台补拉一次，否则会一直停在「网络不可用」
-      if (academic.portalNoticesOffline) academic.loadPortalNotices()
-      if (academic.messagesOffline) academic.loadMessages()
+      if (academic.portalNoticesOffline) academic.loadPortalNotices({ force: true })
+      if (academic.messagesOffline) academic.loadMessages('unread', { force: true })
     }
     // 更新检查按 24h 节流，内部自行判断是否需要请求
     update.autoCheck()
@@ -398,6 +421,14 @@ watch(
 )
 
 // 子同意规则升版后，未重新阅读并同意前先停用后台能力，避免旧同意继续生效
+let subConsentsPromise = null
+
+// onMounted 与首启 startApp 都会走到这里：共享同一个 Promise，避免重复停用与顺序分叉
+function ensureSubConsents() {
+  if (!subConsentsPromise) subConsentsPromise = enforceSubConsents()
+  return subConsentsPromise
+}
+
 async function enforceSubConsents() {
   if (!isBackgroundConsentAccepted()) {
     await Promise.allSettled([
@@ -455,10 +486,11 @@ watch(
   { immediate: true }
 )
 
-onMounted(() => {
+onMounted(async () => {
   ui.initTheme()
-  // 子同意版本不匹配时先停用后台检查与保活，再进入原有启动流程
-  enforceSubConsents()
+  // 子同意版本不匹配时先停用后台检查与保活，再进入原有启动流程。
+  // 必须等待停用完成，否则原生能力可能在用户重新同意前就被初始化。
+  await ensureSubConsents()
   // 已同意（老用户）时立即初始化；超期缓存已在 main.js 恢复会话前清理
   if (consented.value) setupNative()
 })

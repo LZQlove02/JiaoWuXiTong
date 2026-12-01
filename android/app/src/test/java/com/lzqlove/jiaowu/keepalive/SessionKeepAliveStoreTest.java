@@ -44,6 +44,19 @@ public class SessionKeepAliveStoreTest {
     }
 
     @Test
+    public void expiredResultSetsBackoffAndAliveClearsIt() {
+        SessionKeepAliveStore.recordCheckResult(prefs, 1762056000000L, "EXPIRED");
+        assertTrue(SessionKeepAliveStore.isBackoff(prefs));
+
+        SessionKeepAliveStore.recordCheckResult(prefs, 1762057800000L, "ALIVE");
+        assertFalse(SessionKeepAliveStore.isBackoff(prefs));
+
+        // 临时失败仍按 30 分钟重试，不进入 3 小时退避
+        SessionKeepAliveStore.recordCheckResult(prefs, 1762059600000L, "FAILED");
+        assertFalse(SessionKeepAliveStore.isBackoff(prefs));
+    }
+
+    @Test
     public void missingValuesReadAsZeroAndNull() {
         assertEquals(0L, SessionKeepAliveStore.getLastCheckAt(prefs));
         assertNull(SessionKeepAliveStore.getLastResult(prefs));

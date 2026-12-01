@@ -6,6 +6,8 @@
         <domain includeSubdomains="false">authserver.lzzy.net</domain>
         <pin-set>
             <pin digest="SHA-256">mVtgakG94EeWQ9qFNHrYRx2ECmXj3mbWRSHTfw3l1aA=</pin>
+            <!-- 备用 pin：证书轮换时把新公钥 SPKI 的 Base64 填在这里，
+                 并同步 SsoPin.SPKI_SHA256_BACKUP。留空时不要放占位值。 -->
         </pin-set>
     </domain-config>
 </network-security-config>

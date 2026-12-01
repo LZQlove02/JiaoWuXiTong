@@ -831,6 +831,18 @@ export class ZfAcademicApi {
       if (!/^\s*</.test(body)) return []
       return parseTermsFromHtml(body, this.term, { enrollmentYear: this.profile?.enrollmentYear })
     } catch (error) {
+      // 会话失效与解析失败必须向上抛出，交给统一失效处理与错误提示；
+      // 只有网络类失败才回退到按入学年份推算的学期，保证离线可用。
+      if (error?.parseError) {
+        // debug 包保留解析失败原因，便于排查教务页面结构变化；release 不输出
+        isDebugBuild()
+          .then((debug) => {
+            if (debug) console.warn('[terms] 成绩页解析失败：', error.message)
+          })
+          .catch(() => {})
+        throw error
+      }
+      if (error?.sessionExpired) throw error
       return []
     }
   }
@@ -962,27 +974,69 @@ export class ZfAcademicApi {
     return mapped
   }
 
-  // 全部学期：逐学期只读查询后汇总；单个学期失败时保留其余学期，并记录失败项
-  async getAllGrades(terms) {
+  // 全部学期：有限并发查询后汇总；单个学期失败时保留其余学期，并记录失败项。
+  // options.onProgress(done, total) 用于页面进度；options.isCancelled 在切换页面/学期后停止派发新请求。
+  async getAllGrades(terms, options = {}) {
     if (!this.term) throw new Error('尚未登录')
     const list = Array.isArray(terms) && terms.length ? terms : await this.getTerms()
-    const results = []
+    const total = list.length
+    const concurrency = Math.min(3, total)
+    const results = new Array(total)
     const partial = []
-    for (const term of list) {
-      try {
-        results.push(await this.getGrades(term))
-      } catch (error) {
-        if (error?.sessionExpired) throw error
-        partial.push({ termLabel: term.label, message: error?.message || '加载失败' })
+    let cursor = 0
+    let done = 0
+    let fatal = null
+
+    const cancelled = () =>
+      typeof options.isCancelled === 'function' && options.isCancelled()
+    const report = () => {
+      done += 1
+      if (typeof options.onProgress === 'function') {
+        try {
+          options.onProgress(done, total)
+        } catch (error) {
+          // 进度回调异常不能影响成绩加载
+        }
       }
     }
-    if (!results.length && partial.length) {
+    const worker = async () => {
+      while (!fatal && !cancelled()) {
+        const index = cursor
+        cursor += 1
+        if (index >= total) return
+        try {
+          results[index] = await this.getGrades(list[index])
+        } catch (error) {
+          // 会话失效必须整体中止，避免继续用无效 Cookie 打后续学期
+          if (error?.sessionExpired) {
+            fatal = error
+            return
+          }
+          partial.push({
+            index,
+            termLabel: list[index].label,
+            message: error?.message || '加载失败'
+          })
+        } finally {
+          report()
+        }
+      }
+    }
+
+    await Promise.all(Array.from({ length: concurrency }, () => worker()))
+    if (fatal) throw fatal
+
+    const successful = results.filter(Boolean)
+    if (!successful.length && partial.length) {
+      partial.sort((left, right) => left.index - right.index)
       const failure = new Error(partial[0].message || '成绩加载失败')
       failure.network = true
       throw failure
     }
-    const merged = mergeGradeGroups(results)
+    const merged = mergeGradeGroups(successful)
     merged.partial = partial
+      .sort((left, right) => left.index - right.index)
+      .map((item) => ({ termLabel: item.termLabel, message: item.message }))
     return merged
   }
 

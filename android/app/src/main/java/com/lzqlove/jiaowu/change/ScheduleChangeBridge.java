@@ -175,14 +175,15 @@ public class ScheduleChangeBridge extends Plugin {
             call.reject("时间格式无效，或两次检查间隔不足 60 分钟");
             return;
         }
-        ScheduleCheckScheduler.scheduleAll(getContext());
+        // 用户明确修改检查时间：覆盖旧排程
+        ScheduleCheckScheduler.scheduleAll(getContext(), true);
         call.resolve(checkTimes());
     }
 
     @PluginMethod
     public void resetCheckTimes(PluginCall call) {
         CheckTimeStore.reset(getContext());
-        ScheduleCheckScheduler.scheduleAll(getContext());
+        ScheduleCheckScheduler.scheduleAll(getContext(), true);
         call.resolve(checkTimes());
     }
 

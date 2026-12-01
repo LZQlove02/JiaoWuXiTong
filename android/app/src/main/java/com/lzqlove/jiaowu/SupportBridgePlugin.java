@@ -67,6 +67,7 @@ public class SupportBridgePlugin extends Plugin {
     private static final int MAX_SUBJECT = 120;
     private static final int MAX_BODY = 6000;
     private static final int MAX_CLIP = 8000;
+    private static final int MAX_JS_ERROR = 8000;
     private static final int MAX_REDIRECTS = 3;
 
     /** 独立的无 Cookie 客户端：超时短，失败即静默，不重试。 */
@@ -391,29 +392,52 @@ public class SupportBridgePlugin extends Plugin {
         call.resolve(result);
     }
 
-    /** 读取本地应用/原生崩溃摘要；没有记录时 found=false。只读私有目录，不联网。 */
+    /** 保存前端错误摘要；内容由前端脱敏，原生再做一次截断与查询串清理。 */
+    @PluginMethod
+    public void saveJsError(PluginCall call) {
+        String summary = call.getString("summary", "");
+        summary = summary == null ? "" : summary.trim();
+        if (summary.isEmpty()) {
+            call.reject("SUMMARY_EMPTY");
+            return;
+        }
+        if (summary.length() > MAX_JS_ERROR) {
+            call.reject("SUMMARY_TOO_LONG");
+            return;
+        }
+        JsErrorLog.save(getContext(), summary);
+        call.resolve();
+    }
+
+    /** 读取本地应用/原生/前端错误摘要；没有记录时 found=false。只读私有目录，不联网。 */
     @PluginMethod
     public void getLastCrash(PluginCall call) {
         String appCrash = CrashLog.readSummary(getContext());
         String nativeCrash = NativeCrashLog.readSummary(getContext());
-        String summary = joinSummaries(appCrash, nativeCrash);
+        String jsError = JsErrorLog.readSummary(getContext());
+        String summary = joinSummaries(appCrash, nativeCrash, jsError);
         JSObject result = new JSObject();
         result.put("found", !summary.isEmpty());
         result.put("summary", summary);
         call.resolve(result);
     }
 
-    private static String joinSummaries(String first, String second) {
-        if (first.isEmpty()) return second;
-        if (second.isEmpty()) return first;
-        return first + "\n\n" + second;
+    private static String joinSummaries(String... parts) {
+        StringBuilder builder = new StringBuilder();
+        for (String part : parts) {
+            if (part == null || part.isEmpty()) continue;
+            if (builder.length() > 0) builder.append("\n\n");
+            builder.append(part);
+        }
+        return builder.toString();
     }
 
-    /** 清除本地应用与原生崩溃记录。 */
+    /** 清除本地应用/原生/前端错误记录。 */
     @PluginMethod
     public void clearCrashLog(PluginCall call) {
         CrashLog.clear(getContext());
         NativeCrashLog.clear(getContext());
+        JsErrorLog.clear(getContext());
         call.resolve();
     }
 

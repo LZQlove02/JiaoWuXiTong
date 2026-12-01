@@ -12,6 +12,13 @@ import {
   writeDataCache
 } from '../utils/dataCache'
 
+// 页面挂载时的数据新鲜期：避免每次切 Tab 都重新打网络；
+// 下拉刷新、回前台、手动重试会显式传 force=true。
+const SCHEDULE_FRESH_MS = 2 * 60 * 1000
+const GRADES_FRESH_MS = 5 * 60 * 1000
+const PORTAL_FRESH_MS = 2 * 60 * 1000
+const MESSAGES_FRESH_MS = 2 * 60 * 1000
+
 const EMPTY_ERRORS = {
   terms: '',
   schedule: '',
@@ -29,10 +36,10 @@ function sameTerm(a, b) {
   return String(a.xnm) === String(b.xnm) && String(a.xqm) === String(b.xqm)
 }
 
-function scheduleKey(term, force) {
+function scheduleKey(term) {
   const xnm = term?.xnm || ''
   const xqm = term?.xqm || ''
-  return `${xnm}_${xqm}|${force ? 'force' : 'soft'}`
+  return `${xnm}_${xqm}`
 }
 
 function gradeCacheKey(term) {
@@ -45,6 +52,8 @@ export const useAcademicStore = defineStore('academic', () => {
   const currentTerm = ref(null)
   const schedule = ref(null)
   const grades = ref(null)
+  // 全部学期成绩的加载进度；单学期加载时保持 0/0
+  const gradesProgress = ref({ done: 0, total: 0 })
   const evaluations = ref(null)
   const courseSelection = ref(null)
   const portalNotices = ref(null)
@@ -95,12 +104,34 @@ export const useAcademicStore = defineStore('academic', () => {
   // 账号代次：reset() 时 +1。没有独立 token 的业务域（评教/选课/通知/消息/学期）
   // 用它丢弃上一个账号残留的响应，避免退出后旧数据落进新会话首帧。
   let dataEpoch = 0
+  // 各业务域最近一次「网络成功」的时间，用于判断挂载时是否还需要请求；reset 时归零
+  let scheduleFetchedAt = 0
+  let gradesFetchedAt = 0
+  let gradesFetchedKey = ''
+  let noticesFetchedAt = 0
+  let noticeListFetchedAt = 0
+  let messagesFetchedAt = 0
+  let messagesAllFetchedAt = 0
+  let termsRequest = null
 
   function setError(key, message) {
     errors.value = { ...errors.value, [key]: message }
   }
 
-  async function loadTerms() {
+  // 学期列表在首页刷新与页面挂载时可能并发触发：共享同一个在途请求
+  function loadTerms(options = {}) {
+    if (!options.force && termsRequest) return termsRequest
+    const request = loadTermsInternal()
+    termsRequest = request
+    request
+      .finally(() => {
+        if (termsRequest === request) termsRequest = null
+      })
+      .catch(() => {})
+    return request
+  }
+
+  async function loadTermsInternal() {
     const epoch = dataEpoch
     setError('terms', '')
     termsLoading.value = true
@@ -123,9 +154,19 @@ export const useAcademicStore = defineStore('academic', () => {
   }
 
   async function loadSchedule(term = currentTerm.value, options = {}) {
-    const force = options.force !== false
-    const key = scheduleKey(term, force)
-    // 同学期同刷新策略的并发请求合并；不同学期的请求各自执行，旧响应由 token 丢弃
+    const force = options.force === true
+    const target = term || currentTerm.value || schedule.value?.term || null
+    if (
+      !force
+      && schedule.value
+      && sameTerm(schedule.value.term, target)
+      && Date.now() - scheduleFetchedAt < SCHEDULE_FRESH_MS
+    ) {
+      return schedule.value
+    }
+    const key = scheduleKey(target)
+    // 同学期的并发请求合并（force 与 soft 都已在途时不必再打一次网络）；
+    // 不同学期的请求各自执行，旧响应由 token 丢弃
     if (scheduleRequest && scheduleRequestKey === key) return scheduleRequest
 
     const token = ++scheduleToken
@@ -134,9 +175,11 @@ export const useAcademicStore = defineStore('academic', () => {
     setError('schedule', '')
     const request = (async () => {
       try {
-        // 默认强制刷新：打开 / 切回 App、进入课表时对一次账
-        const data = await api.getSchedule(term, { force })
+        // 走到这里说明需要刷新；API 层的 force=false 会直接回内存快照，不能用于这里
+        const data = await api.getSchedule(target, { force: true })
         if (token !== scheduleToken) return undefined
+        // offline 说明这次是接口失败后回退的旧课表，不能算新鲜数据
+        scheduleFetchedAt = data?.offline ? 0 : Date.now()
         schedule.value = data
         if (data?.term) currentTerm.value = data.term
         // 显式忽略：对账失败已由队列内部兜底，这里不需要阻断课表展示
@@ -144,6 +187,8 @@ export const useAcademicStore = defineStore('academic', () => {
         return data
       } catch (err) {
         if (token !== scheduleToken) return undefined
+        // 失败后清掉新鲜标记，下次挂载或回前台会重新尝试
+        scheduleFetchedAt = 0
         setError('schedule', err.message || '课表加载失败')
         return undefined
       } finally {
@@ -165,9 +210,19 @@ export const useAcademicStore = defineStore('academic', () => {
     if (data.term) currentTerm.value = data.term
   }
 
-  async function loadGrades(term = currentTerm.value) {
-    const token = ++gradesToken
+  async function loadGrades(term = currentTerm.value, options = {}) {
+    const force = options.force === true
     const key = gradeCacheKey(term)
+    if (
+      !force
+      && grades.value
+      && gradesFetchedKey === key
+      && Date.now() - gradesFetchedAt < GRADES_FRESH_MS
+    ) {
+      return grades.value
+    }
+    const token = ++gradesToken
+    gradesProgress.value = { done: 0, total: 0 }
     const loaded = grades.value
     // 切换学期或从「全部学期」切回单学期时先清掉旧数据，避免旧响应/旧缓存串台
     if (
@@ -193,6 +248,8 @@ export const useAcademicStore = defineStore('academic', () => {
     try {
       const data = await api.getGrades(term)
       if (token !== gradesToken) return
+      gradesFetchedKey = key
+      gradesFetchedAt = Date.now()
       grades.value = data
       gradesOffline.value = false
       gradesExpired.value = false
@@ -200,6 +257,7 @@ export const useAcademicStore = defineStore('academic', () => {
       gradesCachedAt.value = data.fetchedAt || cacheTime
     } catch (err) {
       if (token !== gradesToken) return
+      gradesFetchedAt = 0
       if (grades.value) {
         // 断网时保留缓存并标注来源，不把「有数据」误报成「暂无成绩」
         gradesOffline.value = true
@@ -212,14 +270,23 @@ export const useAcademicStore = defineStore('academic', () => {
     }
   }
 
-  async function loadAllGrades(termList = terms.value) {
+  async function loadAllGrades(termList = terms.value, options = {}) {
+    const force = options.force === true
+    const cacheKey = 'grades.all'
+    if (
+      !force
+      && grades.value
+      && gradesFetchedKey === cacheKey
+      && Date.now() - gradesFetchedAt < GRADES_FRESH_MS
+    ) {
+      return grades.value
+    }
     const token = ++gradesToken
     grades.value = null
     gradesOffline.value = false
     gradesCachedAt.value = ''
     gradesExpired.value = false
 
-    const cacheKey = 'grades.all'
     const cached = readDataCache(cacheKey, GRADES_TTL)
     if (cached?.data) {
       grades.value = cached.data
@@ -228,10 +295,18 @@ export const useAcademicStore = defineStore('academic', () => {
     }
 
     gradesLoading.value = true
+    gradesProgress.value = { done: 0, total: termList.length }
     setError('grades', '')
     try {
-      const data = await api.getAllGrades(termList)
+      const data = await api.getAllGrades(termList, {
+        onProgress: (done, total) => {
+          if (token === gradesToken) gradesProgress.value = { done, total }
+        },
+        isCancelled: () => token !== gradesToken
+      })
       if (token !== gradesToken) return
+      gradesFetchedKey = cacheKey
+      gradesFetchedAt = Date.now()
       grades.value = data
       gradesOffline.value = false
       gradesExpired.value = false
@@ -239,6 +314,7 @@ export const useAcademicStore = defineStore('academic', () => {
       gradesCachedAt.value = data.fetchedAt || cacheTime
     } catch (err) {
       if (token !== gradesToken) return
+      gradesFetchedAt = 0
       if (grades.value) {
         gradesOffline.value = true
         gradesExpired.value = Boolean(readDataCache(cacheKey, GRADES_TTL)?.expired)
@@ -246,7 +322,10 @@ export const useAcademicStore = defineStore('academic', () => {
         setError('grades', err.message || '成绩加载失败')
       }
     } finally {
-      if (token === gradesToken) gradesLoading.value = false
+      if (token === gradesToken) {
+        gradesLoading.value = false
+        gradesProgress.value = { done: 0, total: 0 }
+      }
     }
   }
 
@@ -321,7 +400,11 @@ export const useAcademicStore = defineStore('academic', () => {
     }
   }
 
-  async function loadPortalNotices() {
+  async function loadPortalNotices(options = {}) {
+    const force = options.force === true
+    if (!force && portalNotices.value && Date.now() - noticesFetchedAt < PORTAL_FRESH_MS) {
+      return
+    }
     const epoch = dataEpoch
     const cached = readPortalCache('notices.index', PORTAL_NOTICE_TTL)
     const cachedExpired = Boolean(cached?.expired)
@@ -335,6 +418,7 @@ export const useAcademicStore = defineStore('academic', () => {
     try {
       const data = await api.getPortalNotices()
       if (epoch !== dataEpoch) return
+      noticesFetchedAt = Date.now()
       portalNotices.value = data
       portalNoticesOffline.value = false
       portalNoticesExpired.value = false
@@ -342,6 +426,7 @@ export const useAcademicStore = defineStore('academic', () => {
       writePortalCache('notices.index', data)
     } catch (err) {
       if (epoch !== dataEpoch) return
+      noticesFetchedAt = 0
       if (portalNotices.value) {
         portalNoticesOffline.value = true
         portalNoticesExpired.value = cachedExpired
@@ -353,7 +438,11 @@ export const useAcademicStore = defineStore('academic', () => {
     }
   }
 
-  async function loadPortalNoticeList() {
+  async function loadPortalNoticeList(options = {}) {
+    const force = options.force === true
+    if (!force && portalNoticeList.value && Date.now() - noticeListFetchedAt < PORTAL_FRESH_MS) {
+      return
+    }
     const epoch = dataEpoch
     const cached = readPortalCache('notices.list', PORTAL_NOTICE_TTL)
     const cachedExpired = Boolean(cached?.expired)
@@ -367,6 +456,7 @@ export const useAcademicStore = defineStore('academic', () => {
     try {
       const data = await api.getPortalNoticeList()
       if (epoch !== dataEpoch) return
+      noticeListFetchedAt = Date.now()
       portalNoticeList.value = data
       portalNoticeListOffline.value = false
       portalNoticeListExpired.value = false
@@ -374,6 +464,7 @@ export const useAcademicStore = defineStore('academic', () => {
       writePortalCache('notices.list', data)
     } catch (err) {
       if (epoch !== dataEpoch) return
+      noticeListFetchedAt = 0
       if (portalNoticeList.value) {
         portalNoticeListOffline.value = true
         portalNoticeListExpired.value = cachedExpired
@@ -386,8 +477,9 @@ export const useAcademicStore = defineStore('academic', () => {
   }
 
   // 未阅与全部消息使用不同缓存键，避免「全部」覆盖首页未阅数据
-  async function loadMessages(mode = 'unread') {
+  async function loadMessages(mode = 'unread', options = {}) {
     const epoch = dataEpoch
+    const force = options.force === true
     const all = mode === 'all'
     const cacheKey = all ? 'messages.all' : 'messages'
     const target = all ? messagesAll : messages
@@ -396,6 +488,10 @@ export const useAcademicStore = defineStore('academic', () => {
     const cachedAt = all ? messagesAllCachedAt : messagesCachedAt
     const expired = all ? messagesAllExpired : messagesExpired
     const errorKey = all ? 'messagesAll' : 'messages'
+    const lastFetchedAt = all ? messagesAllFetchedAt : messagesFetchedAt
+    if (!force && target.value && Date.now() - lastFetchedAt < MESSAGES_FRESH_MS) {
+      return
+    }
 
     const cached = readDataCache(cacheKey, MESSAGES_TTL)
     if (cached?.data) {
@@ -408,6 +504,8 @@ export const useAcademicStore = defineStore('academic', () => {
     try {
       const data = await api.getMessages(mode)
       if (epoch !== dataEpoch) return
+      if (all) messagesAllFetchedAt = Date.now()
+      else messagesFetchedAt = Date.now()
       target.value = data
       offline.value = false
       expired.value = false
@@ -415,6 +513,8 @@ export const useAcademicStore = defineStore('academic', () => {
       cachedAt.value = data.fetchedAt || cacheTime
     } catch (err) {
       if (epoch !== dataEpoch) return
+      if (all) messagesAllFetchedAt = 0
+      else messagesFetchedAt = 0
       if (target.value) {
         offline.value = true
         expired.value = Boolean(readDataCache(cacheKey, MESSAGES_TTL)?.expired)
@@ -470,8 +570,17 @@ export const useAcademicStore = defineStore('academic', () => {
     course.value = null
     scheduleRequest = null
     scheduleRequestKey = ''
+    termsRequest = null
     scheduleToken += 1
     gradesToken += 1
+    gradesProgress.value = { done: 0, total: 0 }
+    scheduleFetchedAt = 0
+    gradesFetchedAt = 0
+    gradesFetchedKey = ''
+    noticesFetchedAt = 0
+    noticeListFetchedAt = 0
+    messagesFetchedAt = 0
+    messagesAllFetchedAt = 0
     dataEpoch += 1
     errors.value = { ...EMPTY_ERRORS }
   }
@@ -481,6 +590,7 @@ export const useAcademicStore = defineStore('academic', () => {
     currentTerm,
     schedule,
     grades,
+    gradesProgress,
     evaluations,
     courseSelection,
     portalNotices,

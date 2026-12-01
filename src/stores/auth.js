@@ -96,8 +96,10 @@ function clearExpiredFlag() {
   }
 }
 
-// 冷启动恢复会话最多等待 15 秒，避免弱网时首屏长时间停在启动页
-function restoreWithTimeout(api) {
+// 冷启动恢复会话最多等待 15 秒，避免弱网时首屏长时间停在启动页。
+// 超时后请求仍可能成功：通过 onLateSuccess 把迟到的结果交给调用方补登，
+// 否则用户明明持有可用会话，却会被一直留在登录页。
+function restoreWithTimeout(api, onLateSuccess) {
   return new Promise((resolve, reject) => {
     // 超时后调用方已经按「网络故障」处理，此时迟到的 sessionExpired 必须另行上报，
     // 否则会被当成已处理的拒绝丢掉，用户会停在「看起来已登录、实际全部接口失效」的状态。
@@ -111,6 +113,18 @@ function restoreWithTimeout(api) {
     api.restoreSession().then(
       (profile) => {
         clearTimeout(timer)
+        if (timedOut) {
+          if (typeof onLateSuccess === 'function') {
+            try {
+              const pending = onLateSuccess(profile)
+              // 异步处理器失败同样不能变成未处理的 Promise 拒绝
+              if (pending && typeof pending.catch === 'function') pending.catch(() => {})
+            } catch (error) {
+              // 迟到结果处理失败不能变成未处理的 Promise 拒绝
+            }
+          }
+          return
+        }
         resolve(profile)
       },
       (error) => {
@@ -143,6 +157,8 @@ export const useAuthStore = defineStore('auth', () => {
   const restoring = ref(false)
   // 本次会话是否刚完成登录：仅用于一次性欢迎提示，冷启动恢复会话不算
   const justLoggedIn = ref(false)
+  // 恢复超时后迟到成功的标记：App 据此把停留在登录页的用户送回首页
+  const lateRecoveredAt = ref(0)
   // 会话暂时不可用（网络/超时等可恢复原因）：保持登录态与已加载数据，等下一次重试
   const sessionSuspended = ref(false)
   // 登录票据已确认失效（学校统一认证到期）：保留课表快照与缓存做只读展示，
@@ -373,7 +389,9 @@ export const useAuthStore = defineStore('auth', () => {
           refreshInBackground(zf)
           return true
         }
-        const profile = await restoreWithTimeout(zf)
+        const profile = await restoreWithTimeout(zf, (lateProfile) => {
+          applyLateRestore(zf, lateProfile)
+        })
         applyZfSession(zf, profile)
         return true
       }
@@ -403,8 +421,8 @@ export const useAuthStore = defineStore('auth', () => {
       await academic.loadSchedule(academic.currentTerm, { force: true })
       // 断网期间降级成缓存的板块一并补成实时数据，避免会话恢复后仍停在「网络不可用」
       const stale = []
-      if (academic.portalNoticesOffline) stale.push(academic.loadPortalNotices())
-      if (academic.messagesOffline) stale.push(academic.loadMessages())
+      if (academic.portalNoticesOffline) stale.push(academic.loadPortalNotices({ force: true }))
+      if (academic.messagesOffline) stale.push(academic.loadMessages('unread', { force: true }))
       if (stale.length) await Promise.all(stale)
     } catch (error) {
       // 刷新失败时保留快照，下次进入页面仍会重试
@@ -419,7 +437,7 @@ export const useAuthStore = defineStore('auth', () => {
         const academic = useAcademicStore()
         // 保留快照课表，只把实时数据替换进来；不再 reset，避免首页清空后闪回加载态
         await academic.initTerms()
-        await academic.loadSchedule()
+        await academic.loadSchedule(academic.currentTerm, { force: true })
       })
       .catch(async (error) => {
         if (!error?.sessionExpired) return
@@ -428,6 +446,37 @@ export const useAuthStore = defineStore('auth', () => {
         // 静默换票成功：把快照课表补成实时数据，页面无需跳到登录页
         await refreshAfterRecovery()
       })
+  }
+
+  // 恢复超时后请求仍可能成功：把迟到的会话补进来，避免用户停在登录页。
+  // 只有当前没有登录态且不是主动退出时才应用，防止覆盖新登录或退出后的状态。
+  async function applyLateRestore(zf, profile) {
+    if (manualLogout || user.value) return
+    applyZfSession(zf, profile)
+    // 与静默换票成功分支保持一致：迟到成功也要清掉挂起 / 失效标记
+    sessionSuspended.value = false
+    sessionExpired.value = false
+    expiredReason.value = null
+    clearExpiredFlag()
+    writePendingFailures(0)
+    silentCooldownUntil = 0
+    lateRecoveredAt.value = Date.now()
+    // 回前台重试可能正在恢复：不要在途时清空 Promise，避免并发启动第三次恢复
+    if (!restoring.value) bootstrapPromise = null
+    try {
+      const { useAcademicStore } = await import('./academic')
+      useAcademicStore().applySnapshotSchedule(zf.snapshotSchedule())
+    } catch (error) {
+      // 快照应用失败不影响登录态，后续刷新会补上
+    }
+    refreshAfterRecovery()
+  }
+
+  // 冷启动恢复失败后由回前台触发：清掉缓存的结果再走一次，避免永久停在失败态。
+  async function retryBootstrap() {
+    if (manualLogout || user.value || restoring.value) return false
+    bootstrapPromise = null
+    return bootstrap()
   }
 
   // 会话挂起后由界面或回到前台触发：清掉冷却立刻再换一次票
@@ -541,7 +590,9 @@ export const useAuthStore = defineStore('auth', () => {
     sessionSuspended,
     sessionExpired,
     expiredReason,
+    lateRecoveredAt,
     bootstrap,
+    retryBootstrap,
     loginWithSso,
     logout,
     retrySession,

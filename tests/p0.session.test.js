@@ -151,6 +151,59 @@ describe('P0-3 恢复超时后迟到的会话失效不被吞掉', () => {
   })
 })
 
+describe('P0-5 恢复超时后迟到的成功仍应用登录态', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    localStorage.clear()
+    loadAuthCookies.mockResolvedValue({ restored: true, pending: false })
+  })
+
+  it('超时后 restoreSession 成功时补登，并允许后续重试', async () => {
+    vi.useFakeTimers()
+    let releaseLateRequest = null
+    authGet.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          releaseLateRequest = () => resolve({ status: 200, body: SCHEDULE_BODY })
+        })
+    )
+
+    const auth = useAuthStore()
+    // 模拟超时期间另一条请求把会话标记为挂起
+    auth.sessionSuspended = true
+    const booting = auth.bootstrap()
+
+    await vi.advanceTimersByTimeAsync(15100)
+    await expect(booting).resolves.toBe(false)
+    expect(auth.isLoggedIn).toBe(false)
+    expect(releaseLateRequest).toBeTypeOf('function')
+
+    // 超时之后请求才成功：实现必须把迟到的会话补进来并清掉降级标记
+    releaseLateRequest()
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(auth.isLoggedIn).toBe(true)
+    expect(auth.user?.name).toBe('测试学生')
+    expect(auth.lateRecoveredAt).toBeGreaterThan(0)
+    expect(auth.sessionSuspended).toBe(false)
+    expect(auth.sessionExpired).toBe(false)
+    vi.useRealTimers()
+  })
+
+  it('恢复失败后可通过 retryBootstrap 重新读取会话', async () => {
+    const auth = useAuthStore()
+    loadAuthCookies.mockResolvedValueOnce({ restored: false, pending: false })
+
+    await expect(auth.bootstrap()).resolves.toBe(false)
+    expect(loadAuthCookies).toHaveBeenCalledTimes(1)
+
+    loadAuthCookies.mockResolvedValueOnce({ restored: false, pending: false })
+    await expect(auth.retryBootstrap()).resolves.toBe(false)
+    expect(loadAuthCookies).toHaveBeenCalledTimes(2)
+  })
+})
+
 const TERM = {
   xnm: '2026',
   xqm: '3',

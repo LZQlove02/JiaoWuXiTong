@@ -87,6 +87,8 @@ export const useScheduleSettingsStore = defineStore('scheduleSettings', () => {
   const initial = normalizeScheduleSettings(readStored())
   const periodCount = ref(initial.periodCount)
   const times = ref(initial.times)
+  // 课表页当前查看的周次：仅内存保存，用于从课程详情返回时恢复，不跨重启持久化
+  const viewWeek = ref(0)
 
   function timeFor(section) {
     return times.value[section] || { start: '', end: '' }
@@ -95,6 +97,11 @@ export const useScheduleSettingsStore = defineStore('scheduleSettings', () => {
   /** 显示行数至少为每日节数；有更晚的课则自动扩展，保证不隐藏课程。 */
   function visibleRows(maxSection = 0) {
     return Math.max(periodCount.value, Number(maxSection) || 0)
+  }
+
+  function setViewWeek(week) {
+    const value = Number(week)
+    viewWeek.value = Number.isInteger(value) && value > 0 ? value : 0
   }
 
   function save(nextCount, nextTimes) {
@@ -120,8 +127,10 @@ export const useScheduleSettingsStore = defineStore('scheduleSettings', () => {
   return {
     periodCount,
     times,
+    viewWeek,
     timeFor,
     visibleRows,
+    setViewWeek,
     save,
     reset
   }

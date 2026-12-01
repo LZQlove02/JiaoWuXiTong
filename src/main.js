@@ -5,6 +5,7 @@ import router from './router'
 import { useAuthStore } from './stores/auth'
 import { isDisclaimerAccepted } from './utils/disclaimer'
 import { isPrivacyAccepted } from './utils/privacy'
+import { installJsErrorHandlers } from './utils/jsErrorLog'
 import { pruneLocalData } from './utils/retention'
 import './styles/theme.css'
 import './styles/base.css'
@@ -24,4 +25,6 @@ if (isDisclaimerAccepted() && isPrivacyAccepted()) {
   auth.bootstrap()
 }
 app.use(router)
+// 在挂载前注册，保证首屏渲染异常也能进入本地诊断
+installJsErrorHandlers(app)
 app.mount('#app')
