@@ -47,8 +47,9 @@ export function buildTerm(xnm, xqm, options = {}) {
   return {
     xnm: year,
     xqm: quarter,
-    label: options.label
-      || `${year}-${Number(year) + 1} 学年${TERM_NAMES[quarter] || `第${quarter}学期`}`,
+    label:
+      options.label ||
+      `${year}-${Number(year) + 1} 学年${TERM_NAMES[quarter] || `第${quarter}学期`}`,
     startDate,
     isCurrent: Boolean(options.isCurrent)
   }

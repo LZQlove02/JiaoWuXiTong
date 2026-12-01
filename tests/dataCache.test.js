@@ -1,10 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import {
-  GRADES_TTL,
-  clearDataCaches,
-  readDataCache,
-  writeDataCache
-} from '../src/utils/dataCache'
+import { GRADES_TTL, clearDataCaches, readDataCache, writeDataCache } from '../src/utils/dataCache'
 
 describe('个人数据缓存', () => {
   beforeEach(() => {

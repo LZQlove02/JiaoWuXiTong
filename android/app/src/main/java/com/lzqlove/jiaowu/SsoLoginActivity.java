@@ -401,7 +401,7 @@ public class SsoLoginActivity extends Activity {
             blockSsl(handler, "证书已过期", "统一认证服务器证书不在有效期内，已停止登录。请检查系统时间后重试。");
             return;
         }
-        if (SsoPin.SPKI_SHA256.equals(info.sha256)) {
+        if (SsoPin.isPinnedHash(info.sha256) || SsoPin.isLegacyCertHash(info.certSha256)) {
             handler.proceed();
             return;
         }
@@ -443,7 +443,8 @@ public class SsoLoginActivity extends Activity {
                     parsed.getIssuerX500Principal().getName(),
                     parsed.getNotBefore().toString(),
                     parsed.getNotAfter().toString(),
-                    SsoPin.spkiSha256(parsed));
+                    SsoPin.spkiSha256(parsed),
+                    SsoPin.certSha256(parsed));
         } catch (Exception error) {
             return null;
         }
@@ -455,13 +456,16 @@ public class SsoLoginActivity extends Activity {
         final String notBefore;
         final String notAfter;
         final String sha256;
+        final String certSha256;
 
-        CertInfo(String subject, String issuer, String notBefore, String notAfter, String sha256) {
+        CertInfo(String subject, String issuer, String notBefore, String notAfter,
+                 String sha256, String certSha256) {
             this.subject = subject;
             this.issuer = issuer;
             this.notBefore = notBefore;
             this.notAfter = notAfter;
             this.sha256 = sha256;
+            this.certSha256 = certSha256;
         }
 
         String describe() {

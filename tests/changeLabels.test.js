@@ -41,25 +41,32 @@ describe('changeLabels', () => {
   it('四类变更的列表详情', () => {
     expect(changeSummary({ type: 'cancel', from: fromMonday })).toBe('周一 3-4 节 · A101')
     expect(changeSummary({ type: 'add', to: toWednesday })).toBe('周三 5-6 节 · B203')
-    expect(changeSummary({
-      type: 'room',
-      from: { ...fromMonday, room: 'A101' },
-      to: { ...fromMonday, room: 'B203' }
-    })).toBe('A101 → B203')
-    expect(changeSummary({ type: 'move', from: fromMonday, to: toWednesday }))
-      .toBe('原：周一 3-4 节 · A101 → 新：周三 5-6 节 · B203')
-    expect(changeSummary({
-      type: 'move',
-      from: { ...fromMonday, weeksLabel: '1-8周' },
-      to: { ...fromMonday, weeksLabel: '9-16周' }
-    })).toBe('1-8周 → 9-16周')
+    expect(
+      changeSummary({
+        type: 'room',
+        from: { ...fromMonday, room: 'A101' },
+        to: { ...fromMonday, room: 'B203' }
+      })
+    ).toBe('A101 → B203')
+    expect(changeSummary({ type: 'move', from: fromMonday, to: toWednesday })).toBe(
+      '原：周一 3-4 节 · A101 → 新：周三 5-6 节 · B203'
+    )
+    expect(
+      changeSummary({
+        type: 'move',
+        from: { ...fromMonday, weeksLabel: '1-8周' },
+        to: { ...fromMonday, weeksLabel: '9-16周' }
+      })
+    ).toBe('1-8周 → 9-16周')
   })
 
   it('首页提醒条副文案', () => {
-    expect(changeSubtitle({ type: 'cancel', courseName: '高等数学', from: fromMonday }))
-      .toBe('高等数学 · 周一 3-4 节 · 停课')
-    expect(changeSubtitle({ type: 'add', courseName: '大学英语', to: toWednesday }))
-      .toBe('大学英语 · 周三 5-6 节 · 新增')
+    expect(changeSubtitle({ type: 'cancel', courseName: '高等数学', from: fromMonday })).toBe(
+      '高等数学 · 周一 3-4 节 · 停课'
+    )
+    expect(changeSubtitle({ type: 'add', courseName: '大学英语', to: toWednesday })).toBe(
+      '大学英语 · 周三 5-6 节 · 新增'
+    )
   })
 
   it('类型元信息与未读角标', () => {

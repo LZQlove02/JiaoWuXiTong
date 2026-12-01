@@ -33,7 +33,7 @@
         </div>
         <p class="tiny">{{ currentTerm?.label }} · {{ weekLabel }}</p>
       </div>
-      <router-link to="/profile" class="avatar">{{ avatarText }}</router-link>
+      <router-link to="/profile" class="avatar" aria-label="个人中心">{{ avatarText }}</router-link>
     </header>
 
     <section class="card today-card">
@@ -43,8 +43,14 @@
       </div>
       <div v-if="scheduleLoading && !schedule" class="loading">正在加载今日课程…</div>
       <div v-else-if="todayCourses.length" class="today-list">
-        <div v-for="item in todayCourses" :key="item.courseId + item.startSection" class="course-row">
-          <span class="course-time">{{ sectionRange(item.startSection, item.endSection, scheduleSettings.times) }}</span>
+        <div
+          v-for="item in todayCourses"
+          :key="item.courseId + item.startSection"
+          class="course-row"
+        >
+          <span class="course-time">{{
+            sectionRange(item.startSection, item.endSection, scheduleSettings.times)
+          }}</span>
           <div class="course-main">
             <p class="course-name">{{ courseName(item.courseId) }}</p>
             <p class="tiny">{{ item.room }}</p>
@@ -59,7 +65,12 @@
         :action-label="errors.schedule ? '重试' : ''"
         @action="retrySchedule"
       />
-      <EmptyState v-else icon="calendar" title="今天没有课" description="好好休息，或者去图书馆看看。" />
+      <EmptyState
+        v-else
+        icon="calendar"
+        title="今天没有课"
+        description="好好休息，或者去图书馆看看。"
+      />
     </section>
 
     <ChangeBanner />
@@ -98,7 +109,12 @@
         <router-link to="/messages" class="link">全部</router-link>
       </div>
       <p v-if="messagesOffline || messagesCachedAt" class="tiny notice-updated">
-        <template v-if="messagesOffline">网络不可用，显示缓存<template v-if="messagesCachedAt">（更新于 {{ formatDateTime(messagesCachedAt) }}{{ messagesExpired ? '，已过期' : '' }}）</template></template>
+        <template v-if="messagesOffline"
+          >网络不可用，显示缓存<template v-if="messagesCachedAt"
+            >（更新于 {{ formatDateTime(messagesCachedAt)
+            }}{{ messagesExpired ? '，已过期' : '' }}）</template
+          ></template
+        >
         <template v-else>更新于 {{ formatDateTime(messagesCachedAt) }}</template>
       </p>
       <div v-if="messagesLoading && !messages" class="loading">正在加载消息…</div>
@@ -112,7 +128,9 @@
           <span class="notice-title message-title">{{ msg.title }}</span>
           <span class="tiny">{{ shortTime(msg.time) }}</span>
         </button>
-        <p v-if="!latestMessages.length && !messagesError" class="tiny notice-empty">暂无未阅消息</p>
+        <p v-if="!latestMessages.length && !messagesError" class="tiny notice-empty">
+          暂无未阅消息
+        </p>
         <p v-if="messagesError" class="tiny notice-error">{{ messagesError }}</p>
       </template>
     </section>
@@ -123,7 +141,12 @@
         <router-link to="/notices" class="link">全部</router-link>
       </div>
       <p v-if="portalNoticesOffline || portalNoticesCachedAt" class="tiny notice-updated">
-        <template v-if="portalNoticesOffline">网络不可用，显示缓存<template v-if="portalNoticesCachedAt">（更新于 {{ formatDateTime(portalNoticesCachedAt) }}{{ portalNoticesExpired ? '，已过期' : '' }}）</template></template>
+        <template v-if="portalNoticesOffline"
+          >网络不可用，显示缓存<template v-if="portalNoticesCachedAt"
+            >（更新于 {{ formatDateTime(portalNoticesCachedAt)
+            }}{{ portalNoticesExpired ? '，已过期' : '' }}）</template
+          ></template
+        >
         <template v-else>更新于 {{ formatDateTime(portalNoticesCachedAt) }}</template>
       </p>
       <div v-if="portalNoticesLoading && !portalNotices" class="loading">正在加载通知…</div>
@@ -163,9 +186,17 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useAcademicStore } from '../stores/academic'
 import { useScheduleSettingsStore } from '../stores/scheduleSettings'
-import { formatDate, formatDateTime, getWeekNumber, getWeekday, greeting, sectionRange } from '../utils/date'
+import {
+  formatDate,
+  formatDateTime,
+  getWeekNumber,
+  getWeekday,
+  greeting,
+  sectionRange
+} from '../utils/date'
 import { mergeEntryOrder, movePath } from '../utils/entryOrder'
 import { isWelcomeTipSeen, markWelcomeTipSeen } from '../utils/welcomeTip'
+import { usePullRefresh } from '../composables/usePullRefresh'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ChangeBanner from '../components/ChangeBanner.vue'
@@ -198,34 +229,20 @@ const hasSchedule = computed(() => Boolean(schedule.value?.sessions?.length))
 const noticesError = computed(() => errors.value.portalNotices)
 const messagesError = computed(() => errors.value.messages)
 
-const PULL_THRESHOLD = 56
-const PULL_MAX = 88
-const PULL_HOLD = 56
-const PULL_SLOP = 6
-
-const pull = reactive({ state: 'idle', distance: 0 })
-const pullLabels = {
-  pulling: '下拉刷新',
-  ready: '松开刷新',
-  refreshing: '正在刷新…',
-  done: '刷新完成',
-  offline: '网络不可用，显示缓存',
-  failed: '刷新失败'
-}
-const pullLabel = computed(() => pullLabels[pull.state] || '下拉刷新')
-const indicatorStyle = computed(() => ({
-  transform: `translate(-50%, ${pull.distance - 44}px)`,
-  opacity: pull.state === 'idle' ? 0 : 1
-}))
-const iconStyle = computed(() => {
-  if (pull.state === 'refreshing' || pull.distance === 0) return {}
-  return { transform: `rotate(${Math.min(180, pull.distance * 2.4)}deg)` }
+const {
+  pull,
+  pullLabel,
+  indicatorStyle,
+  iconStyle,
+  onPullStart,
+  onPullMove,
+  onPullEnd,
+  onPullCancel
+} = usePullRefresh({
+  onRefresh: refreshHomeData,
+  atPageTop,
+  isDragActive: () => drag.active
 })
-
-let pullStartY = 0
-let pullTracking = false
-let pullDoneTimer = null
-let pageUnmounted = false
 
 const now = ref(new Date())
 let clockTimer = null
@@ -465,9 +482,7 @@ const weekLabel = computed(() => {
 const todayCourses = computed(() => {
   const sessions = schedule.value?.sessions || []
   return sessions
-    .filter(
-      (item) => item.weekday === weekday.value && item.weeks.includes(week.value)
-    )
+    .filter((item) => item.weekday === weekday.value && item.weeks.includes(week.value))
     .sort((a, b) => a.startSection - b.startSection)
 })
 
@@ -510,68 +525,7 @@ function atPageTop() {
   return container ? container.scrollTop <= 0 : true
 }
 
-function onPullStart(event) {
-  if (event.touches.length !== 1) {
-    pullTracking = false
-    return
-  }
-  if (drag.active || pull.state === 'refreshing' || !atPageTop()) {
-    pullTracking = false
-    return
-  }
-  pullTracking = true
-  pullStartY = event.touches[0].clientY
-  if (pullDoneTimer) {
-    clearTimeout(pullDoneTimer)
-    pullDoneTimer = null
-  }
-  if (pull.state !== 'idle') resetPull()
-}
-
-function onPullMove(event) {
-  if (!pullTracking) return
-  if (event.touches.length !== 1 || drag.active) {
-    pullTracking = false
-    resetPull()
-    return
-  }
-  const dy = event.touches[0].clientY - pullStartY
-  if (dy <= 0) {
-    // 向上滑动交还给页面正常滚动
-    pullTracking = false
-    resetPull()
-    return
-  }
-  if (dy < PULL_SLOP) return
-  if (event.cancelable) event.preventDefault()
-  pull.distance = Math.min(PULL_MAX, (dy - PULL_SLOP) * 0.55)
-  pull.state = pull.distance >= PULL_THRESHOLD ? 'ready' : 'pulling'
-}
-
-function onPullEnd() {
-  if (!pullTracking) return
-  pullTracking = false
-  if (pull.state === 'ready') {
-    refreshHome()
-    return
-  }
-  resetPull()
-}
-
-function onPullCancel() {
-  pullTracking = false
-  resetPull()
-}
-
-function resetPull() {
-  pull.state = 'idle'
-  pull.distance = 0
-}
-
-async function refreshHome() {
-  if (pull.state === 'refreshing') return
-  pull.state = 'refreshing'
-  pull.distance = PULL_HOLD
+async function refreshHomeData() {
   now.value = new Date()
   try {
     // 强制刷新学期列表，跨学期后无需重启 App
@@ -584,14 +538,10 @@ async function refreshHome() {
     const failed = Boolean(
       errors.value.schedule || errors.value.portalNotices || errors.value.messages
     )
-    const offline =
-      isOffline.value || portalNoticesOffline.value || messagesOffline.value
-    pull.state = failed ? 'failed' : offline ? 'offline' : 'done'
+    const offline = isOffline.value || portalNoticesOffline.value || messagesOffline.value
+    return failed ? 'failed' : offline ? 'offline' : 'done'
   } catch (error) {
-    pull.state = 'failed'
-  } finally {
-    // 请求可能在离开首页后才结束，卸载后不再创建定时器
-    if (!pageUnmounted) pullDoneTimer = setTimeout(resetPull, 1400)
+    return 'failed'
   }
 }
 
@@ -614,9 +564,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  pageUnmounted = true
   if (clockTimer) clearInterval(clockTimer)
-  if (pullDoneTimer) clearTimeout(pullDoneTimer)
   if (drag.active) savedOrder.value = dragStartOrder.slice()
   drag.active = false
   drag.path = ''
@@ -643,7 +591,9 @@ onUnmounted(() => {
   font-size: 13px;
   white-space: nowrap;
   pointer-events: none;
-  transition: transform 0.22s ease, opacity 0.22s ease;
+  transition:
+    transform 0.22s ease,
+    opacity 0.22s ease;
 }
 
 .pull-refresh.is-pulling,

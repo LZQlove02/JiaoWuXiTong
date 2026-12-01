@@ -11,9 +11,7 @@ export function buildFeedbackSubject(version = '') {
 
 /** 正文 = 用户描述 + 诊断信息 + 可选联系方式；超长截断，保证能拉起邮件 App。 */
 export function buildFeedbackBody({ description = '', diagnostics = '', contact = '' } = {}) {
-  const parts = [
-    `【问题描述】\n${String(description).trim() || '（未填写）'}`
-  ]
+  const parts = [`【问题描述】\n${String(description).trim() || '（未填写）'}`]
   if (diagnostics) parts.push(`【诊断信息】\n${diagnostics}`)
   const trimmedContact = String(contact).trim()
   if (trimmedContact) parts.push(`【联系方式】\n${trimmedContact}`)

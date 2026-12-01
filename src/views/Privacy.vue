@@ -12,7 +12,8 @@
 
     <section v-for="(section, index) in PRIVACY_SECTIONS" :key="section.id" class="card block">
       <h2 class="block-title">
-        <span class="index">{{ index + 1 }}</span>{{ section.title }}
+        <span class="index">{{ index + 1 }}</span
+        >{{ section.title }}
       </h2>
       <p class="block-text">{{ section.text }}</p>
     </section>
@@ -32,12 +33,7 @@
 
 <script setup>
 import BackBar from '../components/BackBar.vue'
-import {
-  PRIVACY_CONTACT,
-  PRIVACY_DATE,
-  PRIVACY_SECTIONS,
-  PRIVACY_VERSION
-} from '../utils/privacy'
+import { PRIVACY_CONTACT, PRIVACY_DATE, PRIVACY_SECTIONS, PRIVACY_VERSION } from '../utils/privacy'
 </script>
 
 <style scoped>

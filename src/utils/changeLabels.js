@@ -49,9 +49,10 @@ export function changeSummary(entry) {
     case 'move': {
       const from = entry.from
       const to = entry.to
-      const timeChanged = from?.weekday !== to?.weekday
-        || from?.startSection !== to?.startSection
-        || from?.endSection !== to?.endSection
+      const timeChanged =
+        from?.weekday !== to?.weekday ||
+        from?.startSection !== to?.startSection ||
+        from?.endSection !== to?.endSection
       if (!timeChanged) return `${from?.weeksLabel || ''} → ${to?.weeksLabel || ''}`
       return `原：${snapshotPlace(from)} → 新：${snapshotPlace(to)}`
     }

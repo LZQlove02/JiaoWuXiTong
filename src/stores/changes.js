@@ -39,7 +39,8 @@ export const useChangesStore = defineStore('changes', () => {
   const bannerVisible = computed(() => bannerCount.value > 0)
   const badgeText = computed(() => (enabled.value ? unread.value : 0))
   const latest = computed(
-    () => entries.value.find((entry) => !entry.read && !entry.quiet && entry.type !== 'room') || null
+    () =>
+      entries.value.find((entry) => !entry.read && !entry.quiet && entry.type !== 'room') || null
   )
 
   function normalizeEntry(entry) {

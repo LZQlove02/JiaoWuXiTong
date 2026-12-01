@@ -3,7 +3,8 @@
     <BackBar title="校历" />
 
     <p v-if="offline" class="cache-tip">
-      网络不可用，显示 {{ updatedLabel }} 的缓存{{ expired ? '，缓存已过期' : '' }}<template v-if="!localAvailable">（图片需联网查看）</template>
+      网络不可用，显示 {{ updatedLabel }} 的缓存{{ expired ? '，缓存已过期' : ''
+      }}<template v-if="!localAvailable">（图片需联网查看）</template>
     </p>
 
     <LoadState
@@ -75,9 +76,7 @@ async function resolveImage() {
       const result = await fileExists(item.localPath)
       if (result.exists) {
         localAvailable.value = true
-        imageSrc.value = `${Capacitor.convertFileSrc(item.localPath)}?v=${
-          item.cachedAt || ''
-        }`
+        imageSrc.value = `${Capacitor.convertFileSrc(item.localPath)}?v=${item.cachedAt || ''}`
         return
       }
     } catch (error) {

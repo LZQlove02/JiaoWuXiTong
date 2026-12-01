@@ -18,7 +18,8 @@
         </button>
       </div>
       <p class="setting-note">
-        每天自动检查两次（默认 07:10、12:50，可在下方「提醒时间」修改；系统省电策略下可能略有延迟）；
+        每天自动检查两次（默认
+        07:10、12:50，可在下方「提醒时间」修改；系统省电策略下可能略有延迟）；
         只提醒本周的停课、调课与新增。默认关闭，开启前会说明后台检查范围；系统清理后台后，重新打开
         App 会自动恢复检查。
       </p>
@@ -146,10 +147,7 @@ import { useChangesStore } from '../stores/changes'
 import { useGradeAlertStore } from '../stores/gradeAlert'
 import { usePortalAlertStore } from '../stores/portalAlert'
 import { useScheduleSettingsStore } from '../stores/scheduleSettings'
-import {
-  BACKGROUND_CLAUSES,
-  BACKGROUND_CONSENT_VERSION
-} from '../utils/backgroundConsent'
+import { BACKGROUND_CLAUSES, BACKGROUND_CONSENT_VERSION } from '../utils/backgroundConsent'
 import { useBackgroundGate } from '../composables/useBackgroundGate'
 import AppIcon from '../components/AppIcon.vue'
 import BackBar from '../components/BackBar.vue'

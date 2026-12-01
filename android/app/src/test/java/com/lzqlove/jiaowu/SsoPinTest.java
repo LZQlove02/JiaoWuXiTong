@@ -59,6 +59,9 @@ public class SsoPinTest {
         if (!SsoPin.SPKI_SHA256_BACKUP.isEmpty()) {
             assertTrue(SsoPin.isPinnedHash(SsoPin.SPKI_SHA256_BACKUP));
         }
+        // 过渡期兼容旧 DER 指纹，但 SPKI 指纹不能误判为 DER
+        assertTrue(SsoPin.isLegacyCertHash(SsoPin.LEGACY_CERT_SHA256));
+        assertFalse(SsoPin.isLegacyCertHash(SsoPin.SPKI_SHA256));
     }
 
     private static String toHex(byte[] bytes) {

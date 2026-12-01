@@ -3,12 +3,13 @@
     <BackBar title="通知公告" />
 
     <p v-if="portalNoticeListOffline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="portalNoticeListCachedAt">（更新于 {{ formatDateTime(portalNoticeListCachedAt) }}{{ portalNoticeListExpired ? '，已过期' : '' }}）</template>
+      网络不可用，显示缓存<template v-if="portalNoticeListCachedAt"
+        >（更新于 {{ formatDateTime(portalNoticeListCachedAt)
+        }}{{ portalNoticeListExpired ? '，已过期' : '' }}）</template
+      >
     </p>
 
-    <p v-if="error && items.length" class="tiny error-tip">
-      刷新失败：{{ error }}（显示上次数据）
-    </p>
+    <p v-if="error && items.length" class="tiny error-tip">刷新失败：{{ error }}（显示上次数据）</p>
     <p v-if="portalNoticeList?.truncated" class="tiny truncate-tip">
       仅显示前 {{ items.length }} 条，共 {{ portalNoticeList.total }} 条
     </p>
@@ -22,17 +23,14 @@
     />
 
     <section v-if="items.length" class="card list">
-      <button
-        v-for="item in items"
-        :key="item.id"
-        class="notice-row"
-        @click="open(item.id)"
-      >
+      <button v-for="item in items" :key="item.id" class="notice-row" @click="open(item.id)">
         <div class="notice-main">
           <p class="notice-title">
             <span v-if="item.pinned" class="pin">置顶</span>{{ item.title }}
           </p>
-          <p class="tiny">{{ item.date }}<template v-if="item.publisher"> · {{ item.publisher }}</template></p>
+          <p class="tiny">
+            {{ item.date }}<template v-if="item.publisher"> · {{ item.publisher }}</template>
+          </p>
         </div>
         <AppIcon name="chevron-right" />
       </button>

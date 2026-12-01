@@ -78,7 +78,10 @@ const groups = [
     title: '前端运行时',
     license: 'MIT License',
     items: [
-      { name: 'Vue 3', copyright: 'Copyright (c) 2018-present Yuxi (Evan) You and Vue contributors' },
+      {
+        name: 'Vue 3',
+        copyright: 'Copyright (c) 2018-present Yuxi (Evan) You and Vue contributors'
+      },
       { name: 'Pinia', copyright: 'Copyright (c) 2019-present Eduardo San Martin Morote' },
       { name: 'Vue Router', copyright: 'Copyright (c) 2014-present Evan You' }
     ]
@@ -88,7 +91,10 @@ const groups = [
     title: 'Capacitor',
     license: 'MIT License',
     items: [
-      { name: '@capacitor/core / android / app / status-bar', copyright: 'Copyright (c) 2017-present Drifty Co.' }
+      {
+        name: '@capacitor/core / android / app / status-bar',
+        copyright: 'Copyright (c) 2017-present Drifty Co.'
+      }
     ]
   },
   {
@@ -96,7 +102,10 @@ const groups = [
     title: 'Android / AndroidX',
     license: 'Apache License 2.0',
     items: [
-      { name: 'AndroidX AppCompat / Core / CoordinatorLayout / Splashscreen / WebKit / Activity', copyright: 'Copyright (c) The Android Open Source Project' },
+      {
+        name: 'AndroidX AppCompat / Core / CoordinatorLayout / Splashscreen / WebKit / Activity',
+        copyright: 'Copyright (c) The Android Open Source Project'
+      },
       { name: 'OkHttp', copyright: 'Copyright (c) Square, Inc.' }
     ]
   }

@@ -15,12 +15,7 @@
     />
 
     <section v-if="!error && !(loading && !items.length)" class="card list">
-      <button
-        v-for="item in items"
-        :key="item.id"
-        class="guide-row"
-        @click="open(item.id)"
-      >
+      <button v-for="item in items" :key="item.id" class="guide-row" @click="open(item.id)">
         <div class="guide-main">
           <p class="guide-title">{{ item.title }}</p>
           <p class="tiny">{{ item.date }}</p>
@@ -29,9 +24,7 @@
       </button>
     </section>
 
-    <p v-if="!offline && updatedLabel" class="tiny footnote">
-      更新于 {{ updatedLabel }}
-    </p>
+    <p v-if="!offline && updatedLabel" class="tiny footnote">更新于 {{ updatedLabel }}</p>
   </div>
 </template>
 

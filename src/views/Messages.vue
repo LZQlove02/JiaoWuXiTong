@@ -21,7 +21,10 @@
     </section>
 
     <p v-if="currentOffline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="currentCachedAt">（更新于 {{ formatDateTime(currentCachedAt) }}{{ currentExpired ? '，已过期' : '' }}）</template>
+      网络不可用，显示缓存<template v-if="currentCachedAt"
+        >（更新于 {{ formatDateTime(currentCachedAt)
+        }}{{ currentExpired ? '，已过期' : '' }}）</template
+      >
     </p>
     <p v-else-if="currentCachedAt" class="tiny update-tip">
       更新于 {{ formatDateTime(currentCachedAt) }}{{ currentExpired ? '，已过期' : '' }}

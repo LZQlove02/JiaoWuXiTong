@@ -1,10 +1,5 @@
 <template>
-  <div
-    class="gate"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="consent-title"
-  >
+  <div class="gate" role="dialog" aria-modal="true" aria-labelledby="consent-title">
     <div class="gate-card">
       <header class="gate-head">
         <img class="gate-logo" src="../assets/app-icon.png" alt="" />
@@ -15,7 +10,8 @@
       <div class="gate-body">
         <section v-for="(item, index) in clauses" :key="item.title" class="clause">
           <h2 class="clause-title">
-            <span class="clause-index">{{ index + 1 }}</span>{{ item.title }}
+            <span class="clause-index">{{ index + 1 }}</span
+            >{{ item.title }}
           </h2>
           <p class="clause-text">{{ item.text }}</p>
         </section>
@@ -84,8 +80,7 @@ onMounted(() => {
   display: flex;
   justify-content: center;
   background: var(--bg);
-  padding: calc(env(safe-area-inset-top) + 26px) 22px
-    calc(env(safe-area-inset-bottom) + 16px);
+  padding: calc(env(safe-area-inset-top) + 26px) 22px calc(env(safe-area-inset-bottom) + 16px);
   overflow: hidden;
 }
 

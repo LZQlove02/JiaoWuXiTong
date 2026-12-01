@@ -21,12 +21,34 @@ final class SsoPin {
      * 留空表示未配置备用密钥。
      */
     static final String SPKI_SHA256_BACKUP = "";
+    /**
+     * 过渡期兼容：旧版本固定的整张证书 DER SHA-256。
+     * 仅用于 SPKI 配置异常/升级窗口内避免全员无法登录；完成线上证书验证后应移除。
+     */
+    static final String LEGACY_CERT_SHA256 =
+            "85:BA:F1:69:43:27:A8:B7:82:D2:CE:BC:A6:A1:A8:14:"
+                    + "E1:22:19:D3:F2:D6:4F:1B:F3:6B:A5:66:E9:13:4A:50";
 
     private SsoPin() {
     }
 
     static boolean matches(X509Certificate certificate) {
-        return certificate != null && isPinnedHash(spkiSha256(certificate));
+        if (certificate == null) return false;
+        if (isPinnedHash(spkiSha256(certificate))) return true;
+        return isLegacyCertHash(certSha256(certificate));
+    }
+
+    static boolean isLegacyCertHash(String hash) {
+        return hash != null && LEGACY_CERT_SHA256.equals(hash);
+    }
+
+    static String certSha256(X509Certificate certificate) {
+        if (certificate == null) return "";
+        try {
+            return sha256(certificate.getEncoded());
+        } catch (Exception error) {
+            return "";
+        }
     }
 
     /** 主 pin 或已配置的备用 pin 任一命中即可。 */

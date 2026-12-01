@@ -68,6 +68,7 @@ public class SupportBridgePlugin extends Plugin {
     private static final int MAX_BODY = 6000;
     private static final int MAX_CLIP = 8000;
     private static final int MAX_JS_ERROR = 8000;
+    private static final int MAX_DEBUG_LOG = 1000;
     private static final int MAX_REDIRECTS = 3;
 
     /** 独立的无 Cookie 客户端：超时短，失败即静默，不重试。 */
@@ -390,6 +391,24 @@ public class SupportBridgePlugin extends Plugin {
         result.put("android", Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE);
         result.put("sdk", Build.VERSION.SDK_INT);
         call.resolve(result);
+    }
+
+    /** 前端 debug 日志：仅 debug 包写入 logcat，release 直接忽略。 */
+    @PluginMethod
+    public void debugLog(PluginCall call) {
+        String message = call.getString("message", "");
+        message = message == null ? "" : message.trim();
+        if (message.isEmpty()) {
+            call.reject("MESSAGE_EMPTY");
+            return;
+        }
+        if (message.length() > MAX_DEBUG_LOG) {
+            message = message.substring(0, MAX_DEBUG_LOG);
+        }
+        if (BuildConfig.DEBUG) {
+            DebugLog.i("JiaowuWeb", message);
+        }
+        call.resolve();
     }
 
     /** 保存前端错误摘要；内容由前端脱敏，原生再做一次截断与查询串清理。 */

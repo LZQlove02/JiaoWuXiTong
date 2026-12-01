@@ -4,12 +4,26 @@
       <h1 class="page-title">成绩</h1>
       <button class="term-pill" type="button" :disabled="gradesLoading" @click="openSheet">
         <span class="term-label">{{ selectedLabel }}</span>
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        <svg
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </button>
     </div>
 
     <p v-if="gradesOffline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="gradesCachedAt">（更新于 {{ formatDateTime(gradesCachedAt) }}{{ gradesExpired ? '，已过期' : '' }}）</template>
+      网络不可用，显示缓存<template v-if="gradesCachedAt"
+        >（更新于 {{ formatDateTime(gradesCachedAt)
+        }}{{ gradesExpired ? '，已过期' : '' }}）</template
+      >
     </p>
 
     <section v-if="summary && summary.count" class="card summary">
@@ -72,9 +86,7 @@
         </section>
       </div>
 
-      <p v-if="fetchedLabel" class="footnote tiny">
-        更新于 {{ fetchedLabel }}
-      </p>
+      <p v-if="fetchedLabel" class="footnote tiny">更新于 {{ fetchedLabel }}</p>
     </template>
 
     <div v-if="sheetOpen" class="sheet-mask" @click.self="closeSheet">

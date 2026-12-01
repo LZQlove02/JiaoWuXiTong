@@ -53,7 +53,9 @@ describe('parseArticleList', () => {
   })
 
   it('列表结构变化时返回空数组而不是抛错', () => {
-    expect(parseArticleList('<html><body><div class="newList"><a href="/a">x</a></div></body></html>')).toEqual([])
+    expect(
+      parseArticleList('<html><body><div class="newList"><a href="/a">x</a></div></body></html>')
+    ).toEqual([])
   })
 
   it('相对链接按列表页地址解析为完整 URL', () => {

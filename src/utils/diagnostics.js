@@ -29,9 +29,8 @@ export function buildDiagnostics({
 } = {}) {
   const model = [device?.manufacturer, device?.model].filter(Boolean).join(' ').trim()
   const android = device?.android ? `Android ${device.android}` : 'Android 未知'
-  const sdk = Number.isFinite(Number(device?.sdk)) && Number(device.sdk) > 0
-    ? `（API ${device.sdk}）`
-    : ''
+  const sdk =
+    Number.isFinite(Number(device?.sdk)) && Number(device.sdk) > 0 ? `（API ${device.sdk}）` : ''
   const lines = [
     `应用版本：${version ? `v${version}` : '未知'}`,
     model ? `设备：${model}` : '设备：未知',

@@ -41,9 +41,8 @@ function clampCount(value) {
  */
 export function normalizeScheduleSettings(raw) {
   const times = defaultTimes()
-  const source = raw && typeof raw === 'object' && raw.times && typeof raw.times === 'object'
-    ? raw.times
-    : {}
+  const source =
+    raw && typeof raw === 'object' && raw.times && typeof raw.times === 'object' ? raw.times : {}
   for (let section = 1; section <= MAX_PERIODS; section += 1) {
     const item = source[section] || source[String(section)]
     if (isSectionTimeValid(item)) {

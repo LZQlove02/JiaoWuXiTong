@@ -157,10 +157,10 @@ export const useAcademicStore = defineStore('academic', () => {
     const force = options.force === true
     const target = term || currentTerm.value || schedule.value?.term || null
     if (
-      !force
-      && schedule.value
-      && sameTerm(schedule.value.term, target)
-      && Date.now() - scheduleFetchedAt < SCHEDULE_FRESH_MS
+      !force &&
+      schedule.value &&
+      sameTerm(schedule.value.term, target) &&
+      Date.now() - scheduleFetchedAt < SCHEDULE_FRESH_MS
     ) {
       return schedule.value
     }
@@ -214,10 +214,10 @@ export const useAcademicStore = defineStore('academic', () => {
     const force = options.force === true
     const key = gradeCacheKey(term)
     if (
-      !force
-      && grades.value
-      && gradesFetchedKey === key
-      && Date.now() - gradesFetchedAt < GRADES_FRESH_MS
+      !force &&
+      grades.value &&
+      gradesFetchedKey === key &&
+      Date.now() - gradesFetchedAt < GRADES_FRESH_MS
     ) {
       return grades.value
     }
@@ -225,11 +225,7 @@ export const useAcademicStore = defineStore('academic', () => {
     gradesProgress.value = { done: 0, total: 0 }
     const loaded = grades.value
     // 切换学期或从「全部学期」切回单学期时先清掉旧数据，避免旧响应/旧缓存串台
-    if (
-      term
-      && loaded
-      && (loaded.all || (loaded.term && !sameTerm(loaded.term, term)))
-    ) {
+    if (term && loaded && (loaded.all || (loaded.term && !sameTerm(loaded.term, term)))) {
       grades.value = null
       gradesOffline.value = false
       gradesCachedAt.value = ''
@@ -274,10 +270,10 @@ export const useAcademicStore = defineStore('academic', () => {
     const force = options.force === true
     const cacheKey = 'grades.all'
     if (
-      !force
-      && grades.value
-      && gradesFetchedKey === cacheKey
-      && Date.now() - gradesFetchedAt < GRADES_FRESH_MS
+      !force &&
+      grades.value &&
+      gradesFetchedKey === cacheKey &&
+      Date.now() - gradesFetchedAt < GRADES_FRESH_MS
     ) {
       return grades.value
     }
@@ -356,9 +352,7 @@ export const useAcademicStore = defineStore('academic', () => {
       if (epoch !== dataEpoch) return
       if (evaluations.value) {
         evaluationsOffline.value = true
-        evaluationsExpired.value = Boolean(
-          readDataCache('evaluations', EVALUATIONS_TTL)?.expired
-        )
+        evaluationsExpired.value = Boolean(readDataCache('evaluations', EVALUATIONS_TTL)?.expired)
       } else {
         setError('evaluations', err.message || '评教记录加载失败')
       }

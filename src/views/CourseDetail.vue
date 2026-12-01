@@ -27,7 +27,11 @@
           <div class="session-main">
             <p class="session-time">
               第 {{ item.startSection }}-{{ item.endSection }} 节
-              <span class="tiny">（{{ sectionRange(item.startSection, item.endSection, scheduleSettings.times) }}）</span>
+              <span class="tiny"
+                >（{{
+                  sectionRange(item.startSection, item.endSection, scheduleSettings.times)
+                }}）</span
+              >
               <span v-if="item.inWeek" class="week-pill">本周</span>
             </p>
             <p class="tiny">{{ item.room }} · {{ formatWeeks(item.weeks) }}</p>
@@ -68,23 +72,18 @@ const sessionRows = computed(() =>
   (course.value?.sessions || []).map((item) => ({
     ...item,
     inWeek: Boolean(
-      selectedWeek.value
-      && Array.isArray(item.weeks)
-      && item.weeks.includes(selectedWeek.value)
+      selectedWeek.value && Array.isArray(item.weeks) && item.weeks.includes(selectedWeek.value)
     )
   }))
 )
 
-const hasCurrentWeekSession = computed(() =>
-  sessionRows.value.some((item) => item.inWeek)
-)
+const hasCurrentWeekSession = computed(() => sessionRows.value.some((item) => item.inWeek))
 
 function formatWeeks(weeks) {
   if (!weeks || !weeks.length) return '周次待定'
   const isOdd = weeks.every((week) => week % 2 === 1)
   const isEven = weeks.every((week) => week % 2 === 0)
-  const isContinuous =
-    !isOdd && !isEven && weeks[weeks.length - 1] - weeks[0] === weeks.length - 1
+  const isContinuous = !isOdd && !isEven && weeks[weeks.length - 1] - weeks[0] === weeks.length - 1
   if (isContinuous) return `${weeks[0]}-${weeks[weeks.length - 1]} 周`
   if (isOdd) return `单周（${weeks[0]}-${weeks[weeks.length - 1]} 周）`
   if (isEven) return `双周（${weeks[0]}-${weeks[weeks.length - 1]} 周）`

@@ -291,9 +291,7 @@ describe('P0-4 会话失效后的静默重登', () => {
     })
     const zf = useLoggedInApi()
 
-    const results = await Promise.all(
-      Array.from({ length: 5 }, () => api.getGrades(zf.term))
-    )
+    const results = await Promise.all(Array.from({ length: 5 }, () => api.getGrades(zf.term)))
 
     expect(results).toHaveLength(5)
     expect(silentRelogin).toHaveBeenCalledTimes(1)

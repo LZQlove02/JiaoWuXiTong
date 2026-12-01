@@ -28,9 +28,17 @@
       <div v-for="section in draftCount" :key="section" class="time-row">
         <span class="section-label">第 {{ section }} 节</span>
         <div class="time-inputs">
-          <input v-model="draftTimes[section].start" type="time" :aria-label="`第 ${section} 节开始时间`" />
+          <input
+            v-model="draftTimes[section].start"
+            type="time"
+            :aria-label="`第 ${section} 节开始时间`"
+          />
           <span class="dash">—</span>
-          <input v-model="draftTimes[section].end" type="time" :aria-label="`第 ${section} 节结束时间`" />
+          <input
+            v-model="draftTimes[section].end"
+            type="time"
+            :aria-label="`第 ${section} 节结束时间`"
+          />
         </div>
       </div>
     </section>
@@ -41,9 +49,7 @@
       <button class="ghost" type="button" @click="reset">恢复默认</button>
     </div>
 
-    <p class="footnote">
-      只影响 App 的课表显示、桌面组件与变更提醒时间，不修改教务系统原始课表。
-    </p>
+    <p class="footnote">只影响 App 的课表显示、桌面组件与变更提醒时间，不修改教务系统原始课表。</p>
 
     <transition name="fade">
       <div v-if="toast" class="toast">{{ toast }}</div>

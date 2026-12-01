@@ -3,10 +3,15 @@
     <BackBar title="选课" />
 
     <p v-if="courseSelectionOffline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="courseSelectionCachedAt">（更新于 {{ formatDateTime(courseSelectionCachedAt) }}{{ courseSelectionExpired ? '，已过期' : '' }}）</template>
+      网络不可用，显示缓存<template v-if="courseSelectionCachedAt"
+        >（更新于 {{ formatDateTime(courseSelectionCachedAt)
+        }}{{ courseSelectionExpired ? '，已过期' : '' }}）</template
+      >
     </p>
 
-    <div v-if="courseSelectionLoading && !courseSelection" class="card loading">正在查询选课状态…</div>
+    <div v-if="courseSelectionLoading && !courseSelection" class="card loading">
+      正在查询选课状态…
+    </div>
 
     <template v-else-if="courseSelection">
       <section class="card status-card">
@@ -22,9 +27,7 @@
         <p class="read-only-text">本应用不提供选课、退课操作，仅同步教务系统状态。</p>
       </section>
 
-      <p v-if="fetchedLabel" class="footnote tiny">
-        更新于 {{ fetchedLabel }}
-      </p>
+      <p v-if="fetchedLabel" class="footnote tiny">更新于 {{ fetchedLabel }}</p>
     </template>
 
     <section v-else class="card">

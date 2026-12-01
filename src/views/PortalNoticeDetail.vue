@@ -3,7 +3,9 @@
     <BackBar title="通知详情" />
 
     <p v-if="offline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="cachedAt">（更新于 {{ formatDateTime(cachedAt) }}{{ expired ? '，已过期' : '' }}）</template>
+      网络不可用，显示缓存<template v-if="cachedAt"
+        >（更新于 {{ formatDateTime(cachedAt) }}{{ expired ? '，已过期' : '' }}）</template
+      >
     </p>
 
     <p v-if="loading && !detail" class="card loading">正在加载通知…</p>
@@ -21,7 +23,8 @@
     <article v-else-if="detail" class="card detail">
       <h1 class="detail-title">{{ detail.title }}</h1>
       <p class="tiny meta">
-        {{ detail.publishedAt }}<template v-if="detail.views !== null"> · 浏览 {{ detail.views }}</template>
+        {{ detail.publishedAt
+        }}<template v-if="detail.views !== null"> · 浏览 {{ detail.views }}</template>
       </p>
 
       <p v-for="(paragraph, index) in detail.paragraphs" :key="index" class="paragraph">

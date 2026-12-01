@@ -27,9 +27,11 @@ function localIso(date) {
   const offset = -date.getTimezoneOffset()
   const sign = offset >= 0 ? '+' : '-'
   const abs = Math.abs(offset)
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
-    + `T${clockOf(date)}:${pad2(date.getSeconds())}`
-    + `${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`
+  return (
+    `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}` +
+    `T${clockOf(date)}:${pad2(date.getSeconds())}` +
+    `${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`
+  )
 }
 
 // 组件「更新于」取课表数据的抓取时间：App 单纯打开或回前台不应把时间刷新成当前时刻
@@ -124,10 +126,14 @@ function byStart(a, b) {
 
 // 下一节课：今天还没开始上课的最近一节；进行中的课不算「下一节」，也不越过它顺延到明天。
 // 今天没有未开始的课，才顺延到本周内最近有课的一天。
-export function pickNextClass(weekSessions, courses, weekday, nowMinutes, sectionTimes = SECTION_TIMES) {
-  const today = weekSessions
-    .filter((session) => Number(session.weekday) === weekday)
-    .sort(byStart)
+export function pickNextClass(
+  weekSessions,
+  courses,
+  weekday,
+  nowMinutes,
+  sectionTimes = SECTION_TIMES
+) {
+  const today = weekSessions.filter((session) => Number(session.weekday) === weekday).sort(byStart)
   for (const session of today) {
     const item = classItem(session, courses, sectionTimes)
     const startAt = toMinutes(item.startTime)
@@ -161,8 +167,9 @@ export function gradeView(grades, term) {
   if (!grades) return null
   if (grades.all) {
     const label = term?.label || ''
-    const group = (Array.isArray(grades.groups) ? grades.groups : [])
-      .find((item) => item?.termLabel === label)
+    const group = (Array.isArray(grades.groups) ? grades.groups : []).find(
+      (item) => item?.termLabel === label
+    )
     if (!group || !Array.isArray(group.grades) || !group.grades.length) return null
     return toGradeView(summarizeGrades(group.grades), label)
   }

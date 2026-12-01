@@ -3,14 +3,7 @@ import pluginVue from 'eslint-plugin-vue'
 
 export default [
   {
-    ignores: [
-      'dist/**',
-      'node_modules/**',
-      'android/**',
-      'preview/**',
-      '.screenshots/**',
-      '*.html'
-    ]
+    ignores: ['dist/**', 'node_modules/**', 'android/**', 'preview/**', '.screenshots/**', '*.html']
   },
   js.configs.recommended,
   ...pluginVue.configs['flat/essential'],

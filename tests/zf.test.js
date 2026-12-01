@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { authGet, authPost, isDebugBuild } from '../src/api/nativeHttp'
+import { debugLog } from '../src/native/supportBridge'
 import {
   ZfAcademicApi,
   clearScheduleSnapshot,
@@ -22,6 +23,9 @@ vi.mock('../src/api/nativeHttp', () => ({
   loginWithSso: vi.fn(),
   setAuthCookies: vi.fn()
 }))
+vi.mock('../src/native/supportBridge', () => ({
+  debugLog: vi.fn(async () => ({ logged: true }))
+}))
 
 const SNAPSHOT_KEY = 'jiaowu.zf.snapshot.v1'
 
@@ -34,7 +38,14 @@ const term = {
 }
 
 const snapshot = {
-  profile: { id: 'test-student-1', name: '测试', className: '', major: '', college: '', avatar: '' },
+  profile: {
+    id: 'test-student-1',
+    name: '测试',
+    className: '',
+    major: '',
+    college: '',
+    avatar: ''
+  },
   term,
   schedule: {
     term,
@@ -135,8 +146,8 @@ describe('登录页判定规则', () => {
     authGet.mockResolvedValue({
       status: 200,
       body:
-        '<html><body>统一身份认证使用说明，'
-        + '<a href="https://authserver.lzzy.net/help">帮助</a></body></html>'
+        '<html><body>统一身份认证使用说明，' +
+        '<a href="https://authserver.lzzy.net/help">帮助</a></body></html>'
     })
     const api = new ZfAcademicApi()
     const error = await api.restoreSession().catch((failure) => failure)
@@ -216,12 +227,14 @@ describe('学期列表错误处理', () => {
     zfApi.term = { ...term }
     vi.spyOn(zfApi, 'requestText').mockRejectedValueOnce(failure)
     isDebugBuild.mockResolvedValueOnce(true)
+    debugLog.mockClear()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     await expect(zfApi.getTerms()).rejects.toMatchObject({ parseError: true })
     await new Promise((resolve) => setTimeout(resolve, 0))
 
-    expect(warn).toHaveBeenCalledWith('[terms] 成绩页解析失败：', '成绩页结构无法解析')
+    expect(debugLog).toHaveBeenCalledWith('[terms] 成绩页解析失败：成绩页结构无法解析')
+    expect(warn).toHaveBeenCalledWith('[terms] 成绩页解析失败：成绩页结构无法解析')
     warn.mockRestore()
   })
 
@@ -246,9 +259,7 @@ describe('课表解析与响应校验', () => {
   it('缺少 zcd 时按 20 周兜底，避免第 17-20 周的课被漏掉', () => {
     const result = mapSchedule(
       {
-        kbList: [
-          { kch: 'c1', kcmc: '高等数学', jcs: '3-4', xqj: 1, cdmc: 'A101' }
-        ]
+        kbList: [{ kch: 'c1', kcmc: '高等数学', jcs: '3-4', xqj: 1, cdmc: 'A101' }]
       },
       term
     )
@@ -402,11 +413,7 @@ describe('成绩解析与学期列表', () => {
     api.term = term
     api.profile = { enrollmentYear: 2025 }
     const terms = await api.getTerms()
-    expect(terms.map((item) => `${item.xnm}_${item.xqm}`)).toEqual([
-      '2026_3',
-      '2025_12',
-      '2025_3'
-    ])
+    expect(terms.map((item) => `${item.xnm}_${item.xqm}`)).toEqual(['2026_3', '2025_12', '2025_3'])
     expect(terms[0].isCurrent).toBe(true)
     expect(terms[0].startDate).toBe('2026-08-31')
   })
@@ -415,9 +422,7 @@ describe('成绩解析与学期列表', () => {
     authPost.mockResolvedValue({
       status: 200,
       body: JSON.stringify({
-        items: [
-          { key: 'a', kch: '1001', kcmc: '高等数学', cj: '92', xf: '4', jd: '4.2' }
-        ]
+        items: [{ key: 'a', kch: '1001', kcmc: '高等数学', cj: '92', xf: '4', jd: '4.2' }]
       })
     })
     const api = new ZfAcademicApi()
@@ -431,14 +436,15 @@ describe('成绩解析与学期列表', () => {
   })
 
   it('getGrades 按 totalPage 翻页并合并全部记录', async () => {
-    const makeItems = (start, count) => Array.from({ length: count }, (_, index) => ({
-      key: `k${start + index}`,
-      kch: String(1000 + start + index),
-      kcmc: `课程 ${start + index}`,
-      cj: '80',
-      xf: '1',
-      jd: '3'
-    }))
+    const makeItems = (start, count) =>
+      Array.from({ length: count }, (_, index) => ({
+        key: `k${start + index}`,
+        kch: String(1000 + start + index),
+        kcmc: `课程 ${start + index}`,
+        cj: '80',
+        xf: '1',
+        jd: '3'
+      }))
     authPost.mockImplementation((url, body) => {
       const page = Number(/queryModel.currentPage=(\d+)/.exec(body)?.[1] || 1)
       const items = page === 1 ? makeItems(0, 10) : makeItems(10, 2)
@@ -539,15 +545,16 @@ describe('评教记录与选课状态（只读）', () => {
   it('getEvaluations 按 totalPage 翻页并去重', async () => {
     authPost.mockImplementation((url, body) => {
       const page = Number(/page=(\d+)/.exec(body)?.[1] || 1)
-      const items = page === 1
-        ? [
-            { jxb_id: 'j1', kcmc: '课程 A', tjzt: '1' },
-            { jxb_id: 'j2', kcmc: '课程 B', tjzt: '0' }
-          ]
-        : [
-            { jxb_id: 'j2', kcmc: '课程 B', tjzt: '0' },
-            { jxb_id: 'j3', kcmc: '课程 C', tjzt: '1' }
-          ]
+      const items =
+        page === 1
+          ? [
+              { jxb_id: 'j1', kcmc: '课程 A', tjzt: '1' },
+              { jxb_id: 'j2', kcmc: '课程 B', tjzt: '0' }
+            ]
+          : [
+              { jxb_id: 'j2', kcmc: '课程 B', tjzt: '0' },
+              { jxb_id: 'j3', kcmc: '课程 C', tjzt: '1' }
+            ]
       return Promise.resolve({
         status: 200,
         body: JSON.stringify({ totalPage: 2, totalResult: 3, items })
@@ -686,7 +693,12 @@ describe('学生门户通知与消息（只读）', () => {
     const result = parseMessages({
       totalResult: 2,
       items: [
-        { zjxx: 'm1', xxbt: '调课提醒 A', xxnr: '<p>周一第 1-2 节调课</p>', cjsj: '2026-09-20 10:00:00' },
+        {
+          zjxx: 'm1',
+          xxbt: '调课提醒 A',
+          xxnr: '<p>周一第 1-2 节调课</p>',
+          cjsj: '2026-09-20 10:00:00'
+        },
         { zjxx: 'm2', xxbt: '补课提醒 B', xxnr: '周五补课', cjsj: '2026-10-08 15:56:39' }
       ]
     })
@@ -742,7 +754,9 @@ describe('学生门户通知与消息（只读）', () => {
     expect(detail.imageUrls).toHaveLength(1)
     expect(detail.imageUrls[0].url).toBe('https://zfjw.lzzy.net/xtgl/img/a.png')
     expect(detail.images).toBe(1)
-    expect(detail.attachments[0].url).toBe('https://zfjw.lzzy.net/ftp/x.pdf?filename=%E9%99%84%E4%BB%B61.pdf')
+    expect(detail.attachments[0].url).toBe(
+      'https://zfjw.lzzy.net/ftp/x.pdf?filename=%E9%99%84%E4%BB%B61.pdf'
+    )
   })
 
   it('非 zfjw 域的附件与图片不进入可下载列表', () => {

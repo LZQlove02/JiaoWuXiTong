@@ -6,27 +6,26 @@ import { buildChangeMarks, markOf } from '../utils/changeMarks'
  * entries / selectedWeek / currentWeek / visibleSessions 均以 ref 或 computed 传入。
  */
 export function useChangeMarks({ entries, selectedWeek, currentWeek, visibleSessions }) {
-  const marks = computed(() => buildChangeMarks(entries.value))
+  const result = computed(() => buildChangeMarks(entries.value))
+  const marks = computed(() => result.value.marks)
   const show = computed(() => selectedWeek.value === currentWeek.value)
   const occupiedSlots = computed(
     () => new Set(visibleSessions.value.map((item) => `${item.weekday}-${item.startSection}`))
   )
   const ghosts = computed(() => {
     if (!show.value) return []
-    return marks.value.ghosts.filter(
+    return result.value.ghosts.filter(
       (entry) =>
-        entry.from
-        && !occupiedSlots.value.has(`${entry.from.weekday}-${entry.from.startSection}`)
+        entry.from && !occupiedSlots.value.has(`${entry.from.weekday}-${entry.from.startSection}`)
     )
   })
   const hasMarks = computed(
-    () => show.value
-      && (Object.keys(marks.value.marks).length > 0 || ghosts.value.length > 0)
+    () => show.value && (Object.keys(marks.value).length > 0 || ghosts.value.length > 0)
   )
 
   function markOfItem(item) {
     if (!show.value) return ''
-    return markOf(marks.value.marks, item)
+    return markOf(marks.value, item)
   }
 
   return { marks, show, ghosts, hasMarks, markOfItem }

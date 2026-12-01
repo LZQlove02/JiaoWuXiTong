@@ -264,7 +264,10 @@ function installWidgetSync() {
     if (isActive && !auth.restoring) resyncWidget(context)
   })
   // 跟随系统时，系统深浅色切换会改变 effectiveTheme，组件与 App 同步更新
-  watch(() => ui.effectiveTheme, (theme) => syncWidgetTheme(theme))
+  watch(
+    () => ui.effectiveTheme,
+    (theme) => syncWidgetTheme(theme)
+  )
   // 4x4 的 GPA 摘要要用成绩；成绩页只在进入时才拉，这里登录后静默补一次
   watch(
     [() => auth.isLoggedIn, () => academic.currentTerm],
@@ -480,11 +483,9 @@ async function onKeepAliveDecline() {
   }
 }
 
-watch(
-  [() => auth.isLoggedIn, () => auth.restoring, stage],
-  () => syncKeepAliveDefault(),
-  { immediate: true }
-)
+watch([() => auth.isLoggedIn, () => auth.restoring, stage], () => syncKeepAliveDefault(), {
+  immediate: true
+})
 
 onMounted(async () => {
   ui.initTheme()

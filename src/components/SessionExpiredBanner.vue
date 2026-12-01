@@ -1,9 +1,7 @@
 <template>
   <div class="expired-bar" role="status" aria-live="polite">
     <span class="expired-bar-text">{{ text }}</span>
-    <button class="expired-bar-action" type="button" @click="$emit('relogin')">
-      重新登录
-    </button>
+    <button class="expired-bar-action" type="button" @click="$emit('relogin')">重新登录</button>
   </div>
 </template>
 

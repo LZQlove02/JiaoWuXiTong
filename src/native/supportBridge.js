@@ -98,6 +98,12 @@ export async function getLastCrash() {
   return { found: false, summary: '' }
 }
 
+// 前端 debug 日志：仅 debug 包写入原生 logcat，release 忽略
+export async function debugLog(message) {
+  if (!supportAvailable() || !message) return { logged: false }
+  return SupportBridge.debugLog({ message: String(message).slice(0, 1000) })
+}
+
 // 写入前端错误摘要；只写本机私有目录，不联网
 export async function saveJsError(summary) {
   if (!supportAvailable()) return { saved: false }

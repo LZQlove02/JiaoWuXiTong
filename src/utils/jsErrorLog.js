@@ -89,9 +89,7 @@ export function installJsErrorHandlers(app) {
       kind: 'window',
       message: event.message || event.error?.message || '',
       stack: event.error?.stack || '',
-      source: event.filename
-        ? `${event.filename}:${event.lineno || 0}:${event.colno || 0}`
-        : ''
+      source: event.filename ? `${event.filename}:${event.lineno || 0}:${event.colno || 0}` : ''
     })
   })
 

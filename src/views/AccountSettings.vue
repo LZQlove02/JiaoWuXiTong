@@ -22,13 +22,16 @@
         <button class="widget-style" type="button" @click="allowBackground">去允许</button>
       </div>
       <p v-if="keepAliveEnabled && batteryExempted === false" class="setting-note">
-        系统当前会限制本应用的后台运行，深睡期间可能推迟会话保活。允许后台稳定运行后，保持登录更可靠。小米 / 红米 / vivo
+        系统当前会限制本应用的后台运行，深睡期间可能推迟会话保活。允许后台稳定运行后，保持登录更可靠。小米
+        / 红米 / vivo
         还需在系统设置中把本应用的省电策略设为「无限制」，并允许「自启动」与「后台高耗电」；若开启了夜间睡眠模式，夜间会断网，仍可能掉线。
       </p>
       <p class="setting-note">
         默认开启，可随时关闭；开启后由应用约每 30
-        分钟在后台维持一次教务会话，减少长时间不打开后的重新登录与短信验证。系统省电策略可能造成延迟；学校侧对连续在线约 3
-        小时的会话会强制下线，判定失效后应用会先用本机加密保存的统一认证票据自动续期一次，续期不成才退避到 3 小时再检查。
+        分钟在后台维持一次教务会话，减少长时间不打开后的重新登录与短信验证。系统省电策略可能造成延迟；学校侧对连续在线约
+        3
+        小时的会话会强制下线，判定失效后应用会先用本机加密保存的统一认证票据自动续期一次，续期不成才退避到
+        3 小时再检查。
       </p>
       <p v-if="keepAliveEnabled && keepAliveSummary" class="setting-note setting-note--status">
         {{ keepAliveSummary }}

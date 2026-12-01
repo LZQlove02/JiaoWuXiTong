@@ -8,7 +8,10 @@
     </section>
 
     <p v-if="evaluationsOffline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="evaluationsCachedAt">（更新于 {{ formatDateTime(evaluationsCachedAt) }}{{ evaluationsExpired ? '，已过期' : '' }}）</template>
+      网络不可用，显示缓存<template v-if="evaluationsCachedAt"
+        >（更新于 {{ formatDateTime(evaluationsCachedAt)
+        }}{{ evaluationsExpired ? '，已过期' : '' }}）</template
+      >
     </p>
 
     <div v-if="evaluationsLoading && !evaluations" class="card loading">正在加载评教记录…</div>
@@ -39,7 +42,9 @@
 
       <p v-if="fetchedLabel || evaluations.total > evaluations.items.length" class="footnote tiny">
         <template v-if="fetchedLabel">更新于 {{ fetchedLabel }}</template>
-        <template v-if="evaluations.total > evaluations.items.length">{{ fetchedLabel ? ' · ' : '' }}当前显示 {{ evaluations.items.length }} 条</template>
+        <template v-if="evaluations.total > evaluations.items.length"
+          >{{ fetchedLabel ? ' · ' : '' }}当前显示 {{ evaluations.items.length }} 条</template
+        >
       </p>
     </template>
 

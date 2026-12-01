@@ -7,14 +7,17 @@ import {
   silentRelogin
 } from './nativeHttp'
 import { probeZfjwEndpoints } from './probe'
+import { debugLog } from '../native/supportBridge'
 import { buildTerm, termCandidatesFor, termParamsFor } from '../utils/term'
 
 const COURSE_COLORS = ['#1B5FAA', '#2F855A', '#B7791F', '#805AD5', '#C05621', '#2C7A7B']
 const SCHEDULE_ENDPOINT = 'https://zfjw.lzzy.net/kbcx/xskbcx_cxXsKb.html?gnmkdm=N2151'
 const GRADE_PAGE_ENDPOINT = 'https://zfjw.lzzy.net/cjcx/cjcx_cxDgXscj.html?gnmkdm=N305005'
 const GRADES_ENDPOINT = 'https://zfjw.lzzy.net/cjcx/cjcx_cxDgXscj.html?doType=query&gnmkdm=N305005'
-const EVALUATION_ENDPOINT = 'https://zfjw.lzzy.net/xspjgl/xspj_cxXspjIndex.html?doType=query&gnmkdm=N401605'
-const COURSE_SELECTION_PAGE = 'https://zfjw.lzzy.net/xsxk/zzxkyzb_cxZzxkYzbIndex.html?gnmkdm=N253512'
+const EVALUATION_ENDPOINT =
+  'https://zfjw.lzzy.net/xspjgl/xspj_cxXspjIndex.html?doType=query&gnmkdm=N401605'
+const COURSE_SELECTION_PAGE =
+  'https://zfjw.lzzy.net/xsxk/zzxkyzb_cxZzxkYzbIndex.html?gnmkdm=N253512'
 const PORTAL_NOTICE_INDEX = 'https://zfjw.lzzy.net/xtgl/index_cxNews.html?localeKey=zh_CN'
 const PORTAL_NOTICE_LIST = 'https://zfjw.lzzy.net/xtgl/xwck_cxMoreXwList.html?doType=query'
 const PORTAL_NOTICE_DETAIL = 'https://zfjw.lzzy.net/xtgl/xwck_ckXw.html'
@@ -108,7 +111,9 @@ function parseSections(text) {
 }
 
 function cleanRoom(value) {
-  return String(value || '').replace(/\(\d+\s*人\)/g, '').trim()
+  return String(value || '')
+    .replace(/\(\d+\s*人\)/g, '')
+    .trim()
 }
 
 function mapProfile(xsxx) {
@@ -122,11 +127,12 @@ function mapProfile(xsxx) {
     major: xsxx.ZYMC || '',
     college: xsxx.JGMC || '',
     avatar: '',
-    enrollmentYear: Number.isFinite(yearFromGrade) && yearFromGrade >= 2000
-      ? yearFromGrade
-      : Number.isFinite(yearFromId) && yearFromId >= 2000
-        ? yearFromId
-        : null
+    enrollmentYear:
+      Number.isFinite(yearFromGrade) && yearFromGrade >= 2000
+        ? yearFromGrade
+        : Number.isFinite(yearFromId) && yearFromId >= 2000
+          ? yearFromId
+          : null
   }
 }
 
@@ -134,7 +140,8 @@ function mapTerm(xsxx, params) {
   const xnm = String(xsxx.XNM || params.xnm)
   const xqm = String(xsxx.XQM || params.xqm)
   const yearLabel = xsxx.XNMC || xnm
-  const termLabel = xsxx.XQMMC === '1' ? '第一学期' : xsxx.XQMMC === '2' ? '第二学期' : `第${xsxx.XQMMC || ''}学期`
+  const termLabel =
+    xsxx.XQMMC === '1' ? '第一学期' : xsxx.XQMMC === '2' ? '第二学期' : `第${xsxx.XQMMC || ''}学期`
   return {
     xnm,
     xqm,
@@ -193,7 +200,10 @@ function parseSelects(html) {
       const value = option[1].match(/value\s*=\s*["']([^"']*)["']/i)
       options.push({
         value: value ? value[1] : '',
-        label: option[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+        label: option[2]
+          .replace(/<[^>]+>/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
       })
     }
     selects.push({ name: attr ? attr[1] : '', options })
@@ -219,8 +229,10 @@ function optionQuarter(option) {
 }
 
 function sortTerms(terms) {
-  return terms.sort((a, b) => Number(b.xnm) - Number(a.xnm)
-    || (QUARTER_RANK[b.xqm] ?? 0) - (QUARTER_RANK[a.xqm] ?? 0))
+  return terms.sort(
+    (a, b) =>
+      Number(b.xnm) - Number(a.xnm) || (QUARTER_RANK[b.xqm] ?? 0) - (QUARTER_RANK[a.xqm] ?? 0)
+  )
 }
 
 function isAfterCurrent(term, current) {
@@ -234,20 +246,22 @@ function isAfterCurrent(term, current) {
 // 从成绩查询页的学年 / 学期下拉框解析全部学期；页面结构变化时返回空数组，由调用方兜底
 export function parseTermsFromHtml(html, currentTerm = null, options = {}) {
   const selects = parseSelects(html)
-  const yearSelect = selects.find((select) => /xnm/i.test(select.name))
-    || selects.find((select) => select.options.some((option) => /学年/.test(option.label)))
+  const yearSelect =
+    selects.find((select) => /xnm/i.test(select.name)) ||
+    selects.find((select) => select.options.some((option) => /学年/.test(option.label)))
   if (!yearSelect) return []
 
-  const quarterSelect = selects.find((select) => /xqm/i.test(select.name))
-    || selects.find((select) => select.options.some((option) => /学期/.test(option.label)))
+  const quarterSelect =
+    selects.find((select) => /xqm/i.test(select.name)) ||
+    selects.find((select) => select.options.some((option) => /学期/.test(option.label)))
   // 教务下拉框包含系统全部年份，按入学年份收口，避免出现入学前的学期
   const enrollmentYear = Number(options?.enrollmentYear)
   const currentYear = Number(currentTerm?.xnm) || new Date().getFullYear()
-  const minYear = Number.isFinite(enrollmentYear) && enrollmentYear >= 2000
-    ? enrollmentYear
-    : currentYear - 5
-  const years = [...new Set(yearSelect.options.map(optionYear).filter(Boolean))]
-    .filter((year) => Number(year) >= minYear)
+  const minYear =
+    Number.isFinite(enrollmentYear) && enrollmentYear >= 2000 ? enrollmentYear : currentYear - 5
+  const years = [...new Set(yearSelect.options.map(optionYear).filter(Boolean))].filter(
+    (year) => Number(year) >= minYear
+  )
   let quarters = quarterSelect
     ? [...new Set(quarterSelect.options.map(optionQuarter).filter(Boolean))]
     : []
@@ -257,9 +271,10 @@ export function parseTermsFromHtml(html, currentTerm = null, options = {}) {
   const terms = new Map()
   const add = (xnm, xqm) => {
     if (!xnm || !xqm) return
-    const isCurrent = currentTerm
-      && String(currentTerm.xnm) === String(xnm)
-      && String(currentTerm.xqm) === String(xqm)
+    const isCurrent =
+      currentTerm &&
+      String(currentTerm.xnm) === String(xnm) &&
+      String(currentTerm.xqm) === String(xqm)
     const built = buildTerm(xnm, xqm)
     terms.set(`${xnm}_${xqm}`, {
       xnm: String(xnm),
@@ -383,8 +398,9 @@ export function mapEvaluations(payload) {
 // 选课只读状态：仅读取页面里的 iskxk 开关，不加载也不触发选课数据操作
 export function parseCourseSelectionStatus(html) {
   const text = String(html || '')
-  const match = text.match(/id=["']iskxk["'][^>]*value=["']([^"']*)["']/i)
-    || text.match(/value=["']([^"']*)["'][^>]*id=["']iskxk["']/i)
+  const match =
+    text.match(/id=["']iskxk["'][^>]*value=["']([^"']*)["']/i) ||
+    text.match(/value=["']([^"']*)["'][^>]*id=["']iskxk["']/i)
   const open = match?.[1] === '1'
   return {
     open,
@@ -399,7 +415,10 @@ export function parseCourseSelectionStatus(html) {
 function htmlToText(html) {
   const source = String(html || '')
   if (typeof DOMParser === 'undefined') {
-    return source.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+    return source
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
   }
   const doc = new DOMParser().parseFromString(source, 'text/html')
   return (doc.body?.textContent || '').replace(/\s+/g, ' ').trim()
@@ -433,7 +452,9 @@ export function parsePortalNoticeIndex(html) {
   const text = String(html || '')
   const seen = new Set()
   const items = []
-  for (const match of text.matchAll(/<a[^>]+href=["']([^"']*xwck_ckXw\.html\?xwbh=([^"'&]+)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+  for (const match of text.matchAll(
+    /<a[^>]+href=["']([^"']*xwck_ckXw\.html\?xwbh=([^"'&]+)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi
+  )) {
     const id = match[2]
     if (!id || seen.has(id)) continue
     seen.add(id)
@@ -750,11 +771,7 @@ export class ZfAcademicApi {
     } catch (error) {
       return {
         ok: false,
-        reason: error?.sessionExpired
-          ? 'login-form'
-          : error?.network
-            ? 'network'
-            : 'verify'
+        reason: error?.sessionExpired ? 'login-form' : error?.network ? 'network' : 'verify'
       }
     }
   }
@@ -835,9 +852,11 @@ export class ZfAcademicApi {
       // 只有网络类失败才回退到按入学年份推算的学期，保证离线可用。
       if (error?.parseError) {
         // debug 包保留解析失败原因，便于排查教务页面结构变化；release 不输出
+        const message = `[terms] 成绩页解析失败：${error.message}`
+        debugLog(message).catch(() => {})
         isDebugBuild()
           .then((debug) => {
-            if (debug) console.warn('[terms] 成绩页解析失败：', error.message)
+            if (debug) console.warn(message)
           })
           .catch(() => {})
         throw error
@@ -852,17 +871,17 @@ export class ZfAcademicApi {
     const currentXnm = Number(this.term?.xnm) || new Date().getFullYear()
     const currentXqm = String(this.term?.xqm || '3')
     const enrollmentYear = Number(this.profile?.enrollmentYear)
-    const start = Number.isFinite(enrollmentYear)
-      && enrollmentYear >= 2000
-      && enrollmentYear <= currentXnm
-      ? enrollmentYear
-      : currentXnm - 3
+    const start =
+      Number.isFinite(enrollmentYear) && enrollmentYear >= 2000 && enrollmentYear <= currentXnm
+        ? enrollmentYear
+        : currentXnm - 3
     const currentRank = QUARTER_RANK[currentXqm] ?? 0
     const terms = []
     for (let year = start; year <= currentXnm; year += 1) {
-      const quarters = year < currentXnm
-        ? ['3', '12']
-        : ['3', '12', '16'].filter((quarter) => (QUARTER_RANK[quarter] ?? 0) <= currentRank)
+      const quarters =
+        year < currentXnm
+          ? ['3', '12']
+          : ['3', '12', '16'].filter((quarter) => (QUARTER_RANK[quarter] ?? 0) <= currentRank)
       for (const quarter of quarters) {
         const built = buildTerm(year, quarter)
         terms.push({
@@ -917,8 +936,9 @@ export class ZfAcademicApi {
   }
 
   async fetchGradesPage(term, page, pageSize = 100) {
-    const form = `xnm=${encodeURIComponent(term.xnm)}&xqm=${encodeURIComponent(term.xqm)}`
-      + `&queryModel.showCount=${pageSize}&queryModel.currentPage=${page}`
+    const form =
+      `xnm=${encodeURIComponent(term.xnm)}&xqm=${encodeURIComponent(term.xqm)}` +
+      `&queryModel.showCount=${pageSize}&queryModel.currentPage=${page}`
     const body = await this.requestText(GRADES_ENDPOINT, {
       method: 'POST',
       body: form,
@@ -945,13 +965,10 @@ export class ZfAcademicApi {
     const hasDeclaredPages = Number.isFinite(declaredPages) && declaredPages > 0
     // totalPage 缺失或为 0 时按 totalResult 推算；两者都没有时，只有首页满页才继续翻，
     // 否则会静默只取首页 100 条（成绩页按学期查询通常远小于 100 条）。
-    const derivedPages = Number.isFinite(totalResult) && totalResult > 0
-      ? Math.ceil(totalResult / pageSize)
-      : 0
+    const derivedPages =
+      Number.isFinite(totalResult) && totalResult > 0 ? Math.ceil(totalResult / pageSize) : 0
     const maxPage = Math.min(
-      hasDeclaredPages
-        ? declaredPages
-        : derivedPages || (first.items.length >= pageSize ? 20 : 1),
+      hasDeclaredPages ? declaredPages : derivedPages || (first.items.length >= pageSize ? 20 : 1),
       20
     )
     for (let page = 2; page <= maxPage; page += 1) {
@@ -987,8 +1004,7 @@ export class ZfAcademicApi {
     let done = 0
     let fatal = null
 
-    const cancelled = () =>
-      typeof options.isCancelled === 'function' && options.isCancelled()
+    const cancelled = () => typeof options.isCancelled === 'function' && options.isCancelled()
     const report = () => {
       done += 1
       if (typeof options.onProgress === 'function') {
@@ -1062,11 +1078,12 @@ export class ZfAcademicApi {
     const items = [...first.items]
     const total = Number(first.totalResult)
     const totalPage = Number(first.totalPage)
-    const pages = Number.isFinite(totalPage) && totalPage > 1
-      ? Math.min(totalPage, 20)
-      : Number.isFinite(total) && total > items.length
-        ? Math.min(Math.ceil(total / 100), 20)
-        : 1
+    const pages =
+      Number.isFinite(totalPage) && totalPage > 1
+        ? Math.min(totalPage, 20)
+        : Number.isFinite(total) && total > items.length
+          ? Math.min(Math.ceil(total / 100), 20)
+          : 1
     for (let page = 2; page <= pages; page += 1) {
       const next = await this.fetchEvaluationsPage(page)
       items.push(...next.items)

@@ -9,10 +9,9 @@
     >
       <span class="tab-icon" v-html="item.icon"></span>
       <span class="tab-label">{{ item.label }}</span>
-      <span
-        v-if="item.path === '/schedule' && changes.badgeText > 0"
-        class="tab-badge"
-      >{{ badgeText }}</span>
+      <span v-if="item.path === '/schedule' && changes.badgeText > 0" class="tab-badge">{{
+        badgeText
+      }}</span>
     </router-link>
   </nav>
 </template>

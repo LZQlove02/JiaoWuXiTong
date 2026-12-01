@@ -1,5 +1,5 @@
 <template>
-  <span class="icon" v-html="icons[name]"></span>
+  <span class="icon" aria-hidden="true" v-html="icons[name]"></span>
 </template>
 
 <script setup>

@@ -71,7 +71,10 @@ describe('小组件 payload：课表', () => {
   it('今日课程按时段排序，并补上课程名与颜色', () => {
     const payload = build()
     expect(payload.term).toEqual({ label: term.label, week: 9 })
-    expect(payload.today.map((item) => item.name)).toEqual(['形势与政策（三）', '机器学习与深度学习'])
+    expect(payload.today.map((item) => item.name)).toEqual([
+      '形势与政策（三）',
+      '机器学习与深度学习'
+    ])
     expect(payload.today[1]).toEqual({
       start: 6,
       end: 7,
@@ -163,7 +166,12 @@ describe('小组件 payload：课表', () => {
   })
 
   it('周次未知（weeks 为空数组）时按每周都有处理，避免组件空白', () => {
-    const loose = { ...schedule, sessions: [{ courseId: 'c1', weekday: 4, startSection: 1, endSection: 2, weeks: [], room: 'R' }] }
+    const loose = {
+      ...schedule,
+      sessions: [
+        { courseId: 'c1', weekday: 4, startSection: 1, endSection: 2, weeks: [], room: 'R' }
+      ]
+    }
     const payload = build({ schedule: loose })
     expect(payload.today).toHaveLength(1)
   })
@@ -200,7 +208,9 @@ describe('小组件 payload：课表', () => {
   it('明天有课时 dayLabel 为「明天」', () => {
     const withFriday = {
       ...schedule,
-      sessions: [{ courseId: 'c3', weekday: 5, startSection: 1, endSection: 2, weeks: [9], room: 'R' }]
+      sessions: [
+        { courseId: 'c3', weekday: 5, startSection: 1, endSection: 2, weeks: [9], room: 'R' }
+      ]
     }
     const payload = build({ schedule: withFriday, now: evening })
     expect(payload.next).toMatchObject({ name: '鸿蒙开发技术', dayLabel: '明天' })
@@ -282,7 +292,12 @@ describe('小组件 payload：下一周', () => {
     const payload = build()
     expect(payload.nextWeek.week).toBe(10)
     expect(payload.nextWeek.items.map((item) => item.name)).toEqual(['鸿蒙开发技术'])
-    expect(payload.nextWeek.items[0]).toMatchObject({ weekday: 5, start: 1, end: 2, room: 'T2-A507' })
+    expect(payload.nextWeek.items[0]).toMatchObject({
+      weekday: 5,
+      start: 1,
+      end: 2,
+      room: 'T2-A507'
+    })
     expect(payload.week.some((item) => item.weekday === 5)).toBe(false)
   })
 
@@ -313,8 +328,19 @@ describe('小组件 payload：成绩', () => {
     const all = {
       all: true,
       groups: [
-        { key: '2025_12', termLabel: '2025-2026 学年第二学期', grades: [{ credit: 4, gradePoint: 2 }] },
-        { key: '2026_3', termLabel: term.label, grades: [{ credit: 3, gradePoint: 4 }, { credit: 2, gradePoint: 3 }] }
+        {
+          key: '2025_12',
+          termLabel: '2025-2026 学年第二学期',
+          grades: [{ credit: 4, gradePoint: 2 }]
+        },
+        {
+          key: '2026_3',
+          termLabel: term.label,
+          grades: [
+            { credit: 3, gradePoint: 4 },
+            { credit: 2, gradePoint: 3 }
+          ]
+        }
       ],
       summary: { gpa: 2.5, totalCredits: 9, count: 3 }
     }
@@ -329,7 +355,13 @@ describe('小组件 payload：成绩', () => {
   it('当前学期没有成绩时返回 null', () => {
     const all = {
       all: true,
-      groups: [{ key: '2025_12', termLabel: '2025-2026 学年第二学期', grades: [{ credit: 4, gradePoint: 2 }] }],
+      groups: [
+        {
+          key: '2025_12',
+          termLabel: '2025-2026 学年第二学期',
+          grades: [{ credit: 4, gradePoint: 2 }]
+        }
+      ],
       summary: { gpa: 2, totalCredits: 4, count: 1 }
     }
     expect(gradeView(all, term)).toBeNull()

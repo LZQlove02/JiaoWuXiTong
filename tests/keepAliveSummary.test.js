@@ -8,7 +8,12 @@ describe('保活状态文案', () => {
   it('有会话时照常展示上次检查与下次排程', () => {
     expect(
       describeKeepAlive(
-        { active: true, lastCheckAt: at(24, 10, 13), lastResult: 'ALIVE', nextCheckAt: at(24, 11, 7) },
+        {
+          active: true,
+          lastCheckAt: at(24, 10, 13),
+          lastResult: 'ALIVE',
+          nextCheckAt: at(24, 11, 7)
+        },
         NOW
       )
     ).toBe('上次保活 10:13（会话有效） · 下次约 11:07')
@@ -36,15 +41,15 @@ describe('保活状态文案', () => {
   })
 
   it('从未执行过保活时说明尚未执行', () => {
-    expect(describeKeepAlive({ active: true, lastCheckAt: 0, nextCheckAt: at(24, 11, 7) }, NOW)).toBe(
-      '尚未执行过保活 · 下次约 11:07'
-    )
+    expect(
+      describeKeepAlive({ active: true, lastCheckAt: 0, nextCheckAt: at(24, 11, 7) }, NOW)
+    ).toBe('尚未执行过保活 · 下次约 11:07')
   })
 
   it('跨天的时间补上月日', () => {
-    expect(describeKeepAlive({ active: true, lastCheckAt: at(23, 19, 13), lastResult: 'ALIVE' }, NOW)).toBe(
-      '上次保活 11月23日 19:13（会话有效）'
-    )
+    expect(
+      describeKeepAlive({ active: true, lastCheckAt: at(23, 19, 13), lastResult: 'ALIVE' }, NOW)
+    ).toBe('上次保活 11月23日 19:13（会话有效）')
   })
 
   it('没有状态时不显示任何文案', () => {

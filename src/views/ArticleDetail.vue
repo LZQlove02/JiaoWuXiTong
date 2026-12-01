@@ -15,11 +15,7 @@
 
     <article v-if="article && !error" class="card detail">
       <h1 class="detail-title">{{ article.title }}</h1>
-      <p
-        v-for="(paragraph, index) in article.paragraphs"
-        :key="index"
-        class="paragraph"
-      >
+      <p v-for="(paragraph, index) in article.paragraphs" :key="index" class="paragraph">
         {{ paragraph }}
       </p>
       <p v-if="!article.paragraphs.length" class="paragraph">{{ article.text }}</p>
@@ -52,9 +48,7 @@
 
       <p v-if="actionError" class="tiny action-error">{{ actionError }}</p>
 
-      <p v-if="!offline && updatedLabel" class="tiny footnote">
-        更新于 {{ updatedLabel }}
-      </p>
+      <p v-if="!offline && updatedLabel" class="tiny footnote">更新于 {{ updatedLabel }}</p>
 
       <button v-if="article.url" class="source-link" type="button" @click="openOriginal">
         查看原文（教务处官网）
@@ -78,8 +72,10 @@ const route = useRoute()
 const backTitle = computed(() => route.meta.title || '详情')
 const section = route.meta.section || 'tzgg'
 
-const { article, loading, error, offline, expired, updatedLabel, hydrate, load } =
-  usePublicArticle(section, route.params.id)
+const { article, loading, error, offline, expired, updatedLabel, hydrate, load } = usePublicArticle(
+  section,
+  route.params.id
+)
 
 const images = ref([])
 const actionError = ref('')
@@ -149,9 +145,13 @@ async function openOriginal() {
   }
 }
 
-watch(article, (value) => {
-  if (value) prepareImages(value)
-}, { immediate: true })
+watch(
+  article,
+  (value) => {
+    if (value) prepareImages(value)
+  },
+  { immediate: true }
+)
 
 onMounted(() => {
   hydrate()

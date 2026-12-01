@@ -11,7 +11,9 @@ export function notifySessionExpired() {
   try {
     // 处理器内部会先尝试静默换票，失败才清理本机数据；
     // 任何异常都统一收敛为 false，不能影响调用方的原始业务错误。
-    return Promise.resolve(handler()).then((recovered) => Boolean(recovered)).catch(() => false)
+    return Promise.resolve(handler())
+      .then((recovered) => Boolean(recovered))
+      .catch(() => false)
   } catch (error) {
     return Promise.resolve(false)
   }

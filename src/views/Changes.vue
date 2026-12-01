@@ -28,7 +28,9 @@
         <div class="card list">
           <article v-for="entry in group.items" :key="entry.id" class="entry">
             <div class="entry-head">
-              <span class="tag" :class="`tag--${metaOf(entry).tone}`">{{ metaOf(entry).label }}</span>
+              <span class="tag" :class="`tag--${metaOf(entry).tone}`">{{
+                metaOf(entry).label
+              }}</span>
               <span class="entry-course">{{ entry.courseName }}</span>
             </div>
             <p class="entry-detail">{{ summaryOf(entry) }}</p>
@@ -81,9 +83,7 @@ const emptyTitle = computed(() =>
 )
 
 const emptyDescription = computed(() =>
-  filter.value === 'all'
-    ? '停课、调课、新增或换教室时会自动记在这里。'
-    : '换一个筛选条件看看。'
+  filter.value === 'all' ? '停课、调课、新增或换教室时会自动记在这里。' : '换一个筛选条件看看。'
 )
 
 function metaOf(entry) {

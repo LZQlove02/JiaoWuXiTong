@@ -8,8 +8,19 @@ vi.mock('../src/native/widgetBridge', () => ({
   setWidgetTheme: vi.fn(() => Promise.resolve(true))
 }))
 
-import { clearWidget, setWidgetTheme, updateWidget, widgetAvailable } from '../src/native/widgetBridge'
-import { clearWidgetNow, resetWidgetSync, resyncWidget, syncWidget, syncWidgetTheme } from '../src/widget/sync'
+import {
+  clearWidget,
+  setWidgetTheme,
+  updateWidget,
+  widgetAvailable
+} from '../src/native/widgetBridge'
+import {
+  clearWidgetNow,
+  resetWidgetSync,
+  resyncWidget,
+  syncWidget,
+  syncWidgetTheme
+} from '../src/widget/sync'
 
 // 固定时间：payload 里带 updatedAt，时间一变 JSON 就不同，会绕过「同内容不重复写」的判断
 const NOW = new Date('2026-10-29T10:00:00+08:00')
@@ -17,7 +28,12 @@ const NOW = new Date('2026-10-29T10:00:00+08:00')
 function context(overrides = {}) {
   return {
     user: { name: '测试' },
-    currentTerm: { label: '2026-2027 学年第一学期', startDate: '2026-08-31', xnm: '2026', xqm: '3' },
+    currentTerm: {
+      label: '2026-2027 学年第一学期',
+      startDate: '2026-08-31',
+      xnm: '2026',
+      xqm: '3'
+    },
     schedule: { sessions: [], courses: [] },
     grades: null,
     messages: null,

@@ -83,17 +83,13 @@ export const useUiStore = defineStore('ui', () => {
       theme.value = saved
     }
     applyTheme()
-    window
-      .matchMedia('(prefers-color-scheme: dark)')
-      .addEventListener('change', (event) => {
-        systemDark.value = event.matches
-        if (theme.value === 'system') applyTheme()
-      })
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
+      systemDark.value = event.matches
+      if (theme.value === 'system') applyTheme()
+    })
     // 横屏/平板时 TabBar 不再通栏，导航栏颜色需要重新判定
     window.addEventListener('resize', refreshNavBar)
-    window
-      .matchMedia('(min-width: 768px)')
-      .addEventListener('change', refreshNavBar)
+    window.matchMedia('(min-width: 768px)').addEventListener('change', refreshNavBar)
     window.addEventListener('orientationchange', () => {
       setTimeout(refreshNavBar, 200)
     })

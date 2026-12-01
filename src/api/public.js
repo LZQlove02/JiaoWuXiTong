@@ -96,8 +96,7 @@ function resolvePublicUrl(href, baseUrl) {
 
 export function parseArticle(html, { id, section, url }) {
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  const container =
-    doc.querySelector('.articleCon') || doc.querySelector('.content.main_content')
+  const container = doc.querySelector('.articleCon') || doc.querySelector('.content.main_content')
   if (!container) return null
 
   const heading = container.querySelector('h1, .articleTitle, .title')
@@ -134,13 +133,9 @@ export function parseArticle(html, { id, section, url }) {
   return {
     id,
     section,
-    title:
-      (heading?.textContent || doc.querySelector('h1')?.textContent || '').trim() ||
-      '详情',
+    title: (heading?.textContent || doc.querySelector('h1')?.textContent || '').trim() || '详情',
     paragraphs,
-    text: paragraphs.length
-      ? ''
-      : (container.textContent || '').replace(/\s+/g, ' ').trim(),
+    text: paragraphs.length ? '' : (container.textContent || '').replace(/\s+/g, ' ').trim(),
     images,
     attachments,
     source: '教务处官网',
@@ -247,9 +242,7 @@ export async function fetchCalendar() {
   }
 
   const doc = new DOMParser().parseFromString(response.body, 'text/html')
-  const image =
-    doc.querySelector('.articleCon .conTxt img') ||
-    doc.querySelector('.articleCon img')
+  const image = doc.querySelector('.articleCon .conTxt img') || doc.querySelector('.articleCon img')
   if (!image) {
     throw new Error('页面结构变化，未能解析校历图片')
   }
@@ -260,8 +253,7 @@ export async function fetchCalendar() {
   const cachedAt = Date.now()
 
   const previous = getCachedCalendar()
-  let localPath =
-    previous && previous.imageUrl === imageUrl ? previous.localPath || '' : ''
+  let localPath = previous && previous.imageUrl === imageUrl ? previous.localPath || '' : ''
   try {
     const downloaded = await downloadFile(imageUrl, 'calendar.jpg')
     localPath = downloaded.path || localPath
@@ -286,7 +278,8 @@ export function formatFetchedAt(value) {
   if (!value) return ''
   const date = new Date(typeof value === 'number' ? value : Date.parse(value))
   if (Number.isNaN(date.getTime())) return ''
-  return `${date.getMonth() + 1} 月 ${date.getDate()} 日 ${String(
-    date.getHours()
-  ).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+  return `${date.getMonth() + 1} 月 ${date.getDate()} 日 ${String(date.getHours()).padStart(
+    2,
+    '0'
+  )}:${String(date.getMinutes()).padStart(2, '0')}`
 }

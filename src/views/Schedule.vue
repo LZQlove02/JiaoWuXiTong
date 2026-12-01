@@ -5,7 +5,11 @@
         <h1 class="page-title">课表</h1>
         <p class="tiny">{{ currentTerm?.label }}</p>
       </div>
-      <button v-if="selectedWeek !== currentWeek" class="back-week" @click="selectedWeek = currentWeek">
+      <button
+        v-if="selectedWeek !== currentWeek"
+        class="back-week"
+        @click="selectedWeek = currentWeek"
+      >
         回到本周
       </button>
     </header>
@@ -24,7 +28,18 @@
       >
         <span class="week-num">
           第 {{ selectedWeek }} 周
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+          <svg
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </span>
         <span class="tiny">{{ weekRange }}</span>
       </button>
@@ -46,10 +61,7 @@
     </div>
 
     <div v-else class="timetable-wrap card">
-      <div
-        class="timetable"
-        :style="{ gridTemplateRows: `44px repeat(${totalSections}, 56px)` }"
-      >
+      <div class="timetable" :style="{ gridTemplateRows: `44px repeat(${totalSections}, 56px)` }">
         <div class="corner"></div>
         <div
           v-for="(label, index) in weekdayLabels"
@@ -70,13 +82,22 @@
 
         <button
           v-for="item in visibleSessions"
-          :key="[item.courseId, item.weekday, item.startSection, item.endSection,
-                 (item.weeks || []).join('-'), item.room || ''].join('|')"
+          :key="
+            [
+              item.courseId,
+              item.weekday,
+              item.startSection,
+              item.endSection,
+              (item.weeks || []).join('-'),
+              item.room || ''
+            ].join('|')
+          "
           class="course-block"
           :style="{
             gridColumn: item.weekday + 1,
             gridRow: `${item.startSection + 1} / span ${item.endSection - item.startSection + 1}`,
-            backgroundColor: courseColor(item.courseId)
+            backgroundColor: courseColor(item.courseId),
+            color: courseTextColor(item.courseId)
           }"
           @click="openCourse(item.courseId)"
         >
@@ -84,7 +105,8 @@
             v-if="changeMarkOf(item)"
             class="change-badge"
             :class="`change-badge--${changeMarkOf(item)}`"
-          >{{ changeMarkLabel(changeMarkOf(item)) }}</span>
+            >{{ changeMarkLabel(changeMarkOf(item)) }}</span
+          >
           <span class="block-name">{{ courseName(item.courseId) }}</span>
           <span class="block-room">{{ item.room }}</span>
         </button>
@@ -111,9 +133,7 @@
       <button class="retry" @click="reloadSchedule">重试</button>
     </p>
 
-    <p v-if="hasSchedule" class="tiny legend">
-      左右滑动查看周末 · 点击课程查看详情
-    </p>
+    <p v-if="hasSchedule" class="tiny legend">左右滑动查看周末 · 点击课程查看详情</p>
     <p v-if="hasChangeMarks" class="tiny legend change-legend">
       本周变化已标出：停课 · 调课 · 新增
     </p>
@@ -150,9 +170,11 @@ import { useAcademicStore } from '../stores/academic'
 import { useChangesStore } from '../stores/changes'
 import { useScheduleSettingsStore } from '../stores/scheduleSettings'
 import { useUiStore } from '../stores/ui'
-import { WEEKDAY_LABELS, formatDate, getWeekNumber, getWeekday, termWeekStart } from '../utils/date'
+import { getWeekday } from '../utils/date'
+import { readableTextColor } from '../utils/color'
 import { changeMeta } from '../utils/changeLabels'
 import { useChangeMarks } from '../composables/useChangeMarks'
+import { useScheduleGrid } from '../composables/useScheduleGrid'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 
@@ -164,17 +186,23 @@ const router = useRouter()
 const route = useRoute()
 const { schedule, currentTerm, scheduleLoading, errors } = storeToRefs(academic)
 
-const weekdayLabels = WEEKDAY_LABELS.map((item) => `周${item}`)
 const now = ref(new Date())
 let clockTimer = null
 const todayWeekday = computed(() => getWeekday(now.value))
-const currentWeek = computed(() =>
-  currentTerm.value
-    ? Math.min(Math.max(getWeekNumber(currentTerm.value.startDate, now.value), 1), 20)
-    : 1
-)
-const selectedWeek = ref(1)
 const weekPickerOpen = ref(false)
+
+const {
+  weekdayLabels,
+  selectedWeek,
+  currentWeek,
+  weekOptions,
+  weekRange,
+  dayDates,
+  visibleSessions,
+  applyInitialWeek,
+  changeWeek,
+  selectWeek: applyWeek
+} = useScheduleGrid({ schedule, currentTerm, now })
 
 // 从课程详情返回时恢复上次查看的周次；深链可用 ?week= 指定
 function resolveInitialWeek() {
@@ -185,39 +213,6 @@ function resolveInitialWeek() {
 }
 
 watch(selectedWeek, (week) => scheduleSettings.setViewWeek(week))
-
-// 课表可能排到 20 周以上；至少保留 20 周，避免最后几周无法选择
-const maxWeek = computed(() => {
-  const weeks = (schedule.value?.sessions || []).flatMap((item) => item.weeks || [])
-  return Math.max(20, currentWeek.value, ...weeks)
-})
-const weekOptions = computed(() =>
-  Array.from({ length: maxWeek.value }, (_, index) => index + 1)
-)
-
-const weekRange = computed(() => {
-  if (!currentTerm.value) return ''
-  // 与 getWeekNumber 共用同一套「锚点归一到周一」规则，避免网格首列与周次错位
-  const start = termWeekStart(currentTerm.value.startDate, selectedWeek.value)
-  const end = new Date(start)
-  end.setDate(end.getDate() + 6)
-  return `${start.getMonth() + 1}/${start.getDate()} - ${end.getMonth() + 1}/${end.getDate()}`
-})
-
-const dayDates = computed(() => {
-  if (!currentTerm.value) return weekdayLabels.map(() => '')
-  const base = termWeekStart(currentTerm.value.startDate, selectedWeek.value)
-  return weekdayLabels.map((_, index) => {
-    const d = new Date(base)
-    d.setDate(d.getDate() + index)
-    return formatDate(d).replace(/\s/g, '')
-  })
-})
-
-const visibleSessions = computed(() => {
-  const sessions = schedule.value?.sessions || []
-  return sessions.filter((item) => item.weeks.includes(selectedWeek.value))
-})
 
 const hasSchedule = computed(() => Boolean(schedule.value?.sessions?.length))
 
@@ -247,9 +242,7 @@ function changeMarkLabel(type) {
 
 const emptyTitle = computed(() => (errors.value.schedule ? '课表加载失败' : '课表暂无课程'))
 
-const emptyDescription = computed(
-  () => errors.value.schedule || '课表同步后会显示在这里。'
-)
+const emptyDescription = computed(() => errors.value.schedule || '课表同步后会显示在这里。')
 
 const emptyActionLabel = computed(() => (errors.value.schedule ? '重试' : ''))
 
@@ -271,10 +264,8 @@ function courseColor(courseId) {
   return courseMap.value.get(courseId)?.color || '#1B5FAA'
 }
 
-function changeWeek(step) {
-  const next = selectedWeek.value + step
-  if (next < 1 || next > maxWeek.value) return
-  selectedWeek.value = next
+function courseTextColor(courseId) {
+  return readableTextColor(courseColor(courseId))
 }
 
 function openWeekPicker() {
@@ -286,7 +277,7 @@ function closeWeekPicker() {
 }
 
 function selectWeek(week) {
-  selectedWeek.value = Math.min(Math.max(week, 1), maxWeek.value)
+  applyWeek(week)
   closeWeekPicker()
 }
 
@@ -312,7 +303,7 @@ onMounted(async () => {
   }, 60 * 1000)
   await Promise.all([academic.initTerms(), changes.init()])
   if (!schedule.value) await academic.loadSchedule(currentTerm.value)
-  selectedWeek.value = Math.min(Math.max(resolveInitialWeek(), 1), maxWeek.value)
+  applyInitialWeek(resolveInitialWeek())
 })
 
 onUnmounted(() => {
@@ -475,7 +466,6 @@ onUnmounted(() => {
 
 .block-room {
   font-size: 9px;
-  opacity: 0.85;
 }
 
 .change-badge {

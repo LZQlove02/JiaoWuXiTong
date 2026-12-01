@@ -77,11 +77,7 @@ import {
   getLastCrash
 } from '../native/supportBridge'
 import { buildDiagnostics } from '../utils/diagnostics'
-import {
-  FEEDBACK_EMAIL,
-  buildFeedbackBody,
-  buildFeedbackSubject
-} from '../utils/feedback'
+import { FEEDBACK_EMAIL, buildFeedbackBody, buildFeedbackSubject } from '../utils/feedback'
 
 const ui = useUiStore()
 const update = useUpdateStore()
@@ -96,9 +92,7 @@ const hint = ref('')
 const toast = ref('')
 let toastTimer = null
 
-const platform = Capacitor.isNativePlatform()
-  ? `Android（${Capacitor.getPlatform()}）`
-  : 'Web 预览'
+const platform = Capacitor.isNativePlatform() ? `Android（${Capacitor.getPlatform()}）` : 'Web 预览'
 
 const diagnosticsText = computed(() =>
   buildDiagnostics({
@@ -135,10 +129,7 @@ async function send() {
   }
   busy.value = true
   try {
-    await composeFeedback(
-      buildFeedbackSubject(update.currentVersion),
-      buildBody()
-    )
+    await composeFeedback(buildFeedbackSubject(update.currentVersion), buildBody())
     showToast('已打开邮件 App，请确认后发送')
   } catch (error) {
     const code = errorCode(error)
