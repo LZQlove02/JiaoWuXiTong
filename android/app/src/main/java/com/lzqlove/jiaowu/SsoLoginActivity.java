@@ -60,6 +60,7 @@ public class SsoLoginActivity extends Activity {
     private static final String LOGIN_URL =
             "https://authserver.lzzy.net/authserver/login"
                     + "?service=http%3A%2F%2Fzfjw.lzzy.net%2Fsso%2Fjziotlogin";
+    private static final String AUTH_COOKIE_URL = "https://authserver.lzzy.net";
     /**
      * 统一认证服务器固定证书指纹见 SsoPin（唯一来源）。
      * 与 res/xml/network_security_config.xml 的 SPKI pin 对应；证书轮换时必须同步更新两者。
@@ -247,6 +248,20 @@ public class SsoLoginActivity extends Activity {
     }
 
     /**
+     * 静默换票前把加密副本写回 WebView：进程重启后 WebView 的 CASTGC 可能已丢失，
+     * 但 SsoTicketStore 仍有副本；不注入会让隐藏 WebView 停在登录表单。
+     */
+    private void seedStoredTicket() {
+        CookieManager manager = CookieManager.getInstance();
+        if (SsoCookieCleaner.hasCastgc(manager)) return;
+        String stored = SsoTicketStore.load(this);
+        if (stored.isEmpty()) return;
+        String cookie = stored.contains("=") ? stored : "CASTGC=" + stored;
+        manager.setCookie(AUTH_COOKIE_URL, cookie + "; Path=/authserver; Secure");
+        manager.flush();
+    }
+
+    /**
      * 先做一次只认内置指纹的 TLS 预检，再加载 WebView。
      * WebViewClient 的 onReceivedSslError 只在系统校验失败时触发，
      * 无法覆盖被系统信任的中间人证书；预检失败直接终止登录，
@@ -273,7 +288,10 @@ public class SsoLoginActivity extends Activity {
                                     // 用户可能在这 300ms 内退出登录页，WebView 已在 onDestroy 置空
                                     if (webView == null || finished) return;
                                     // 静默超时从真正加载页面开始计，不把 TLS 预检耗时算进预算
-                                    if (silent) handler.postDelayed(silentTimeout, silentTimeoutMs);
+                                    if (silent) {
+                                        seedStoredTicket();
+                                        handler.postDelayed(silentTimeout, silentTimeoutMs);
+                                    }
                                     webView.loadUrl(LOGIN_URL);
                                 }
                             }, 300);

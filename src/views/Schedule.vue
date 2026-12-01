@@ -191,6 +191,13 @@ let clockTimer = null
 const todayWeekday = computed(() => getWeekday(now.value))
 const weekPickerOpen = ref(false)
 
+// 深链 ?week= 优先；否则沿用本次会话上次查看的周次。返回 0 表示无偏好。
+function preferredWeek() {
+  const queryWeek = Number(route.query.week)
+  if (Number.isInteger(queryWeek) && queryWeek > 0) return queryWeek
+  return scheduleSettings.viewWeek > 0 ? scheduleSettings.viewWeek : 0
+}
+
 const {
   weekdayLabels,
   selectedWeek,
@@ -202,14 +209,11 @@ const {
   applyInitialWeek,
   changeWeek,
   selectWeek: applyWeek
-} = useScheduleGrid({ schedule, currentTerm, now })
+} = useScheduleGrid({ schedule, currentTerm, now, initialWeek: preferredWeek() || 1 })
 
-// 从课程详情返回时恢复上次查看的周次；深链可用 ?week= 指定
+// 从课程详情返回时恢复上次查看的周次；没有偏好时落在当前周
 function resolveInitialWeek() {
-  const queryWeek = Number(route.query.week)
-  if (Number.isInteger(queryWeek) && queryWeek > 0) return queryWeek
-  if (scheduleSettings.viewWeek > 0) return scheduleSettings.viewWeek
-  return currentWeek.value
+  return preferredWeek() || currentWeek.value
 }
 
 watch(selectedWeek, (week) => scheduleSettings.setViewWeek(week))

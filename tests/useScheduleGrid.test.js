@@ -5,12 +5,13 @@ import { useScheduleGrid } from '../src/composables/useScheduleGrid'
 function setup({
   term = new Date(2026, 8, 1),
   today = new Date(2026, 8, 16),
-  sessions = null
+  sessions = null,
+  initialWeek
 } = {}) {
   const schedule = ref(sessions ? { sessions } : null)
   const currentTerm = ref(term ? { startDate: term } : null)
   const now = ref(today)
-  return useScheduleGrid({ schedule, currentTerm, now })
+  return useScheduleGrid({ schedule, currentTerm, now, initialWeek })
 }
 
 describe('useScheduleGrid', () => {
@@ -47,6 +48,15 @@ describe('useScheduleGrid', () => {
     expect(grid.selectedWeek.value).toBe(22)
     grid.selectWeek(0)
     expect(grid.selectedWeek.value).toBe(1)
+  })
+
+  it('挂载时直接使用传入的周次，避免先闪回第 1 周', () => {
+    const grid = setup({ initialWeek: 15 })
+    expect(grid.selectedWeek.value).toBe(15)
+
+    // 课表尚未加载时仍按默认 20 周上限收敛
+    const pending = setup({ initialWeek: 22 })
+    expect(pending.selectedWeek.value).toBe(20)
   })
 
   it('无学期信息时退化为第 1 周空网格', () => {

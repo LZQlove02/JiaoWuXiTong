@@ -10,7 +10,8 @@ import { probeZfjwEndpoints } from './probe'
 import { debugLog } from '../native/supportBridge'
 import { buildTerm, termCandidatesFor, termParamsFor } from '../utils/term'
 
-const COURSE_COLORS = ['#1B5FAA', '#2F855A', '#B7791F', '#805AD5', '#C05621', '#2C7A7B']
+// 课表调色板：所有颜色与白字对比度均 ≥ 4.5:1，保证课程块统一使用白字
+export const COURSE_COLORS = ['#1B5FAA', '#2F855A', '#A16207', '#805AD5', '#C05621', '#2C7A7B']
 const SCHEDULE_ENDPOINT = 'https://zfjw.lzzy.net/kbcx/xskbcx_cxXsKb.html?gnmkdm=N2151'
 const GRADE_PAGE_ENDPOINT = 'https://zfjw.lzzy.net/cjcx/cjcx_cxDgXscj.html?gnmkdm=N305005'
 const GRADES_ENDPOINT = 'https://zfjw.lzzy.net/cjcx/cjcx_cxDgXscj.html?doType=query&gnmkdm=N305005'

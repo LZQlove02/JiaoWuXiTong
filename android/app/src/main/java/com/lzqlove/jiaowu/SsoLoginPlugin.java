@@ -158,7 +158,9 @@ public class SsoLoginPlugin extends Plugin {
     @PluginMethod
     public void silentRelogin(PluginCall call) {
         CookieManager manager = CookieManager.getInstance();
-        if (!SsoCookieCleaner.hasCastgc(manager)) {
+        // WebView 在进程重启后可能已丢失会话票据；只要还有加密副本就继续尝试，
+        // 由 SsoLoginActivity 在加载前把副本写回 CookieManager。
+        if (!SsoCookieCleaner.hasCastgc(manager) && SsoTicketStore.load(getContext()).isEmpty()) {
             resolveSilent(call, false, "no-ticket", null, null, 0);
             return;
         }
@@ -175,7 +177,10 @@ public class SsoLoginPlugin extends Plugin {
     @PluginMethod
     public void hasSsoTicket(PluginCall call) {
         JSObject result = new JSObject();
-        result.put("hasTicket", SsoCookieCleaner.hasCastgc(CookieManager.getInstance()));
+        result.put(
+                "hasTicket",
+                SsoCookieCleaner.hasCastgc(CookieManager.getInstance())
+                        || !SsoTicketStore.load(getContext()).isEmpty());
         call.resolve(result);
     }
 
