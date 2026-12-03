@@ -21,7 +21,9 @@ export function buildFeedbackBody({ description = '', diagnostics = '', contact 
 }
 
 export function buildFeedbackMailto(subject, body) {
+  // mailto 正文按 RFC 2368 用 CRLF 换行，否则部分邮件客户端会把换行折叠成空格
+  const normalized = String(body).replace(/\r?\n/g, '\r\n')
   return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
-    body
+    normalized
   )}`
 }

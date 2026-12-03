@@ -330,9 +330,11 @@ public class SupportBridgePlugin extends Plugin {
             return;
         }
 
+        // mailto 正文按 RFC 2368 用 CRLF 换行；只发 LF 会被 QQ 邮箱等客户端折叠成一行
+        String normalizedBody = body.replace("\r\n", "\n").replace("\n", "\r\n");
         Uri uri = Uri.parse("mailto:" + Uri.encode(FEEDBACK_EMAIL)
                 + "?subject=" + Uri.encode(subject)
-                + "&body=" + Uri.encode(body));
+                + "&body=" + Uri.encode(normalizedBody));
         Intent intent = new Intent(Intent.ACTION_SENDTO, uri);
         if (intent.resolveActivity(getContext().getPackageManager()) == null) {
             call.reject("NO_EMAIL_APP");

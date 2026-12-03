@@ -86,5 +86,9 @@ describe('feedback', () => {
     expect(link).not.toContain(' ')
     expect(link).not.toContain('\n')
     expect(link).toContain('%26')
+    // 换行必须编码为 CRLF，否则邮件客户端会把正文折叠成一行
+    expect(link).toContain('%0D%0A')
+    expect(link).not.toContain('%0A%0D')
+    expect(buildFeedbackMailto('主题', 'a\r\nb')).toContain('a%0D%0Ab')
   })
 })
