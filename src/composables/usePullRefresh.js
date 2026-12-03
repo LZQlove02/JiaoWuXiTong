@@ -1,9 +1,12 @@
 import { computed, onUnmounted, reactive } from 'vue'
+import { withTimeout } from '../utils/timeout'
 
 const PULL_THRESHOLD = 56
 const PULL_MAX = 88
 const PULL_HOLD = 56
 const PULL_SLOP = 6
+// 刷新兜底时长：接口再慢也要给用户一个结论，不能一直转圈
+const REFRESH_TIMEOUT_MS = 12000
 
 const pullLabels = {
   pulling: '下拉刷新',
@@ -11,7 +14,15 @@ const pullLabels = {
   refreshing: '正在刷新…',
   done: '刷新完成',
   offline: '网络不可用，显示缓存',
-  failed: '刷新失败'
+  failed: '刷新失败',
+  expired: '登录已过期，请重新登录'
+}
+
+// 刷新结果到提示状态的映射：只有已知的异常态才保留，其余都算成功。
+// 独立导出便于单测，避免为一句文案去挂载组件。
+export function refreshResultState(result) {
+  if (result === 'offline' || result === 'failed' || result === 'expired') return result
+  return 'done'
 }
 
 export function usePullRefresh({ onRefresh, atPageTop, isDragActive = () => false }) {
@@ -94,12 +105,11 @@ export function usePullRefresh({ onRefresh, atPageTop, isDragActive = () => fals
     pull.distance = PULL_HOLD
     let result = 'failed'
     try {
-      result = await onRefresh()
+      result = await withTimeout(onRefresh(), REFRESH_TIMEOUT_MS, 'failed')
     } catch (error) {
       result = 'failed'
     } finally {
-      const next = result === 'offline' || result === 'failed' ? result : 'done'
-      pull.state = next
+      pull.state = refreshResultState(result)
       // 请求可能在页面卸载后才结束，卸载后不再创建定时器
       if (!unmounted) doneTimer = setTimeout(reset, 1400)
     }

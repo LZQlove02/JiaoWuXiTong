@@ -4,26 +4,48 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.net.http.SslCertificate;
 import android.net.http.SslError;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
+import android.text.TextUtils;
 import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.PointerIcon;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.JsResult;
+import android.webkit.JsPromptResult;
 import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
+
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.lzqlove.jiaowu.keepalive.SessionKeepAliveStore;
 
 import java.io.ByteArrayInputStream;
@@ -33,6 +55,8 @@ import java.security.cert.X509Certificate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLException;
@@ -57,6 +81,33 @@ public class SsoLoginActivity extends Activity {
     private static final int DEFAULT_SILENT_TIMEOUT_MS = 12000;
     private static final int MIN_SILENT_TIMEOUT_MS = 1500;
     private static final int MAX_SILENT_TIMEOUT_MS = 20000;
+
+    /** PC 标准浏览器模式：平台段固定为 Windows 桌面，仅保留 WebView 自身的内核版本。 */
+    private static final String DESKTOP_UA_PREFIX =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ";
+    private static final String FALLBACK_CHROME_VERSION = "Chrome/120.0.0.0";
+    private static final Pattern CHROME_VERSION = Pattern.compile("Chrome/[\\d.]+");
+
+    /** 浏览器工具栏配色：与 App 的浅色 / 深色主题保持同一档。 */
+    private static final int LIGHT_PAGE_BG = 0xFFFFFFFF;
+    private static final int LIGHT_BAR_BG = 0xFFF5F6F8;
+    private static final int LIGHT_FIELD_BG = 0xFFFFFFFF;
+    private static final int LIGHT_TEXT = 0xFF23272E;
+    private static final int LIGHT_TEXT_WEAK = 0xFF6A7382;
+    private static final int DARK_PAGE_BG = 0xFF0F1216;
+    private static final int DARK_BAR_BG = 0xFF171B21;
+    private static final int DARK_FIELD_BG = 0xFF22272E;
+    private static final int DARK_TEXT = 0xFFE6E8EB;
+    private static final int DARK_TEXT_WEAK = 0xFF9AA4B2;
+    private static final int FIELD_BORDER = 0x1F000000;
+
+    /** 快捷键动作名：抽成常量便于单元测试断言，不依赖真实按键事件。 */
+    static final String SHORTCUT_RELOAD = "reload";
+    static final String SHORTCUT_BACK = "back";
+    static final String SHORTCUT_FORWARD = "forward";
+    static final String SHORTCUT_ZOOM_IN = "zoom-in";
+    static final String SHORTCUT_ZOOM_OUT = "zoom-out";
+    static final String SHORTCUT_CLOSE = "close";
 
     private static final String AUTH_SERVER_HOST = "authserver.lzzy.net";
     private static final String SSO_PREFS = "jiaowu_sso";
@@ -126,6 +177,11 @@ public class SsoLoginActivity extends Activity {
 
     private WebView webView;
     private TextView status;
+    /** PC 浏览器外壳：仅非静默模式创建，静默换票保持完全无界面。 */
+    private TextView backButton;
+    private TextView forwardButton;
+    private TextView addressBar;
+    private ProgressBar progressBar;
     private boolean finished;
     private boolean sslDialogShown;
     private boolean preflightRunning;
@@ -149,14 +205,31 @@ public class SsoLoginActivity extends Activity {
         super.onCreate(savedInstanceState);
         if (silent) applySilentWindow();
 
+        boolean night = isNightMode();
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        // 静默换票必须保持窗口透明：这里一旦铺不透明底色，换票的 1~2 秒会整屏白屏
+        if (!silent) {
+            root.setBackgroundColor(night ? DARK_PAGE_BG : LIGHT_PAGE_BG);
+        }
 
         if (!silent) {
+            // PC 浏览器外壳：前进 / 后退 / 刷新 / 地址栏 + 加载进度 + 页标题。
+            // 静默换票不创建任何界面，保持原来的透明隐形窗口。
+            root.addView(buildToolbar(night), new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+            progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            progressBar.setMax(100);
+            progressBar.setVisibility(View.GONE);
+            root.addView(progressBar, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Math.max(2, dp(2))));
             status = new TextView(this);
-            status.setText("柳州职业技术大学统一认证");
-            status.setTextSize(16);
-            status.setPadding(32, 28, 32, 16);
+            status.setTextSize(11);
+            status.setSingleLine(true);
+            status.setEllipsize(TextUtils.TruncateAt.END);
+            status.setTextColor(night ? DARK_TEXT_WEAK : LIGHT_TEXT_WEAK);
+            status.setPadding(dp(14), dp(3), dp(14), dp(3));
+            status.setVisibility(View.GONE);
             root.addView(status);
         }
 
@@ -168,19 +241,27 @@ public class SsoLoginActivity extends Activity {
             webView.setBackgroundColor(Color.TRANSPARENT);
             webView.setFocusable(false);
             webView.setClickable(false);
+        } else {
+            webView.setBackgroundColor(night ? DARK_PAGE_BG : LIGHT_PAGE_BG);
         }
         root.addView(webView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
+        if (!silent) {
+            applySystemBarInsets(root);
+            applyStatusBarIcons(night);
+        }
 
         WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
-        settings.setSupportMultipleWindows(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        applyDesktopBrowserProfile(settings);
+        if (silent) {
+            // 隐形窗口不允许页面自行开新窗口，也不弹脚本对话框
+            settings.setSupportMultipleWindows(false);
+            settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        } else {
+            webView.setWebChromeClient(new BrowserChromeClient());
+            installDesktopPointer();
+        }
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
@@ -204,7 +285,38 @@ public class SsoLoginActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                if (!silent) {
+                    updateAddress(url);
+                    updateNavButtons();
+                }
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                if (!silent) {
+                    updateAddress(url);
+                    updateNavButtons();
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request,
+                                        WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                // 子资源失败不打扰用户；主文档失败才提示，和桌面浏览器的错误提示一致
+                if (!silent && request != null && request.isForMainFrame()) {
+                    setStatusText("页面加载失败：" + error.getDescription());
+                }
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                if (!silent) {
+                    updateAddress(url);
+                    updateNavButtons();
+                }
                 if (finished) return;
                 Uri uri = Uri.parse(url);
                 String host = uri.getHost();
@@ -236,6 +348,352 @@ public class SsoLoginActivity extends Activity {
                     .apply();
         }
         startSso();
+    }
+
+    /**
+     * 把登录 WebView 配置成 PC 端标准浏览器：加载、渲染、JavaScript 与 DOM Storage 能力保持不变，
+     * 只把移动端专属的适配（移动 UA、跟随系统字号、窄布局视口、捏合缩放）换成桌面浏览器行为。
+     */
+    static void applyDesktopBrowserProfile(WebSettings settings) {
+        // 核心能力：加载、渲染、脚本与本地存储保持原样
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setDefaultTextEncodingName("utf-8");
+
+        // 移动端标识：换成 Windows 桌面 Chrome，页面不再走移动版分支
+        settings.setUserAgentString(desktopUserAgent(settings.getUserAgentString()));
+        // 桌面布局视口：没有 viewport meta 的页面按桌面宽度排版，而不是压成手机窄列
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        // 关闭内置捏合缩放与悬浮缩放按钮（移动端专属手势），缩放改由 Ctrl +/- 与 Ctrl+滚轮驱动
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        // 程序化缩放（zoomIn / zoomOut）仍需要 supportZoom 打开
+        settings.setSupportZoom(true);
+        // 不再跟随系统字号放大页面文字，保持桌面排版稳定
+        settings.setTextZoom(100);
+    }
+
+    /**
+     * 用 WebView 自带的内核版本拼出 Windows 桌面 Chrome 的 UA，
+     * 去掉 Android 与 Mobile 标识；取不到内核版本时回退到固定版本。
+     */
+    static String desktopUserAgent(String defaultUserAgent) {
+        String chromium = FALLBACK_CHROME_VERSION;
+        if (defaultUserAgent != null) {
+            Matcher matcher = CHROME_VERSION.matcher(defaultUserAgent);
+            if (matcher.find()) chromium = matcher.group();
+        }
+        return DESKTOP_UA_PREFIX + chromium + " Safari/537.36";
+    }
+
+    /**
+     * targetSdk 35 在 Android 15+ 强制边到边，状态栏会压住工具栏。
+     * 这里按系统栏实际高度给根布局补内边距，工具栏与底部导航栏都不再被遮挡。
+     */
+    private void applySystemBarInsets(View root) {
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            view.setPadding(0, bars.top, 0, bars.bottom);
+            return insets;
+        });
+    }
+
+    /** 浅色工具栏配深色状态栏图标，深色模式下保持浅色图标。 */
+    private void applyStatusBarIcons(boolean night) {
+        WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (controller != null) controller.setAppearanceLightStatusBars(!night);
+    }
+
+    /** PC 浏览器工具栏：后退 / 前进 / 刷新 + 只读地址栏。 */
+    private View buildToolbar(boolean night) {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(6), dp(6), dp(10), dp(6));
+        bar.setBackgroundColor(night ? DARK_BAR_BG : LIGHT_BAR_BG);
+
+        int textColor = night ? DARK_TEXT : LIGHT_TEXT;
+        backButton = toolbarButton("\u2190", "后退", textColor,
+                () -> {
+                    if (webView != null && webView.canGoBack()) webView.goBack();
+                });
+        forwardButton = toolbarButton("\u2192", "前进", textColor,
+                () -> {
+                    if (webView != null && webView.canGoForward()) webView.goForward();
+                });
+        TextView reload = toolbarButton("\u21BB", "刷新", textColor,
+                () -> {
+                    if (webView != null) webView.reload();
+                });
+        bar.addView(backButton, toolbarButtonParams());
+        bar.addView(forwardButton, toolbarButtonParams());
+        bar.addView(reload, toolbarButtonParams());
+
+        addressBar = new TextView(this);
+        addressBar.setTextSize(12);
+        addressBar.setSingleLine(true);
+        addressBar.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        addressBar.setTextColor(night ? DARK_TEXT_WEAK : LIGHT_TEXT_WEAK);
+        addressBar.setGravity(Gravity.CENTER_VERTICAL);
+        addressBar.setPadding(dp(10), 0, dp(10), 0);
+        addressBar.setText("about:blank");
+        addressBar.setBackground(fieldBackground(night));
+        LinearLayout.LayoutParams fieldParams = new LinearLayout.LayoutParams(0, dp(30), 1f);
+        fieldParams.leftMargin = dp(8);
+        bar.addView(addressBar, fieldParams);
+        return bar;
+    }
+
+    private TextView toolbarButton(String glyph, String label, int color, Runnable action) {
+        TextView button = new TextView(this);
+        button.setText(glyph);
+        button.setTextSize(17);
+        button.setTextColor(color);
+        button.setGravity(Gravity.CENTER);
+        button.setContentDescription(label);
+        button.setClickable(true);
+        button.setFocusable(true);
+        button.setOnClickListener(view -> action.run());
+        return button;
+    }
+
+    private LinearLayout.LayoutParams toolbarButtonParams() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(32), dp(32));
+        params.rightMargin = dp(2);
+        return params;
+    }
+
+    private GradientDrawable fieldBackground(boolean night) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(night ? DARK_FIELD_BG : LIGHT_FIELD_BG);
+        drawable.setCornerRadius(dp(9));
+        drawable.setStroke(Math.max(1, dp(1)), night ? 0x33FFFFFF : FIELD_BORDER);
+        return drawable;
+    }
+
+    private void updateAddress(String url) {
+        if (addressBar == null || TextUtils.isEmpty(url)) return;
+        addressBar.setText(url);
+    }
+
+    private void updateNavButtons() {
+        if (webView == null) return;
+        applyNavState(backButton, webView.canGoBack());
+        applyNavState(forwardButton, webView.canGoForward());
+    }
+
+    private static void applyNavState(TextView button, boolean enabled) {
+        if (button == null) return;
+        button.setEnabled(enabled);
+        button.setAlpha(enabled ? 1f : 0.28f);
+    }
+
+    private void setStatusText(String text) {
+        if (status == null) return;
+        status.setText(text == null ? "" : text);
+        status.setVisibility(TextUtils.isEmpty(text) ? View.GONE : View.VISIBLE);
+    }
+
+    /**
+     * 接鼠标 / 触控板时使用标准箭头指针，贴近桌面浏览器。
+     * 只设置指针图标，hover 事件继续交给 WebView 处理，不拦截页面交互。
+     */
+    private void installDesktopPointer() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
+        webView.setOnHoverListener((view, event) -> {
+            view.setPointerIcon(PointerIcon.getSystemIcon(this, PointerIcon.TYPE_ARROW));
+            return false;
+        });
+    }
+
+    private int dp(int value) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()));
+    }
+
+    private boolean isNightMode() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /**
+     * 桌面浏览器快捷键映射。抽成纯函数：不依赖 View 与真实按键事件，便于单元测试。
+     * 只覆盖 PC 上最常用的导航 / 刷新 / 缩放 / 关闭，其余按键（含输入框复制粘贴）原样交给 WebView。
+     */
+    static String shortcutFor(int keyCode, boolean ctrl, boolean alt) {
+        if (keyCode == KeyEvent.KEYCODE_F5 || (ctrl && keyCode == KeyEvent.KEYCODE_R)) {
+            return SHORTCUT_RELOAD;
+        }
+        if (alt && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) return SHORTCUT_BACK;
+        if (alt && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) return SHORTCUT_FORWARD;
+        if (ctrl && (keyCode == KeyEvent.KEYCODE_PLUS
+                || keyCode == KeyEvent.KEYCODE_EQUALS
+                || keyCode == KeyEvent.KEYCODE_NUMPAD_ADD)) {
+            return SHORTCUT_ZOOM_IN;
+        }
+        if (ctrl && (keyCode == KeyEvent.KEYCODE_MINUS
+                || keyCode == KeyEvent.KEYCODE_NUMPAD_SUBTRACT)) {
+            return SHORTCUT_ZOOM_OUT;
+        }
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE) return SHORTCUT_CLOSE;
+        return null;
+    }
+
+    private void performShortcut(String shortcut) {
+        if (webView == null) return;
+        switch (shortcut) {
+            case SHORTCUT_RELOAD:
+                DebugLog.i("SsoBrowser", "shortcut reload");
+                webView.reload();
+                break;
+            case SHORTCUT_BACK:
+                DebugLog.i("SsoBrowser", "shortcut back");
+                if (webView.canGoBack()) webView.goBack();
+                break;
+            case SHORTCUT_FORWARD:
+                DebugLog.i("SsoBrowser", "shortcut forward");
+                if (webView.canGoForward()) webView.goForward();
+                break;
+            case SHORTCUT_ZOOM_IN:
+                DebugLog.i("SsoBrowser", "shortcut zoom in");
+                webView.zoomIn();
+                break;
+            case SHORTCUT_ZOOM_OUT:
+                DebugLog.i("SsoBrowser", "shortcut zoom out");
+                webView.zoomOut();
+                break;
+            case SHORTCUT_CLOSE:
+                DebugLog.i("SsoBrowser", "shortcut close");
+                cancel();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /**
+     * 桌面浏览器所需的 chrome 能力：加载进度、页面标题与脚本对话框。
+     * 不设置 WebChromeClient 时 alert / confirm / prompt 会被静默丢弃，
+     * 登录页的“请输入用户名”“验证码错误”等提示会完全看不到。
+     */
+    private final class BrowserChromeClient extends WebChromeClient {
+        @Override
+        public void onProgressChanged(WebView view, int newProgress) {
+            if (silent || progressBar == null) return;
+            if (newProgress >= 100) {
+                progressBar.setVisibility(View.GONE);
+                return;
+            }
+            progressBar.setProgress(newProgress);
+            progressBar.setVisibility(View.VISIBLE);
+        }
+
+        @Override
+        public void onReceivedTitle(WebView view, String title) {
+            if (silent || TextUtils.isEmpty(title)) return;
+            setStatusText(title);
+        }
+
+        @Override
+        public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+            // 静默换票不能弹出任何窗口，脚本提示一律按“已确认”丢弃
+            if (silent) {
+                result.confirm();
+                return true;
+            }
+            new AlertDialog.Builder(SsoLoginActivity.this)
+                    .setTitle(view.getTitle())
+                    .setMessage(message)
+                    .setPositiveButton("确定", (dialog, which) -> result.confirm())
+                    .setOnCancelListener(dialog -> result.confirm())
+                    .setCancelable(false)
+                    .show();
+            return true;
+        }
+
+        @Override
+        public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+            if (silent) {
+                result.cancel();
+                return true;
+            }
+            new AlertDialog.Builder(SsoLoginActivity.this)
+                    .setTitle(view.getTitle())
+                    .setMessage(message)
+                    .setPositiveButton("确定", (dialog, which) -> result.confirm())
+                    .setNegativeButton("取消", (dialog, which) -> result.cancel())
+                    .setOnCancelListener(dialog -> result.cancel())
+                    .setCancelable(false)
+                    .show();
+            return true;
+        }
+
+        @Override
+        public boolean onJsPrompt(WebView view, String url, String message,
+                                  String defaultValue, JsPromptResult result) {
+            if (silent) {
+                result.cancel();
+                return true;
+            }
+            EditText input = new EditText(SsoLoginActivity.this);
+            input.setInputType(InputType.TYPE_CLASS_TEXT);
+            input.setText(defaultValue == null ? "" : defaultValue);
+            input.setSelection(input.getText().length());
+            new AlertDialog.Builder(SsoLoginActivity.this)
+                    .setTitle(view.getTitle())
+                    .setMessage(message)
+                    .setView(input)
+                    .setPositiveButton("确定",
+                            (dialog, which) -> result.confirm(input.getText().toString()))
+                    .setNegativeButton("取消", (dialog, which) -> result.cancel())
+                    .setOnCancelListener(dialog -> result.cancel())
+                    .setCancelable(false)
+                    .show();
+            return true;
+        }
+    }
+
+    /**
+     * PC 环境下的浏览器快捷键。只拦截 F5/Ctrl+R、Alt+左右、Ctrl+加减与 Esc，
+     * 其余按键（包括输入框里的复制粘贴）照常交给 WebView 处理。
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (silent || event.getAction() != KeyEvent.ACTION_DOWN || webView == null) {
+            return super.dispatchKeyEvent(event);
+        }
+        String shortcut = shortcutFor(event.getKeyCode(), event.isCtrlPressed(), event.isAltPressed());
+        if (shortcut == null) return super.dispatchKeyEvent(event);
+        performShortcut(shortcut);
+        return true;
+    }
+
+    /** Ctrl + 滚轮缩放：桌面浏览器的标准手势，移动端捏合缩放已在配置里关闭。 */
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (!silent && webView != null
+                && (event.getMetaState() & KeyEvent.META_CTRL_ON) != 0
+                && event.getActionMasked() == MotionEvent.ACTION_SCROLL) {
+            float delta = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+            if (delta > 0f) {
+                DebugLog.i("SsoBrowser", "wheel zoom in");
+                webView.zoomIn();
+                return true;
+            }
+            if (delta < 0f) {
+                DebugLog.i("SsoBrowser", "wheel zoom out");
+                webView.zoomOut();
+                return true;
+            }
+        }
+        return super.dispatchGenericMotionEvent(event);
     }
 
     /**
@@ -296,7 +754,7 @@ public class SsoLoginActivity extends Activity {
     private void startSso() {
         if (preflightRunning) return;
         preflightRunning = true;
-        if (status != null) status.setText("正在校验统一认证服务器证书…");
+        setStatusText("正在校验统一认证服务器证书…");
         Thread thread = new Thread(new Runnable() {
             @Override
             public void run() {
@@ -307,7 +765,7 @@ public class SsoLoginActivity extends Activity {
                         preflightRunning = false;
                         if (webView == null || isFinishing() || finished) return;
                         if (result.ok) {
-                            if (status != null) status.setText("正在加载统一认证登录页…");
+                            setStatusText("正在加载统一认证登录页…");
                             webView.postDelayed(new Runnable() {
                                 @Override
                                 public void run() {
@@ -664,6 +1122,11 @@ public class SsoLoginActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        // 桌面浏览器语义：先回退历史，没有历史可退时才关闭窗口
+        if (!silent && webView != null && webView.canGoBack()) {
+            webView.goBack();
+            return;
+        }
         cancel();
     }
 

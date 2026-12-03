@@ -8,7 +8,7 @@
   >
     <div
       class="pull-refresh"
-      :class="`is-${pull.state}`"
+      :class="[`is-${pull.state}`, { 'is-below-banner': showExpiredBanner }]"
       :style="indicatorStyle"
       role="status"
       aria-live="polite"
@@ -197,6 +197,7 @@ import {
 import { mergeEntryOrder, movePath } from '../utils/entryOrder'
 import { isWelcomeTipSeen, markWelcomeTipSeen } from '../utils/welcomeTip'
 import { usePullRefresh } from '../composables/usePullRefresh'
+import { withTimeout } from '../utils/timeout'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ChangeBanner from '../components/ChangeBanner.vue'
@@ -224,6 +225,8 @@ const {
   messagesExpired
 } = storeToRefs(academic)
 const isOffline = computed(() => Boolean(schedule.value?.offline))
+// 顶部「登录已到期」横幅占位时，下拉提示要下移，避免压住横幅文字
+const showExpiredBanner = computed(() => auth.sessionExpired && auth.isLoggedIn)
 const hasSchedule = computed(() => Boolean(schedule.value?.sessions?.length))
 
 const noticesError = computed(() => errors.value.portalNotices)
@@ -516,6 +519,9 @@ function retrySchedule() {
   academic.loadSchedule(academic.currentTerm, { force: true })
 }
 
+// 下拉刷新里等待学期列表的上限：它只用于跨学期识别，慢的时候不能拖住整次刷新
+const TERMS_WAIT_MS = 1500
+
 function scrollContainer() {
   return document.querySelector('.app-main')
 }
@@ -527,9 +533,13 @@ function atPageTop() {
 
 async function refreshHomeData() {
   now.value = new Date()
+  // 统一认证已到期时是只读模式：不发请求，直接提示重新登录，
+  // 否则所有接口都会被会话守卫拦下，用户只会看到一句含糊的「刷新失败」
+  if (auth.sessionExpired) return 'expired'
   try {
-    // 强制刷新学期列表，跨学期后无需重启 App
-    await academic.loadTerms()
+    // 学期列表只用于跨学期识别：缓存命中时瞬时返回，慢的时候最多等 1.5 秒。
+    // 此前这里是串行 await，学期接口一慢整次刷新就停不下来
+    await withTimeout(academic.loadTerms(), TERMS_WAIT_MS)
     await Promise.all([
       academic.loadSchedule(academic.currentTerm, { force: true }),
       academic.loadPortalNotices({ force: true }),
@@ -601,6 +611,10 @@ onUnmounted(() => {
   transition: none;
 }
 
+.pull-refresh.is-below-banner {
+  top: calc(env(safe-area-inset-top) + 52px);
+}
+
 .pull-refresh.is-refreshing {
   color: var(--brand);
 }
@@ -610,6 +624,10 @@ onUnmounted(() => {
 }
 
 .pull-refresh.is-offline {
+  color: var(--warning);
+}
+
+.pull-refresh.is-expired {
   color: var(--warning);
 }
 
@@ -629,6 +647,10 @@ onUnmounted(() => {
 }
 
 .pull-refresh.is-offline .pull-refresh-icon {
+  color: var(--warning);
+}
+
+.pull-refresh.is-expired .pull-refresh-icon {
   color: var(--warning);
 }
 

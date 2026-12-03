@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      debug 专用：仅用于真机跑仪器测试。
+      Android 10+ 限制后台启动 Activity，MIUI/HyperOS 更严格，会导致
+      ActivityScenario.launch 被系统直接 abort（logcat: Abort background activity starts）。
+      SYSTEM_ALERT_WINDOW 是系统认可的后台启动豁免，仅打进 debug 包，不影响 release。
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+</manifest>
