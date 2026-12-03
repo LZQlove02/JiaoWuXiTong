@@ -171,4 +171,51 @@ public class SsoDesktopBrowserProfileTest {
             assertTrue("后退后应回到第一个页面，实际 " + backUrl, backUrl.endsWith("/a"));
         }
     }
+
+    @Test
+    public void loginFormFocusScriptBringsWideFormIntoView() throws Exception {
+        String wideForm =
+                "<!doctype html><html><body style='margin:0'>"
+                        + "<div style='width:1800px;height:1200px;position:relative'>"
+                        + "<input name='yhm' style='position:absolute;left:1400px;top:120px;"
+                        + "width:160px;height:32px'>"
+                        + "</div></body></html>";
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            AtomicReference<String> report = new AtomicReference<>();
+            CountDownLatch done = new CountDownLatch(1);
+
+            scenario.onActivity(activity -> {
+                WebView view = new WebView(activity);
+                activity.addContentView(view, new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                SsoLoginActivity.applyDesktopBrowserProfile(view.getSettings());
+                view.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView target, String url) {
+                        target.evaluateJavascript(SsoLoginActivity.FOCUS_LOGIN_FORM_JS, ignored ->
+                                target.evaluateJavascript(
+                                        "(function(){var e=document.querySelector("
+                                                + "'input[name=\"yhm\"]');if(!e)return '{}';"
+                                                + "var r=e.getBoundingClientRect();"
+                                                + "return JSON.stringify({left:r.left,right:r.right,"
+                                                + "width:window.innerWidth});})()",
+                                        value -> {
+                                            report.set(value);
+                                            done.countDown();
+                                        }));
+                    }
+                });
+                view.loadDataWithBaseURL(
+                        "https://probe.test/", wideForm, "text/html", "utf-8", null);
+            });
+
+            assertTrue("宽表单页面未完成加载", done.await(20, TimeUnit.SECONDS));
+            JSONObject result = new JSONObject(
+                    new JSONTokener(report.get()).nextValue().toString());
+            assertTrue("登录框左侧应在视口内，实际 " + result.getDouble("left"),
+                    result.getDouble("left") >= -0.5);
+            assertTrue("登录框右侧不应超出视口，实际 " + result.getDouble("right"),
+                    result.getDouble("right") <= result.getDouble("width") + 0.5);
+        }
+    }
 }

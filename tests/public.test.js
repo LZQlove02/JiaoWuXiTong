@@ -129,4 +129,44 @@ describe('parseArticle', () => {
       url: 'https://www.lzpu.edu.cn/files/%E8%A1%A8%E6%A0%BC.pdf'
     })
   })
+
+  it('解析正文链接：排除附件与外站，按官网白名单解析', () => {
+    // P3-4：正文里的链接此前不可点
+    const html = `
+      <html><body>
+        <div class="articleCon">
+          <h1>流程</h1>
+          <p><a href="/jwysxglc/tzgg/content_2">相关通知</a></p>
+          <p><a href="https://evil.example.com/x">外站链接</a></p>
+          <p><a href="/files/表格.pdf">下载表格</a></p>
+          <p><a href="/jwysxglc/tzgg/content_2">重复</a></p>
+        </div>
+      </body></html>
+    `
+    const data = parseArticle(html, {
+      id: 'content_1',
+      section: 'tzgg',
+      url: 'https://www.lzpu.edu.cn/jwysxglc/tzgg/content_1'
+    })
+    expect(data.links).toEqual([
+      { text: '相关通知', url: 'https://www.lzpu.edu.cn/jwysxglc/tzgg/content_2' }
+    ])
+    expect(data.attachments).toHaveLength(1)
+  })
+})
+
+describe('文章列表 URL 白名单', () => {
+  it('指向外站的列表项不把外站地址带进结果', () => {
+    // P3-8：此前列表 URL 只做 URL 解析，不校验 host
+    const html = `
+      <ul class="infoList">
+        <li><span class="date">2025-03-17</span><a href="https://evil.example.com/x">外站条目</a></li>
+        <li><span class="date">2025-03-17</span><a href="https://www.lzpu.edu.cn/jwysxglc/tzgg/content_1">官网条目</a></li>
+      </ul>
+    `
+    const items = parseArticleList(html)
+    expect(items).toHaveLength(2)
+    expect(items[0].url).toBe('')
+    expect(items[1].url).toBe('https://www.lzpu.edu.cn/jwysxglc/tzgg/content_1')
+  })
 })

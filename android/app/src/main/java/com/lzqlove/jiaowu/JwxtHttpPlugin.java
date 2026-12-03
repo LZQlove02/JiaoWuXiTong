@@ -13,6 +13,7 @@ import com.lzqlove.jiaowu.keepalive.SessionKeepAliveScheduler;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -181,9 +182,30 @@ public class JwxtHttpPlugin extends Plugin {
                         call.reject("download failed: " + response.code());
                         return;
                     }
+                    // 公开资源同样限制 20 MB：校历图片异常大时不能把整段响应读进内存
+                    long declared = response.body().contentLength();
+                    if (declared > DownloadWriter.MAX_DOWNLOAD_BYTES) {
+                        call.reject("文件超过 20 MB");
+                        return;
+                    }
+                    // 先写临时文件，超限或中断时不留下半截文件
                     File target = new File(getContext().getFilesDir(), targetName);
-                    try (FileOutputStream output = new FileOutputStream(target)) {
-                        output.write(response.body().bytes());
+                    File partial = new File(getContext().getFilesDir(), targetName + ".part");
+                    long written;
+                    try (InputStream input = response.body().byteStream();
+                         FileOutputStream output = new FileOutputStream(partial)) {
+                        written = DownloadWriter.copyUpTo(input, output, DownloadWriter.MAX_DOWNLOAD_BYTES);
+                    }
+                    if (written > DownloadWriter.MAX_DOWNLOAD_BYTES) {
+                        // 没有声明长度的响应只能靠写入时计数发现超限
+                        partial.delete();
+                        call.reject("文件超过 20 MB");
+                        return;
+                    }
+                    if (!partial.renameTo(target)) {
+                        partial.delete();
+                        call.reject("download failed");
+                        return;
                     }
                     JSObject result = new JSObject();
                     result.put("path", target.getAbsolutePath());

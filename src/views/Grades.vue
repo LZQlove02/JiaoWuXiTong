@@ -20,7 +20,8 @@
     </div>
 
     <p v-if="gradesOffline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="gradesCachedAt"
+      {{ offlineLabel
+      }}<template v-if="gradesCachedAt"
         >（更新于 {{ formatDateTime(gradesCachedAt)
         }}{{ gradesExpired ? '，已过期' : '' }}）</template
       >
@@ -118,11 +119,13 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAcademicStore } from '../stores/academic'
+import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
 import { useUiStore } from '../stores/ui'
 import { formatDateTime } from '../utils/date'
 import EmptyState from '../components/EmptyState.vue'
 
 const academic = useAcademicStore()
+const offlineLabel = useCacheOfflineLabel()
 const ui = useUiStore()
 const {
   terms,

@@ -2,7 +2,20 @@
   <div class="page page--plain">
     <BackBar title="课程详情" />
 
-    <template v-if="course">
+    <div v-if="courseLoading && !course" class="card loading">正在加载课程…</div>
+
+    <EmptyState
+      v-else-if="courseError"
+      icon="book"
+      title="课程暂不可用"
+      :description="courseError"
+      action-label="重试"
+      @action="reload"
+    />
+
+    <EmptyState v-else-if="!course" title="课程不存在" description="该课程可能已调整。" />
+
+    <template v-else>
       <section class="card header-card" :style="{ borderTopColor: course.color }">
         <h1 class="course-name">{{ course.name }}</h1>
         <p class="tiny">{{ course.code }} · {{ course.teacher }}</p>
@@ -43,8 +56,6 @@
         <EmptyState v-if="!course.sessions?.length" title="暂无排课信息" />
       </section>
     </template>
-
-    <EmptyState v-else title="课程不存在" description="该课程可能已调整。" />
   </div>
 </template>
 
@@ -61,7 +72,7 @@ import EmptyState from '../components/EmptyState.vue'
 const route = useRoute()
 const academic = useAcademicStore()
 const scheduleSettings = useScheduleSettingsStore()
-const { course } = storeToRefs(academic)
+const { course, courseLoading, courseError } = storeToRefs(academic)
 
 const selectedWeek = computed(() => {
   const value = Number(route.query.week)
@@ -90,12 +101,20 @@ function formatWeeks(weeks) {
   return `${weeks.length} 个教学周`
 }
 
-onMounted(() => {
+function reload() {
   academic.loadCourse(route.params.id)
-})
+}
+
+onMounted(reload)
 </script>
 
 <style scoped>
+.loading {
+  margin-top: 12px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
 .header-card {
   border-top: 4px solid var(--brand);
   border-radius: var(--radius);

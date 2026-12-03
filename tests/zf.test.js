@@ -4,6 +4,7 @@ import { debugLog } from '../src/native/supportBridge'
 import {
   ZfAcademicApi,
   clearScheduleSnapshot,
+  looksLikeLoginPage,
   mapEvaluations,
   mapGrades,
   mapSchedule,
@@ -153,6 +154,42 @@ describe('登录页判定规则', () => {
     const error = await api.restoreSession().catch((failure) => failure)
     expect(error.parseError).toBe(true)
     expect(error.sessionExpired).toBeUndefined()
+  })
+
+  it('隐藏的 yhm 学号字段不算登录页，可见的 yhm 仍算', () => {
+    expect(looksLikeLoginPage('<input type="hidden" name="yhm" value="20240000001">')).toBe(false)
+    expect(looksLikeLoginPage('<input name="yhm" type="text">')).toBe(true)
+    expect(looksLikeLoginPage('<INPUT NAME="yhm" TYPE="TEXT">')).toBe(true)
+    expect(looksLikeLoginPage('<form>login_slogin</form>')).toBe(true)
+  })
+
+  it('成绩页含隐藏学号字段时仍能解析学期列表，不再误报会话失效', async () => {
+    authGet.mockResolvedValue({
+      status: 200,
+      body: `
+        <html><body>
+          <form id="searchForm" name="searchForm"
+                action="/cjcx/cjcx_cxDgXscj.html" method="post">
+            <input type="hidden" name="yhm" value="20240000001" id="yhm"/>
+            <select name="xnm">
+              <option value="2026">2026-2027</option>
+              <option value="2025">2025-2026</option>
+            </select>
+            <select name="xqm">
+              <option value="3">第一学期</option>
+              <option value="12">第二学期</option>
+            </select>
+          </form>
+        </body></html>
+      `
+    })
+    const api = new ZfAcademicApi()
+    api.term = { ...term }
+
+    const terms = await api.getTerms()
+
+    expect(terms.length).toBeGreaterThanOrEqual(3)
+    expect(terms.some((item) => item.isCurrent)).toBe(true)
   })
 })
 
@@ -774,6 +811,33 @@ describe('学生门户通知与消息（只读）', () => {
     )
     expect(detail.imageUrls).toHaveLength(0)
     expect(detail.attachments[0].url).toBe('')
+  })
+
+  it('正文链接只保留学校域名白名单内的地址，并排除附件', () => {
+    // P3-4：正文里的链接此前整段被转成纯文本，用户只能跳「查看原文」
+    const html = `
+      <h3>相关通知</h3>
+      <div class="news_con">
+        <p>正文</p>
+        <p><a href="xwck_ckXw.html?xwbh=ID2">另一条通知</a></p>
+        <p><a href="https://www.lzpu.edu.cn/jwysxglc/tzgg/index.htm">教务处官网</a></p>
+        <p><a href="https://evil.example/path">外站链接</a></p>
+        <p><a href="https://user:pw@zfjw.lzzy.net/x">带凭据</a></p>
+        <p><a href="https://zfjw.lzzy.net/ftp/x.pdf?filename=a.pdf">附件</a></p>
+        <p><a href="xwck_ckXw.html?xwbh=ID2">重复链接</a></p>
+      </div>
+    `
+    const detail = parsePortalNoticeDetail(
+      html,
+      'https://zfjw.lzzy.net/xtgl/xwck_ckXw.html?xwbh=ID1'
+    )
+    expect(detail.links).toEqual([
+      { text: '另一条通知', url: 'https://zfjw.lzzy.net/xtgl/xwck_ckXw.html?xwbh=ID2' },
+      { text: '教务处官网', url: 'https://www.lzpu.edu.cn/jwysxglc/tzgg/index.htm' }
+    ])
+    // 正文仍是纯文本段落（既有行为不变），链接文字会同时出现在段落里
+    expect(detail.paragraphs[0]).toBe('正文')
+    expect(detail.paragraphs).toContain('另一条通知')
   })
 })
 

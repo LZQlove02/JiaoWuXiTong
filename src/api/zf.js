@@ -532,6 +532,40 @@ function resolveZfjwUrl(href, baseUrl) {
   }
 }
 
+/**
+ * 正文里的普通链接：只保留落在学校域名白名单内、能被原生外链能力打开的地址。
+ * 附件链接已有独立入口（走登录下载），这里排除；外站与空文字链接直接丢弃。
+ */
+function collectContentLinks(scope, baseUrl, isAttachment) {
+  const seen = new Set()
+  const links = []
+  for (const anchor of scope.querySelectorAll('a[href]')) {
+    const href = anchor.getAttribute('href') || ''
+    if (!href || isAttachment(href)) continue
+    const url = resolvePortalLinkUrl(href, baseUrl)
+    const text = (anchor.textContent || '').replace(/\s+/g, ' ').trim()
+    if (!url || !text || seen.has(url)) continue
+    seen.add(url)
+    links.push({ text, url })
+    if (links.length >= 20) break
+  }
+  return links
+}
+
+/** 与原生外链白名单保持一致：https、默认端口、无用户名密码。 */
+function resolvePortalLinkUrl(href, baseUrl) {
+  const allowedHosts = ['zfjw.lzzy.net', 'www.lzpu.edu.cn']
+  try {
+    const url = new URL(href, baseUrl || undefined)
+    if (url.protocol !== 'https:' || url.port) return ''
+    if (!allowedHosts.includes(url.hostname)) return ''
+    if (url.username || url.password) return ''
+    return url.toString()
+  } catch (error) {
+    return ''
+  }
+}
+
 export function parsePortalNoticeDetail(html, pageUrl = '') {
   const source = String(html || '')
   if (typeof DOMParser === 'undefined') {
@@ -578,6 +612,9 @@ export function parsePortalNoticeDetail(html, pageUrl = '') {
       return { name: name || (a.textContent || '').trim(), href, url }
     })
     .filter((item) => item.name)
+  const links = content
+    ? collectContentLinks(content, pageUrl, (href) => href.includes('filename='))
+    : []
   if (!paragraphs.length && !attachments.length && images === 0) {
     throw parseFailure('通知详情没有可展示内容')
   }
@@ -589,6 +626,7 @@ export function parsePortalNoticeDetail(html, pageUrl = '') {
     images,
     imageUrls,
     attachments,
+    links,
     url: pageUrl || '',
     source: '教务系统（学生门户）',
     fetchedAt: new Date().toISOString()
@@ -641,6 +679,23 @@ export function parseMessages(payload) {
     source: '教务系统（只读）',
     fetchedAt: new Date().toISOString()
   }
+}
+
+/**
+ * 判断响应 HTML 是否真的是教务登录页。
+ * 成绩页等业务页会用 <input type="hidden" name="yhm"> 携带学号，
+ * 不能把这种隐藏字段当成登录框；只有可见的 yhm 输入框或 login_slogin 才算失效。
+ */
+export function looksLikeLoginPage(html) {
+  const text = String(html || '')
+  if (/login_slogin/i.test(text)) return true
+  for (const match of text.matchAll(/<input\b[^>]*>/gi)) {
+    const tag = match[0]
+    if (!/\bname\s*=\s*["']yhm["']/i.test(tag)) continue
+    if (/\btype\s*=\s*["']hidden["']/i.test(tag)) continue
+    return true
+  }
+  return false
 }
 
 export class ZfAcademicApi {
@@ -721,9 +776,9 @@ export class ZfAcademicApi {
     const raw = String(response.body || '').replace(/^\uFEFF/, '')
     if (/^\s*</.test(raw)) {
       // 只认教务登录页自身的明确特征，避免正常业务页出现「统一身份认证」
-      // 或 authserver 链接时被误判为会话失效并清空本地会话
-      const expired = /login_slogin|name="yhm"/i.test(raw)
-      if (expired) {
+      // 或 authserver 链接时被误判为会话失效并清空本地会话；
+      // 成绩页的隐藏学号字段（type="hidden" name="yhm"）不算登录框。
+      if (looksLikeLoginPage(raw)) {
         const failure = new Error('登录会话已失效')
         failure.sessionExpired = true
         throw failure

@@ -110,6 +110,18 @@ public class SsoLoginActivity extends Activity {
     static final String SHORTCUT_CLOSE = "close";
 
     private static final String AUTH_SERVER_HOST = "authserver.lzzy.net";
+    /**
+     * 桌面 UA 下登录页按 PC 宽度排版，手机竖屏初始横向位置可能偏向二维码一侧。
+     * 页面加载完成后把学号 / 密码框滚到视口中央，避免用户先横向滑动才能输入。
+     * 只由 App 主动执行，不向页面暴露 JS 接口；找不到表单时静默 no-op。
+     */
+    static final String FOCUS_LOGIN_FORM_JS =
+            "(function(){try{"
+                    + "var el=document.querySelector('input[name=\"yhm\"],input[type=\"password\"]');"
+                    + "if(!el)return '0';"
+                    + "el.scrollIntoView({block:'center',inline:'center'});"
+                    + "return '1';"
+                    + "}catch(e){return '0'}})()";
     private static final String SSO_PREFS = "jiaowu_sso";
     private static final String KEY_COOKIE_RESET = "cookie_cleanup_v3";
     private static final String LOGIN_URL =
@@ -329,8 +341,9 @@ public class SsoLoginActivity extends Activity {
                 }
                 // 静默模式停在统一认证登录表单，说明 CASTGC 已不可用，
                 // 立即按 login-form 失败，不把表单或验证码页展示给用户。
-                if (silent && AUTH_SERVER_HOST.equals(host)) {
-                    detectSilentLoginForm(view);
+                if (AUTH_SERVER_HOST.equals(host)) {
+                    if (silent) detectSilentLoginForm(view);
+                    else focusLoginForm(view);
                 }
             }
         });
@@ -729,6 +742,18 @@ public class SsoLoginActivity extends Activity {
                 value -> {
                     if (!finished && "\"1\"".equals(value)) finishSilent("login-form");
                 });
+    }
+
+    /**
+     * 登录页完成布局后再滚动，避免 onPageFinished 时样式/脚本尚未把表单放到最终位置。
+     * 只调整视口，不修改页面内容，也不影响静默换票。
+     */
+    private void focusLoginForm(WebView view) {
+        if (silent || finished) return;
+        view.postDelayed(() -> {
+            if (webView == null || finished || isFinishing()) return;
+            webView.evaluateJavascript(FOCUS_LOGIN_FORM_JS, null);
+        }, 300);
     }
 
     /**

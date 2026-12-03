@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   compareVersions,
+  describeUpdateLabel,
   formatReleaseNotes,
   isNewer,
   parseVersion,
@@ -41,6 +42,21 @@ describe('update', () => {
     expect(shouldAutoCheck(now - 25 * 60 * 60 * 1000, now)).toBe(true)
     expect(shouldAutoCheck(now + 1000, now)).toBe(true)
     expect(shouldAutoCheck(Number.NaN, now)).toBe(true)
+  })
+
+  it('检查更新文案：不把落后的远端版本当作「最新」', () => {
+    // P2-4：本机 2.2.5、远端 v2.2.4 时 hasUpdate=false，不能显示「最新 v2.2.4」
+    expect(describeUpdateLabel({ checking: false, hasUpdate: false, latestTag: 'v2.2.4' })).toBe(
+      '已是最新'
+    )
+    expect(describeUpdateLabel({ checking: false, hasUpdate: true, latestTag: 'v2.3.0' })).toBe(
+      '最新 v2.3.0'
+    )
+    expect(describeUpdateLabel({ checking: true, hasUpdate: false, latestTag: '' })).toBe('检查中…')
+    expect(describeUpdateLabel({ checking: false, hasUpdate: false, latestTag: '' })).toBe('')
+    expect(describeUpdateLabel()).toBe('')
+    // tag 缺失时保持空白，不显示「最新 undefined」之类的无效文案
+    expect(describeUpdateLabel({ hasUpdate: true, latestTag: '' })).toBe('')
   })
 
   it('发布说明清洗与截断', () => {

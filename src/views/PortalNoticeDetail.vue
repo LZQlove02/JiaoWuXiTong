@@ -3,7 +3,8 @@
     <BackBar title="通知详情" />
 
     <p v-if="offline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="cachedAt"
+      {{ offlineLabel
+      }}<template v-if="cachedAt"
         >（更新于 {{ formatDateTime(cachedAt) }}{{ expired ? '，已过期' : '' }}）</template
       >
     </p>
@@ -66,6 +67,19 @@
 
       <p v-if="actionError" class="tiny action-error">{{ actionError }}</p>
 
+      <div v-if="detail.links?.length" class="attachments">
+        <p class="tiny attach-head">正文链接（点击打开）</p>
+        <button
+          v-for="link in detail.links"
+          :key="link.url"
+          type="button"
+          class="attachment"
+          @click="openLink(link)"
+        >
+          <span class="attachment-name">{{ link.text }}</span>
+        </button>
+      </div>
+
       <button v-if="detail.url" class="source-link" type="button" @click="openOriginal">
         查看原文（教务系统）
       </button>
@@ -82,10 +96,12 @@ import { authDownload } from '../api/nativeHttp'
 import { openExternal, openLocalFile } from '../native/supportBridge'
 import { PORTAL_NOTICE_DETAIL_TTL, readPortalCache, writePortalCache } from '../utils/portalCache'
 import { formatDateTime } from '../utils/date'
+import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
 import BackBar from '../components/BackBar.vue'
 import EmptyState from '../components/EmptyState.vue'
 
 const route = useRoute()
+const offlineLabel = useCacheOfflineLabel()
 const detail = ref(null)
 const loading = ref(false)
 const error = ref('')
@@ -159,6 +175,16 @@ async function openAttachment(file) {
     actionError.value = err?.message || '附件下载或打开失败，请在教务系统中查看。'
   } finally {
     file.loading = false
+  }
+}
+
+// 正文链接已按学校域名白名单过滤；原生 openExternal 会再校验一次
+async function openLink(link) {
+  actionError.value = ''
+  try {
+    await openExternal(link.url)
+  } catch (err) {
+    actionError.value = err?.message || '无法打开链接，请在教务系统中查看。'
   }
 }
 

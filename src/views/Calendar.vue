@@ -146,7 +146,9 @@ onMounted(() => {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(0, 0, 0, 0.94);
+  /* 必须完全不透明：只读态下顶部横幅的「重新登录」正好在关闭按钮同一位置，
+     半透明背景会让两层文字叠在一起 */
+  background: #000;
   display: flex;
   flex-direction: column;
 }

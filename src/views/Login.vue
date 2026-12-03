@@ -11,6 +11,9 @@
         {{ auth.loading ? '正在打开统一认证…' : '学校统一认证登录' }}
       </button>
       <p class="hint">登录后可查看实时课表。</p>
+      <button v-if="auth.isLoggedIn" class="ghost" type="button" @click="continueCached">
+        暂不登录，继续查看缓存
+      </button>
       <p v-if="error" class="error">{{ error }}</p>
     </section>
 
@@ -27,6 +30,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { safeRedirect } from '../utils/redirect'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -37,10 +41,15 @@ async function ssoLogin() {
   error.value = ''
   try {
     await auth.loginWithSso()
-    router.replace(route.query.redirect || '/')
+    router.replace(safeRedirect(route.query.redirect))
   } catch (err) {
     error.value = err.message || '统一认证登录失败'
   }
+}
+
+// 票据过期后从顶部横幅进来重新登录：账号与缓存都还在，允许放弃并回去继续浏览
+function continueCached() {
+  router.replace('/')
 }
 </script>
 
@@ -114,6 +123,19 @@ async function ssoLogin() {
 
 .sso:disabled {
   opacity: 0.6;
+}
+
+.ghost {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .hint {

@@ -32,6 +32,7 @@ describe('App 实际生效主题', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('固定浅色/深色时不使用系统设置', () => {
@@ -60,5 +61,24 @@ describe('App 实际生效主题', () => {
 
     media.fire(true)
     expect(ui.effectiveTheme).toBe('dark')
+  })
+
+  it('存储不可用时不中断：读取失败回落跟随系统，写入失败仍完成本次切换', () => {
+    // P3-6：localStorage 被禁用时 getItem/setItem 会抛错，此前会让主题初始化中断
+    stubMedia(true)
+    vi.spyOn(window.localStorage, 'getItem').mockImplementation(() => {
+      throw new Error('storage disabled')
+    })
+    vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('storage disabled')
+    })
+    const ui = useUiStore()
+    expect(() => ui.initTheme()).not.toThrow()
+    expect(ui.theme).toBe('system')
+    expect(ui.effectiveTheme).toBe('dark')
+
+    expect(() => ui.setTheme('light')).not.toThrow()
+    expect(ui.theme).toBe('light')
+    expect(ui.effectiveTheme).toBe('light')
   })
 })

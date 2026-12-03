@@ -65,12 +65,9 @@ export function parseArticleList(html, baseUrl = BASE) {
     const href = link.getAttribute('href') || ''
     const id = href.split('/').pop()
     if (!id) return
-    let url
-    try {
-      url = new URL(href, baseUrl).toString()
-    } catch (error) {
-      return
-    }
+    // 列表只用于展示；url 不在官网白名单内时置空，避免把外站地址带进界面。
+    // 请求详情时另按 id 拼接官网地址，不依赖这里的 url
+    const url = resolvePublicUrl(href, baseUrl)
     items.push({
       id,
       title: (link.textContent || '').trim(),
@@ -130,6 +127,20 @@ export function parseArticle(html, { id, section, url }) {
     })
     .filter(Boolean)
 
+  // 正文里的普通链接：附件已有独立入口，这里排除；只保留官网白名单内的地址
+  const seenLinks = new Set()
+  const links = []
+  for (const anchor of container.querySelectorAll('a[href]')) {
+    const href = anchor.getAttribute('href') || ''
+    if (!href || ARTICLE_ATTACHMENT.test(href)) continue
+    const resolved = resolvePublicUrl(href, url)
+    const text = (anchor.textContent || '').replace(/\s+/g, ' ').trim()
+    if (!resolved || !text || seenLinks.has(resolved)) continue
+    seenLinks.add(resolved)
+    links.push({ text, url: resolved })
+    if (links.length >= 20) break
+  }
+
   return {
     id,
     section,
@@ -138,6 +149,7 @@ export function parseArticle(html, { id, section, url }) {
     text: paragraphs.length ? '' : (container.textContent || '').replace(/\s+/g, ' ').trim(),
     images,
     attachments,
+    links,
     source: '教务处官网',
     url
   }
@@ -166,6 +178,8 @@ export function getCachedArticle(section, id) {
     text: cached.text || '',
     images: cached.images || [],
     attachments: cached.attachments || [],
+    // 旧缓存没有 links 字段，按空列表处理
+    links: cached.links || [],
     source: cached.source,
     url: cached.url,
     fetchedAt: cached.fetchedAt,

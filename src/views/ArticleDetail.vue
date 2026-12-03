@@ -48,6 +48,20 @@
 
       <p v-if="actionError" class="tiny action-error">{{ actionError }}</p>
 
+      <div v-if="article.links?.length" class="attachments">
+        <p class="tiny attach-head">正文链接（点击打开）</p>
+        <button
+          v-for="link in article.links"
+          :key="link.url"
+          type="button"
+          class="attachment"
+          @click="openLink(link)"
+        >
+          <span class="attachment-name">{{ link.text }}</span>
+          <AppIcon name="chevron-right" />
+        </button>
+      </div>
+
       <p v-if="!offline && updatedLabel" class="tiny footnote">更新于 {{ updatedLabel }}</p>
 
       <button v-if="article.url" class="source-link" type="button" @click="openOriginal">
@@ -133,6 +147,16 @@ async function openAttachment(file) {
     await openExternal(file.url)
   } catch (error) {
     actionError.value = error?.message || '无法打开附件，请在浏览器中访问官网。'
+  }
+}
+
+// 正文链接已按官网白名单过滤；原生 openExternal 会再校验一次
+async function openLink(link) {
+  actionError.value = ''
+  try {
+    await openExternal(link.url)
+  } catch (error) {
+    actionError.value = error?.message || '无法打开链接，请在浏览器中访问官网。'
   }
 }
 

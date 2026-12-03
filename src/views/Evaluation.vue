@@ -8,7 +8,8 @@
     </section>
 
     <p v-if="evaluationsOffline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="evaluationsCachedAt"
+      {{ offlineLabel
+      }}<template v-if="evaluationsCachedAt"
         >（更新于 {{ formatDateTime(evaluationsCachedAt)
         }}{{ evaluationsExpired ? '，已过期' : '' }}）</template
       >
@@ -64,12 +65,14 @@
 import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAcademicStore } from '../stores/academic'
+import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
 import { formatDateTime } from '../utils/date'
 import BackBar from '../components/BackBar.vue'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 
 const academic = useAcademicStore()
+const offlineLabel = useCacheOfflineLabel()
 const {
   evaluations,
   evaluationsLoading,
@@ -95,9 +98,10 @@ function metaLine(item) {
   return [item.teacher, item.className].filter(Boolean).join(' · ')
 }
 
-async function reload() {
-  await academic.initTerms()
-  await academic.loadEvaluations()
+function reload() {
+  // 评教记录不依赖学期列表；学期只做后台预取，不能挡住 loading 与首屏数据。
+  academic.initTerms().catch(() => {})
+  return academic.loadEvaluations()
 }
 
 onMounted(reload)

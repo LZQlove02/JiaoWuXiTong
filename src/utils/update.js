@@ -30,6 +30,18 @@ export function isNewer(latest, current) {
   return compareVersions(latest, current) > 0
 }
 
+/**
+ * 设置页「检查更新」右侧的简短状态文案。
+ * 只有确认远端版本比本地新时才展示远端 tag：runCheck 在远端版本不比本地新时
+ * 仍会保留 latest，直接用 latest.tag 会出现「本机 2.2.5 / 最新 v2.2.4」的误导。
+ */
+export function describeUpdateLabel({ checking = false, hasUpdate = false, latestTag = '' } = {}) {
+  if (checking) return '检查中…'
+  if (latestTag && hasUpdate) return `最新 ${latestTag}`
+  if (latestTag) return '已是最新'
+  return ''
+}
+
 /** 距离上次自动检查不足 24 小时则跳过；时间戳异常时按需要检查处理。 */
 export function shouldAutoCheck(lastCheckAt, now = Date.now(), interval = AUTO_CHECK_INTERVAL) {
   const last = Number(lastCheckAt)

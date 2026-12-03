@@ -11,6 +11,7 @@ import {
   readDataCache,
   writeDataCache
 } from '../utils/dataCache'
+import { isSessionBlocked } from '../utils/sessionState'
 
 // 页面挂载时的数据新鲜期：避免每次切 Tab 都重新打网络；
 // 下拉刷新、回前台、手动重试会显式传 force=true。
@@ -95,6 +96,8 @@ export const useAcademicStore = defineStore('academic', () => {
   const courseSelectionExpired = ref(false)
 
   const course = ref(null)
+  const courseLoading = ref(false)
+  const courseError = ref('')
   const errors = ref({ ...EMPTY_ERRORS })
 
   let scheduleRequest = null
@@ -325,9 +328,40 @@ export const useAcademicStore = defineStore('academic', () => {
     }
   }
 
+  // 课程详情优先用已加载的课表组装：只读态/断网时也能看缓存，
+  // 且不必为「点开一门课」再打一次网络。只有课表里没有时才回退接口。
+  function courseFromSchedule(id) {
+    const courses = schedule.value?.courses
+    if (!Array.isArray(courses)) return null
+    const item = courses.find((entry) => String(entry.id) === String(id))
+    if (!item) return null
+    return {
+      ...item,
+      sessions: (schedule.value?.sessions || []).filter(
+        (session) => String(session.courseId) === String(id)
+      )
+    }
+  }
+
   async function loadCourse(id) {
     course.value = null
-    course.value = await api.getCourse(id)
+    courseError.value = ''
+    const cached = courseFromSchedule(id)
+    if (cached) {
+      course.value = cached
+      return
+    }
+    courseLoading.value = true
+    try {
+      course.value = (await api.getCourse(id)) || null
+    } catch (err) {
+      // 会话只读时接口守卫会直接拒绝；不要把它误报成「课程不存在」
+      courseError.value = isSessionBlocked()
+        ? '登录已过期，请重新登录后查看课程详情'
+        : err?.message || '课程加载失败'
+    } finally {
+      courseLoading.value = false
+    }
   }
 
   async function loadEvaluations() {
@@ -562,6 +596,8 @@ export const useAcademicStore = defineStore('academic', () => {
     courseSelectionCachedAt.value = ''
     courseSelectionExpired.value = false
     course.value = null
+    courseLoading.value = false
+    courseError.value = ''
     scheduleRequest = null
     scheduleRequestKey = ''
     termsRequest = null
@@ -622,6 +658,8 @@ export const useAcademicStore = defineStore('academic', () => {
     courseSelectionCachedAt,
     courseSelectionExpired,
     course,
+    courseLoading,
+    courseError,
     errors,
     initTerms,
     loadTerms,

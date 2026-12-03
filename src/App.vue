@@ -407,6 +407,12 @@ async function setupNative() {
       return
     }
     if (current.name === 'login') {
+      // 票据过期后从横幅进来重新登录：账号与缓存仍在，返回键回首页继续浏览，
+      // 否则用户会以为缓存丢了；真正退出登录后仍按原样退出应用
+      if (auth.isLoggedIn) {
+        router.replace('/')
+        return
+      }
       CapApp.exitApp()
       return
     }

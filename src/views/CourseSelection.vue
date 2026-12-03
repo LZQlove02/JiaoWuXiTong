@@ -3,7 +3,8 @@
     <BackBar title="选课" />
 
     <p v-if="courseSelectionOffline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="courseSelectionCachedAt"
+      {{ offlineLabel
+      }}<template v-if="courseSelectionCachedAt"
         >（更新于 {{ formatDateTime(courseSelectionCachedAt)
         }}{{ courseSelectionExpired ? '，已过期' : '' }}）</template
       >
@@ -46,12 +47,14 @@
 import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAcademicStore } from '../stores/academic'
+import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
 import { formatDateTime } from '../utils/date'
 import BackBar from '../components/BackBar.vue'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 
 const academic = useAcademicStore()
+const offlineLabel = useCacheOfflineLabel()
 const {
   courseSelection,
   courseSelectionLoading,

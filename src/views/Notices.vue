@@ -3,7 +3,8 @@
     <BackBar title="通知公告" />
 
     <p v-if="portalNoticeListOffline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="portalNoticeListCachedAt"
+      {{ offlineLabel
+      }}<template v-if="portalNoticeListCachedAt"
         >（更新于 {{ formatDateTime(portalNoticeListCachedAt)
         }}{{ portalNoticeListExpired ? '，已过期' : '' }}）</template
       >
@@ -51,6 +52,7 @@ import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useAcademicStore } from '../stores/academic'
+import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
 import { formatDateTime } from '../utils/date'
 import BackBar from '../components/BackBar.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -59,6 +61,7 @@ import LoadState from '../components/LoadState.vue'
 
 const router = useRouter()
 const academic = useAcademicStore()
+const offlineLabel = useCacheOfflineLabel()
 const {
   portalNoticeList,
   portalNoticeListLoading,

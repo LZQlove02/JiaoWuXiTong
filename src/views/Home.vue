@@ -110,7 +110,8 @@
       </div>
       <p v-if="messagesOffline || messagesCachedAt" class="tiny notice-updated">
         <template v-if="messagesOffline"
-          >网络不可用，显示缓存<template v-if="messagesCachedAt"
+          >{{ offlineLabel
+          }}<template v-if="messagesCachedAt"
             >（更新于 {{ formatDateTime(messagesCachedAt)
             }}{{ messagesExpired ? '，已过期' : '' }}）</template
           ></template
@@ -142,7 +143,8 @@
       </div>
       <p v-if="portalNoticesOffline || portalNoticesCachedAt" class="tiny notice-updated">
         <template v-if="portalNoticesOffline"
-          >网络不可用，显示缓存<template v-if="portalNoticesCachedAt"
+          >{{ offlineLabel
+          }}<template v-if="portalNoticesCachedAt"
             >（更新于 {{ formatDateTime(portalNoticesCachedAt)
             }}{{ portalNoticesExpired ? '，已过期' : '' }}）</template
           ></template
@@ -197,6 +199,7 @@ import {
 import { mergeEntryOrder, movePath } from '../utils/entryOrder'
 import { isWelcomeTipSeen, markWelcomeTipSeen } from '../utils/welcomeTip'
 import { usePullRefresh } from '../composables/usePullRefresh'
+import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
 import { withTimeout } from '../utils/timeout'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -227,6 +230,7 @@ const {
 const isOffline = computed(() => Boolean(schedule.value?.offline))
 // 顶部「登录已到期」横幅占位时，下拉提示要下移，避免压住横幅文字
 const showExpiredBanner = computed(() => auth.sessionExpired && auth.isLoggedIn)
+const offlineLabel = useCacheOfflineLabel()
 const hasSchedule = computed(() => Boolean(schedule.value?.sessions?.length))
 
 const noticesError = computed(() => errors.value.portalNotices)
@@ -568,9 +572,12 @@ onMounted(async () => {
   clockTimer = setInterval(() => {
     now.value = new Date()
   }, 60 * 1000)
+  // 消息与通知不依赖学期列表：先发起请求，让 loading 立即接管空态，
+  // 避免学期接口慢时首页长时间显示「暂无消息 / 暂无通知」。
+  const sideLoads = Promise.all([academic.loadPortalNotices(), academic.loadMessages()])
   await academic.initTerms()
   academic.loadSchedule()
-  await Promise.all([academic.loadPortalNotices(), academic.loadMessages()])
+  await sideLoads
 })
 
 onUnmounted(() => {

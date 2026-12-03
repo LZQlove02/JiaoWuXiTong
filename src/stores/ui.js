@@ -77,8 +77,18 @@ export const useUiStore = defineStore('ui', () => {
     syncStatusBar(resolved)
   }
 
+  // 存储被禁用或配额异常时读取会抛错：读不到就按默认的「跟随系统」处理，
+  // 不能让主题初始化中断，否则状态栏与导航栏也不会同步
+  function readSavedTheme() {
+    try {
+      return localStorage.getItem(STORAGE_KEY)
+    } catch (error) {
+      return null
+    }
+  }
+
   function initTheme() {
-    const saved = localStorage.getItem(STORAGE_KEY)
+    const saved = readSavedTheme()
     if (saved === 'light' || saved === 'dark' || saved === 'system') {
       theme.value = saved
     }
@@ -101,7 +111,12 @@ export const useUiStore = defineStore('ui', () => {
 
   function setTheme(value) {
     theme.value = value
-    localStorage.setItem(STORAGE_KEY, value)
+    // 写入失败时主题只在本次会话生效，不影响本次切换
+    try {
+      localStorage.setItem(STORAGE_KEY, value)
+    } catch (error) {
+      // 存储不可用，静默忽略
+    }
     applyTheme()
   }
 

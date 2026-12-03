@@ -3,13 +3,14 @@
     <header class="row">
       <div>
         <h1 class="page-title">课表</h1>
-        <p class="tiny">{{ currentTerm?.label }}</p>
+        <p class="tiny">
+          {{ currentTerm?.label }}
+          <span v-if="schedule?.offline" class="pill pill--warning"
+            >课表离线缓存{{ scheduleCachedLabel }}</span
+          >
+        </p>
       </div>
-      <button
-        v-if="selectedWeek !== currentWeek"
-        class="back-week"
-        @click="backToCurrentWeek"
-      >
+      <button v-if="selectedWeek !== currentWeek" class="back-week" @click="backToCurrentWeek">
         回到本周
       </button>
     </header>
@@ -171,7 +172,7 @@ import { useChangesStore } from '../stores/changes'
 import { useScheduleSettingsStore } from '../stores/scheduleSettings'
 import { lastNavigation } from '../utils/navDirection'
 import { useUiStore } from '../stores/ui'
-import { getWeekday } from '../utils/date'
+import { formatDateTime, getWeekday } from '../utils/date'
 import { readableTextColor } from '../utils/color'
 import { changeMeta } from '../utils/changeLabels'
 import { useChangeMarks } from '../composables/useChangeMarks'
@@ -186,6 +187,12 @@ const ui = useUiStore()
 const router = useRouter()
 const route = useRoute()
 const { schedule, currentTerm, scheduleLoading, errors } = storeToRefs(academic)
+
+// 与首页同一口径：接口失败后回退旧课表时标注离线，并带上这份缓存的时间
+const scheduleCachedLabel = computed(() => {
+  const at = schedule.value?.fetchedAt
+  return at ? ` · ${formatDateTime(at)}` : ''
+})
 
 const now = ref(new Date())
 let clockTimer = null

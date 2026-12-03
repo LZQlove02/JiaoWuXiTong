@@ -118,6 +118,7 @@ import { PRIVACY_VERSION, revokePrivacy } from '../utils/privacy'
 import { revokeBackgroundConsent } from '../utils/backgroundConsent'
 import { revokeKeepAliveConsent } from '../utils/keepAliveConsent'
 import { estimateLocalStorageBytes, formatBytes } from '../utils/storage'
+import { describeUpdateLabel } from '../utils/update'
 import AppIcon from '../components/AppIcon.vue'
 import BackBar from '../components/BackBar.vue'
 import ConsentGate from '../components/ConsentGate.vue'
@@ -144,11 +145,13 @@ const nativeBytes = ref(0)
 
 const storageLabel = computed(() => formatBytes(localBytes.value + nativeBytes.value))
 
-const updateLabel = computed(() => {
-  if (update.checking) return '检查中…'
-  if (update.latest?.tag) return `最新 ${update.latest.tag}`
-  return ''
-})
+const updateLabel = computed(() =>
+  describeUpdateLabel({
+    checking: update.checking,
+    hasUpdate: update.hasUpdate,
+    latestTag: update.latest?.tag || ''
+  })
+)
 
 function showToast(message) {
   toast.value = message

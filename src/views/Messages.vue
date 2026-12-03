@@ -21,7 +21,8 @@
     </section>
 
     <p v-if="currentOffline" class="cache-tip">
-      网络不可用，显示缓存<template v-if="currentCachedAt"
+      {{ offlineLabel
+      }}<template v-if="currentCachedAt"
         >（更新于 {{ formatDateTime(currentCachedAt)
         }}{{ currentExpired ? '，已过期' : '' }}）</template
       >
@@ -76,6 +77,7 @@ import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
 import { useAcademicStore } from '../stores/academic'
+import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
 import { formatDateTime } from '../utils/date'
 import BackBar from '../components/BackBar.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -84,6 +86,7 @@ import LoadState from '../components/LoadState.vue'
 
 const route = useRoute()
 const academic = useAcademicStore()
+const offlineLabel = useCacheOfflineLabel()
 const {
   messages,
   messagesLoading,
