@@ -192,6 +192,11 @@ export const useAcademicStore = defineStore('academic', () => {
         if (token !== scheduleToken) return undefined
         // 失败后清掉新鲜标记，下次挂载或回前台会重新尝试
         scheduleFetchedAt = 0
+        // 已有课表时，切换学期/强刷失败同样要标明当前展示的是旧数据，
+        // 否则页面只剩一行错误，看不出课表是缓存（离线切学期时尤其明显）
+        if (schedule.value && err?.network) {
+          schedule.value = { ...schedule.value, offline: true }
+        }
         setError('schedule', err.message || '课表加载失败')
         return undefined
       } finally {

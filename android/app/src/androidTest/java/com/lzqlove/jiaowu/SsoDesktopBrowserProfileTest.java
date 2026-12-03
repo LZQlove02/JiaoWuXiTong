@@ -177,6 +177,8 @@ public class SsoDesktopBrowserProfileTest {
         String wideForm =
                 "<!doctype html><html><body style='margin:0'>"
                         + "<div style='width:1800px;height:1200px;position:relative'>"
+                        // 隐藏的同名输入框必须被跳过，否则 scrollIntoView 会滚到不可见元素
+                        + "<input type='hidden' name='yhm' value='x'>"
                         + "<input name='yhm' style='position:absolute;left:1400px;top:120px;"
                         + "width:160px;height:32px'>"
                         + "</div></body></html>";
@@ -195,7 +197,8 @@ public class SsoDesktopBrowserProfileTest {
                         target.evaluateJavascript(SsoLoginActivity.FOCUS_LOGIN_FORM_JS, ignored ->
                                 target.evaluateJavascript(
                                         "(function(){var e=document.querySelector("
-                                                + "'input[name=\"yhm\"]');if(!e)return '{}';"
+                                                + "'input[name=\"yhm\"]:not([type=\"hidden\"])');"
+                                                + "if(!e)return '{}';"
                                                 + "var r=e.getBoundingClientRect();"
                                                 + "return JSON.stringify({left:r.left,right:r.right,"
                                                 + "width:window.innerWidth});})()",

@@ -120,6 +120,23 @@ describe('页面挂载数据新鲜期', () => {
     expect(store.terms).toHaveLength(1)
   })
 
+  it('离线切换学期失败时，已有课表标记为离线缓存', async () => {
+    api.getSchedule.mockResolvedValueOnce(schedule)
+    const store = useAcademicStore()
+    store.currentTerm = { ...term }
+    await store.loadSchedule()
+
+    const otherTerm = { ...term, xqm: '12', label: '2025-2026 学年第二学期', isCurrent: false }
+    api.getSchedule.mockRejectedValueOnce(
+      Object.assign(new Error('无法连接教务系统'), { network: true })
+    )
+    await store.loadSchedule(otherTerm, { force: true })
+
+    expect(store.schedule.offline).toBe(true)
+    expect(store.schedule.term.label).toBe(term.label)
+    expect(store.errors.schedule).toBe('无法连接教务系统')
+  })
+
   it('通知列表在新鲜期内不重复请求', async () => {
     api.getPortalNotices.mockResolvedValue({ items: [], fetchedAt: new Date().toISOString() })
     const store = useAcademicStore()

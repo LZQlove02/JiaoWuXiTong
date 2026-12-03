@@ -117,11 +117,18 @@ public class SsoLoginActivity extends Activity {
      */
     static final String FOCUS_LOGIN_FORM_JS =
             "(function(){try{"
-                    + "var el=document.querySelector('input[name=\"yhm\"],input[type=\"password\"]');"
-                    + "if(!el)return '0';"
+                    + "var list=document.querySelectorAll('input[name=\"yhm\"],input[type=\"password\"]');"
+                    + "for(var i=0;i<list.length;i++){"
+                    + "var el=list[i];"
+                    // 隐藏域或 display:none 的输入框没有布局盒，滚动它不会带来任何变化
+                    + "if(!el.getClientRects().length)continue;"
                     + "el.scrollIntoView({block:'center',inline:'center'});"
                     + "return '1';"
+                    + "}"
+                    + "return '0';"
                     + "}catch(e){return '0'}})()";
+    private static final int FOCUS_LOGIN_FORM_MAX_ATTEMPTS = 3;
+    private static final long FOCUS_LOGIN_FORM_DELAY_MS = 300;
     private static final String SSO_PREFS = "jiaowu_sso";
     private static final String KEY_COOKIE_RESET = "cookie_cleanup_v3";
     private static final String LOGIN_URL =
@@ -749,11 +756,24 @@ public class SsoLoginActivity extends Activity {
      * 只调整视口，不修改页面内容，也不影响静默换票。
      */
     private void focusLoginForm(WebView view) {
+        focusLoginForm(view, 1);
+    }
+
+    /**
+     * 页面脚本可能在 onPageFinished 之后才渲染表单：最多重试 3 次，
+     * 命中可见输入框即停止，避免无限轮询。
+     */
+    private void focusLoginForm(WebView view, int attempt) {
         if (silent || finished) return;
         view.postDelayed(() -> {
             if (webView == null || finished || isFinishing()) return;
-            webView.evaluateJavascript(FOCUS_LOGIN_FORM_JS, null);
-        }, 300);
+            webView.evaluateJavascript(FOCUS_LOGIN_FORM_JS, value -> {
+                if ("\"1\"".equals(value)) return;
+                if (attempt < FOCUS_LOGIN_FORM_MAX_ATTEMPTS) {
+                    focusLoginForm(webView, attempt + 1);
+                }
+            });
+        }, FOCUS_LOGIN_FORM_DELAY_MS);
     }
 
     /**
