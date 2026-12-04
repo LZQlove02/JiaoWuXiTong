@@ -35,6 +35,7 @@ final class WeekWidgetBinder {
         }
 
         views.setInt(R.id.widget_root, "setBackgroundResource", theme.rootBackgroundRes());
+        WidgetSenrenBinder.bind(views, theme);
         views.setTextColor(R.id.widget_week_title, theme.text);
         views.setTextColor(R.id.widget_week_updated, theme.tertiary);
         views.setTextColor(R.id.widget_week_state, theme.tertiary);

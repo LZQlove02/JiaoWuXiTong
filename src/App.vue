@@ -211,11 +211,14 @@ async function openDeepLink(url) {
   router.push(path)
 }
 
+// 千恋万花皮肤开启时，桌面组件固定走浅色和纸；其余情况仍下发 light / dark
+const widgetTheme = computed(() => (ui.effectiveSkin === 'senren' ? 'senren' : ui.effectiveTheme))
+
 // 组件数据全部来自已加载的 store，不新增网络请求
 function installWidgetSync() {
-  // 只下发已解析的 light / dark：组件不再按原生 uiMode 自行判断深浅色，
+  // 只下发已解析的 light / dark / senren：组件不再按原生 uiMode 自行判断深浅色，
   // 避免 App 关闭期间系统切深色后，组件在闹钟或任意刷新时突然换字色
-  syncWidgetTheme(ui.effectiveTheme)
+  syncWidgetTheme(widgetTheme.value)
   const context = () => ({
     user: auth.user,
     currentTerm: academic.currentTerm,
@@ -263,11 +266,9 @@ function installWidgetSync() {
   CapApp.addListener('appStateChange', ({ isActive }) => {
     if (isActive && !auth.restoring) resyncWidget(context)
   })
-  // 跟随系统时，系统深浅色切换会改变 effectiveTheme，组件与 App 同步更新
-  watch(
-    () => ui.effectiveTheme,
-    (theme) => syncWidgetTheme(theme)
-  )
+  // 跟随系统时，系统深浅色切换会改变 effectiveTheme；
+  // 切换彩蛋皮肤时 widgetTheme 同样变化，组件与 App 同步更新
+  watch(widgetTheme, (theme) => syncWidgetTheme(theme))
   // 4x4 的 GPA 摘要要用成绩；成绩页只在进入时才拉，这里登录后静默补一次
   watch(
     [() => auth.isLoggedIn, () => academic.currentTerm],

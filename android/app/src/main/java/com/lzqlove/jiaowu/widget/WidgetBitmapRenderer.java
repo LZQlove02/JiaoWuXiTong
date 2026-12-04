@@ -40,7 +40,8 @@ public final class WidgetBitmapRenderer {
             // 透明 / 液态玻璃档必须保留 alpha（空网格要透出壁纸），只能用 ARGB_4444；
             // 不透明档的画布已经铺满卡片色（没有透明像素），改用 RGB_565：
             // ARGB_4444 每通道只有 16 级，20% 的浅色叠在白卡上会被量化成中性灰（真机已踩）。
-            Bitmap.Config config = theme.isOpaque()
+            // 千恋万花不透明档保留透明画布，让 root 的和纸底与紫阳花水印透出，因此仍用 ARGB_4444。
+            Bitmap.Config config = theme.isOpaque() && !theme.isSenren()
                 ? Bitmap.Config.RGB_565
                 : Bitmap.Config.ARGB_4444;
             Bitmap compact = bitmap.copy(config, false);
@@ -86,8 +87,9 @@ public final class WidgetBitmapRenderer {
         float cellW = (w - gutter) / COLS;
         float cellH = (h - header) / ROWS;
 
-        // 背景样式：不透明铺满卡片色；玻璃卡片本身有渐变底，位图保持透明；全透明同样透明
-        if (theme.isOpaque()) {
+        // 背景样式：不透明铺满卡片色；玻璃卡片本身有渐变底，位图保持透明；全透明同样透明。
+        // 千恋万花不透明档改用带紫阳花水印的 root 和纸底，位图保持透明。
+        if (theme.isOpaque() && !theme.isSenren()) {
             canvas.drawColor(theme.background);
         }
 
@@ -150,7 +152,8 @@ public final class WidgetBitmapRenderer {
         // 相邻两门课之间要留出看得见的缝：0.32% 在 480px 宽下只有 1.15px，几乎贴在一起
         float inset = Math.max(1.5f, unit * 0.5f);
         float radius = Math.max(inset * 1.8f, unit * 1.1f);
-        boolean liquidGlass = theme.isTransparent();
+        // 千恋万花全透明档仍使用朱红/靛蓝等实色课程块，不切成液态玻璃
+        boolean liquidGlass = theme.isTransparent() && !theme.isSenren();
         for (WidgetPayload.WeekItem item : mergeBlocks(items)) {
             int col = item.weekday - 1;
             if (col < 0 || col >= COLS) continue;
@@ -461,10 +464,11 @@ public final class WidgetBitmapRenderer {
         return size;
     }
 
-    // 冷色三档按课程名哈希固定分配：同一门课每次刷新、每个尺寸都落在同一档
+    // 课表色按课程名哈希固定分配：同一门课每次刷新、每个尺寸都落在同一档。
+    // 普通主题取模 3 落到冷色三档，千恋万花取模 6 落到六色和风盘。
     private static int tierOf(String name) {
         if (name == null || name.isEmpty()) return 0;
-        return Math.floorMod(name.hashCode(), 3);
+        return Math.floorMod(name.hashCode(), 6);
     }
 
     private static boolean isCjk(char c) {

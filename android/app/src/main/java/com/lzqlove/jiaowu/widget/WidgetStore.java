@@ -112,7 +112,8 @@ public final class WidgetStore {
     }
 
     private static String normalizeTheme(String value) {
-        if (WidgetTheme.LIGHT.equals(value) || WidgetTheme.DARK.equals(value)) return value;
+        if (WidgetTheme.LIGHT.equals(value) || WidgetTheme.DARK.equals(value)
+            || WidgetTheme.SENREN.equals(value)) return value;
         return WidgetTheme.SYSTEM;
     }
 

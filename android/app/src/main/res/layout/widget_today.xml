@@ -20,6 +20,16 @@
         android:paddingEnd="7dp"
         android:paddingBottom="3dp">
 
+        <ImageView
+            android:id="@+id/widget_torii"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginEnd="4dp"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_torii"
+            android:visibility="gone" />
+
         <TextView
             android:shadowColor="#66000000"
             android:shadowDx="0"

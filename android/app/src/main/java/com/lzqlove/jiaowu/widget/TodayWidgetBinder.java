@@ -30,6 +30,7 @@ final class TodayWidgetBinder {
                              int appWidgetId) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_today);
         views.setInt(R.id.widget_root, "setBackgroundResource", theme.rootBackgroundRes());
+        WidgetSenrenBinder.bind(views, theme);
         views.setOnClickPendingIntent(R.id.widget_root,
             WidgetDeepLink.open(context, "schedule", WidgetDeepLink.REQUEST_TODAY));
 
