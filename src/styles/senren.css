@@ -1,0 +1,107 @@
+/* 彩蛋皮肤：只覆盖颜色与装饰，不改变页面结构和 light / dark 判定 */
+:root[data-skin='senren'] {
+  --brand: #a63a2e;
+  --brand-soft: rgba(166, 58, 46, 0.1);
+  --bg: #f7f1e3;
+  --card: #fffdf7;
+  --card-muted: #f0e8d8;
+  --text: #2b2622;
+  --text-secondary: #6b6259;
+  --text-tertiary: #948a7c;
+  --border: #ded3c2;
+  --success: #4f7a4a;
+  --danger: #a63a2e;
+  --danger-fill: #a63a2e;
+  --warning: #b07a1e;
+  --shadow: 0 6px 18px rgba(90, 70, 50, 0.08);
+  --senren-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  --senren-hydrangea: #7468a8;
+  --senren-indigo: #2e4a6b;
+  --senren-gold: #b8912f;
+  --senren-pattern: rgba(166, 58, 46, 0.055);
+}
+
+:root[data-skin='senren'][data-theme='dark'] {
+  --brand: #c94f3d;
+  --brand-soft: rgba(201, 79, 61, 0.18);
+  --bg: #0e1626;
+  --card: #151f30;
+  --card-muted: #1c2940;
+  --text: #f3eee6;
+  --text-secondary: #b8afa2;
+  --text-tertiary: #857e73;
+  --border: #2a3547;
+  --success: #7fcb8a;
+  --danger: #f08a7a;
+  --danger-fill: #a63a2e;
+  --warning: #e5c15a;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --senren-hydrangea: #a99be0;
+  --senren-indigo: #8fb3d9;
+  --senren-gold: #e5c15a;
+  --senren-pattern: rgba(201, 79, 61, 0.075);
+}
+
+[data-skin='senren'] body {
+  background: var(--bg);
+}
+
+[data-skin='senren'] .page {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(
+      circle at 100% 150%,
+      transparent 24%,
+      var(--senren-pattern) 25%,
+      var(--senren-pattern) 28%,
+      transparent 29%,
+      transparent 36%,
+      var(--senren-pattern) 37%,
+      var(--senren-pattern) 40%,
+      transparent 41%
+    ),
+    radial-gradient(
+      circle at 0 150%,
+      transparent 24%,
+      var(--senren-pattern) 25%,
+      var(--senren-pattern) 28%,
+      transparent 29%,
+      transparent 36%,
+      var(--senren-pattern) 37%,
+      var(--senren-pattern) 40%,
+      transparent 41%
+    );
+  background-size: 44px 22px;
+  background-position:
+    0 0,
+    22px 11px;
+}
+
+[data-skin='senren'] .card {
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+html[data-skin='senren'] .page-title,
+html[data-skin='senren'] .card-title,
+html[data-skin='senren'] .section-title,
+html[data-skin='senren'] .app-name,
+html[data-skin='senren'] .brand-title {
+  font-family: var(--senren-serif);
+  letter-spacing: 0.3px;
+}
+
+html[data-skin='senren'] .sso {
+  background: var(--brand);
+  color: #fff;
+}
+
+html[data-skin='senren'] .section-title {
+  color: var(--text-secondary);
+}
+
+html[data-skin='senren'] .app-version,
+html[data-skin='senren'] .app-sub {
+  font-family: var(--senren-serif);
+}
+

@@ -69,7 +69,7 @@ defineEmits(['confirm', 'cancel'])
 }
 
 .primary.danger {
-  background: var(--danger);
+  background: var(--danger-fill);
 }
 
 .ghost {

@@ -10,6 +10,7 @@
   --border: #e6e8eb;
   --success: #1e8e5a;
   --danger: #c0392b;
+  --danger-fill: #a63a2e;
   --warning: #b7791f;
   --shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
   --radius: 12px;
@@ -28,6 +29,7 @@
   --border: #262b31;
   --success: #4ade80;
   --danger: #f87171;
+  --danger-fill: #a63a2e;
   --warning: #fbbf24;
   --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
 }

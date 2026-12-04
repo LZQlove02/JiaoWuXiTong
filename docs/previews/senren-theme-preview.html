@@ -1,0 +1,2362 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-skin="senren">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>彩蛋主题预览 · 千恋万花（和风夏日）</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f6f8;
+      --card: #ffffff;
+      --card-muted: #f0f2f5;
+      --text: #1a1c1f;
+      --muted: #5f6368;
+      --faint: #8a8f98;
+      --border: #e6e8eb;
+      --brand: #1b5faa;
+      --brand-soft: rgba(27, 95, 170, 0.1);
+      --on-brand: #ffffff;
+      --indigo: #1b5faa;
+      --hydrangea: #805ad5;
+      --matcha: #2f855a;
+      --gold: #b7791f;
+      --plum: #805ad5;
+      --teal: #2c7a7b;
+      --success: #1e8e5a;
+      --success-soft: rgba(30, 142, 90, 0.1);
+      --danger: #c0392b;
+      --danger-soft: rgba(192, 57, 43, 0.1);
+      --warning: #b7791f;
+      --warning-soft: rgba(183, 121, 31, 0.12);
+      --shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
+      --pattern: rgba(27, 95, 170, 0.08);
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f1216;
+      --card: #171b20;
+      --card-muted: #1e2329;
+      --text: #ecedee;
+      --muted: #a0a6ad;
+      --faint: #6e757d;
+      --border: #262b31;
+      --brand: #4a9be8;
+      --brand-soft: rgba(74, 155, 232, 0.16);
+      --on-brand: #ffffff;
+      --indigo: #4a9be8;
+      --hydrangea: #a99be0;
+      --matcha: #4ade80;
+      --gold: #fbbf24;
+      --plum: #c98aa8;
+      --teal: #6fb8b2;
+      --success: #4ade80;
+      --success-soft: rgba(74, 222, 128, 0.12);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.12);
+      --warning: #fbbf24;
+      --warning-soft: rgba(251, 191, 36, 0.12);
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+      --pattern: rgba(143, 179, 217, 0.1);
+    }
+
+    :root[data-skin="senren"] {
+      --bg: #f7f1e3;
+      --card: #fffdf7;
+      --card-muted: #f0e8d8;
+      --text: #2b2622;
+      --muted: #6b6259;
+      --faint: #948a7c;
+      --border: #ded3c2;
+      --brand: #a63a2e;
+      --brand-soft: rgba(166, 58, 46, 0.1);
+      --on-brand: #fffaf0;
+      --indigo: #2e4a6b;
+      --hydrangea: #7468a8;
+      --matcha: #5f7f53;
+      --gold: #b8912f;
+      --plum: #7a4b63;
+      --teal: #2f6f6b;
+      --success: #4f7a4a;
+      --success-soft: rgba(79, 122, 74, 0.12);
+      --danger: #a63a2e;
+      --danger-soft: rgba(166, 58, 46, 0.1);
+      --warning: #b07a1e;
+      --warning-soft: rgba(176, 122, 30, 0.14);
+      --shadow: 0 6px 18px rgba(90, 70, 50, 0.08);
+      --pattern: rgba(46, 74, 107, 0.1);
+    }
+
+    :root[data-skin="senren"][data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0e1626;
+      --card: #151f30;
+      --card-muted: #1c2940;
+      --text: #f3eee6;
+      --muted: #b8afa2;
+      --faint: #857e73;
+      --border: #2a3547;
+      --brand: #e0654f;
+      --brand-soft: rgba(224, 101, 79, 0.16);
+      --on-brand: #1a120e;
+      --indigo: #8fb3d9;
+      --hydrangea: #a99be0;
+      --matcha: #8fb08a;
+      --gold: #e5c15a;
+      --plum: #c98aa8;
+      --teal: #6fb8b2;
+      --success: #7fcb8a;
+      --success-soft: rgba(127, 203, 138, 0.12);
+      --danger: #f08a7a;
+      --danger-soft: rgba(240, 138, 122, 0.12);
+      --warning: #e5c15a;
+      --warning-soft: rgba(229, 193, 90, 0.12);
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --pattern: rgba(143, 179, 217, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 24px;
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .logo {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: var(--brand);
+      color: var(--on-brand);
+      font-family: var(--serif);
+      font-size: 18px;
+      font-weight: 700;
+      box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--on-brand) 22%, transparent);
+    }
+
+    .logo-egg {
+      display: none;
+    }
+
+    [data-skin="senren"] .logo-default {
+      display: none;
+    }
+
+    [data-skin="senren"] .logo-egg {
+      display: inline;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .skin-default-label {
+      display: inline;
+    }
+
+    [data-skin="senren"] .skin-default-label {
+      display: none;
+    }
+
+    .skin-egg-label {
+      display: none;
+    }
+
+    [data-skin="senren"] .skin-egg-label {
+      display: inline;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .segmented {
+      display: flex;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--card);
+    }
+
+    .segmented button {
+      padding: 7px 12px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .segmented button.active {
+      background: var(--brand);
+      color: var(--on-brand);
+      font-weight: 600;
+    }
+
+    .theme-btn {
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+      gap: 20px;
+      max-width: 1180px;
+      margin: 22px auto 38px;
+      padding: 0 24px;
+      align-items: start;
+    }
+
+    .preview-col {
+      display: grid;
+      gap: 12px;
+      justify-items: center;
+    }
+
+    .phone {
+      position: relative;
+      width: 390px;
+      max-width: 100%;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 32px;
+      background: var(--bg);
+      box-shadow: var(--shadow);
+    }
+
+    .phone-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 34px;
+      padding: 0 18px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      color: var(--faint);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px;
+      letter-spacing: 0.4px;
+    }
+
+    .phone-screen {
+      position: relative;
+      overflow: hidden;
+      background: var(--bg);
+      padding: 18px 16px 0;
+    }
+
+    .phone-screen::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 100% 150%, transparent 24%, var(--pattern) 25%, var(--pattern) 28%, transparent 29%, transparent 36%, var(--pattern) 37%, var(--pattern) 40%, transparent 41%),
+        radial-gradient(circle at 0 150%, transparent 24%, var(--pattern) 25%, var(--pattern) 28%, transparent 29%, transparent 36%, var(--pattern) 37%, var(--pattern) 40%, transparent 41%);
+      background-size: 44px 22px;
+      background-position: 0 0, 22px 11px;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    .phone-content {
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 3;
+      max-width: 220px;
+    }
+
+    .hero-heading {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .hero-bg,
+    .hero-shade,
+    .character {
+      display: none;
+    }
+
+    [data-skin="senren"] .hero {
+      min-height: 238px;
+      margin: 0 -16px 12px;
+      padding: 18px 16px 16px;
+      overflow: hidden;
+      border-bottom: 0;
+      border-radius: 0 0 22px 22px;
+      background: var(--card);
+    }
+
+    [data-skin="senren"] .hero-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      display: block;
+      background-image: url("assets/senren-shrine.jpg");
+      background-size: cover;
+      background-position: center 38%;
+    }
+
+    [data-skin="senren"][data-theme="dark"] .hero-bg {
+      background-image: url("assets/senren-night.jpg");
+      background-position: center 45%;
+    }
+
+    [data-skin="senren"] .hero-shade {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: block;
+      background:
+        linear-gradient(to bottom, transparent 70%, var(--bg) 100%),
+        radial-gradient(
+          120% 150% at 0% 42%,
+          rgba(247, 241, 227, 0.97) 0%,
+          rgba(247, 241, 227, 0.88) 34%,
+          rgba(247, 241, 227, 0.55) 58%,
+          rgba(247, 241, 227, 0.18) 78%,
+          transparent 100%
+        );
+    }
+
+    [data-skin="senren"][data-theme="dark"] .hero-shade {
+      background:
+        linear-gradient(to bottom, transparent 70%, var(--bg) 100%),
+        radial-gradient(
+          120% 150% at 0% 42%,
+          rgba(14, 22, 38, 0.97) 0%,
+          rgba(14, 22, 38, 0.88) 34%,
+          rgba(14, 22, 38, 0.55) 58%,
+          rgba(14, 22, 38, 0.18) 78%,
+          transparent 100%
+        );
+    }
+
+    [data-skin="senren"] .hero-content {
+      max-width: 180px;
+    }
+
+    [data-skin="senren"] .character {
+      position: absolute;
+      right: 2px;
+      bottom: 0;
+      z-index: 2;
+      display: block;
+      width: 155px;
+      height: 238px;
+      object-fit: cover;
+      object-position: top center;
+      filter: drop-shadow(0 8px 14px rgba(20, 12, 8, 0.24));
+      -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+      pointer-events: none;
+    }
+
+    [data-skin="senren"][data-theme="dark"] .character {
+      filter: drop-shadow(0 0 10px rgba(229, 193, 90, 0.18))
+        drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
+    }
+
+    [data-skin="senren"] .hero::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 2;
+      height: 56px;
+      background: linear-gradient(to bottom, transparent 0%, var(--bg) 88%, var(--bg) 100%);
+      pointer-events: none;
+    }
+
+    [data-skin="senren"] .hero .app-greeting,
+    [data-skin="senren"] .hero .app-sub {
+      color: color-mix(in srgb, var(--text) 68%, transparent);
+    }
+
+    [data-skin="senren"] .hero .avatar {
+      display: none;
+    }
+
+    .hero-flower,
+    .petals,
+    .fireworks,
+    .ciallo,
+    .title-seal {
+      display: none;
+    }
+
+    [data-skin="senren"] .hero-flower {
+      position: absolute;
+      left: 6px;
+      bottom: 4px;
+      z-index: 1;
+      display: block;
+      width: 54px;
+      height: 54px;
+      color: var(--hydrangea);
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    [data-skin="senren"] .petals {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: block;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .petals i {
+      position: absolute;
+      display: block;
+      width: 7px;
+      height: 5px;
+      border-radius: 60% 0 60% 0;
+      background: var(--hydrangea);
+      opacity: 0;
+      animation: petal-fall 9s linear infinite;
+    }
+
+    .petals i:nth-child(odd) {
+      background: var(--brand);
+    }
+
+    .petals i:nth-child(1) {
+      left: 16%;
+      top: -8px;
+      animation-delay: 0s;
+    }
+
+    .petals i:nth-child(2) {
+      left: 34%;
+      top: -16px;
+      width: 6px;
+      height: 4px;
+      animation-delay: 1.6s;
+      animation-duration: 11s;
+    }
+
+    .petals i:nth-child(3) {
+      left: 54%;
+      top: -6px;
+      width: 8px;
+      height: 5px;
+      animation-delay: 3.1s;
+      animation-duration: 10s;
+    }
+
+    .petals i:nth-child(4) {
+      left: 72%;
+      top: -14px;
+      width: 5px;
+      height: 4px;
+      animation-delay: 4.4s;
+      animation-duration: 12s;
+    }
+
+    .petals i:nth-child(5) {
+      left: 88%;
+      top: -10px;
+      animation-delay: 2.4s;
+      animation-duration: 8.5s;
+    }
+
+    [data-skin="senren"] .fireworks {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      z-index: 1;
+      display: block;
+      width: 170px;
+      height: 110px;
+      color: var(--gold);
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    [data-skin="senren"][data-theme="dark"] .fireworks {
+      opacity: 0.85;
+    }
+
+    .fireworks .fw {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: fw-twinkle 4.5s ease-in-out infinite;
+    }
+
+    .fireworks .fw:nth-child(2) {
+      animation-delay: 1.2s;
+    }
+
+    .fireworks .fw:nth-child(3) {
+      animation-delay: 2.4s;
+      stroke: var(--hydrangea);
+    }
+
+    [data-skin="senren"] .ciallo {
+      position: absolute;
+      left: 66px;
+      bottom: 12px;
+      z-index: 3;
+      display: inline-block;
+      padding: 5px 9px;
+      border: 1px solid var(--brand);
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--brand);
+      font-family: var(--serif);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      transform: rotate(-3deg);
+      box-shadow: var(--shadow);
+    }
+
+    [data-skin="senren"] .ciallo::after {
+      content: "";
+      position: absolute;
+      right: -5px;
+      bottom: 6px;
+      width: 7px;
+      height: 7px;
+      background: var(--card);
+      border-right: 1px solid var(--brand);
+      border-bottom: 1px solid var(--brand);
+      transform: rotate(-45deg);
+    }
+
+    [data-skin="senren"] .title-seal {
+      display: inline-grid;
+      place-items: center;
+      width: 16px;
+      height: 16px;
+      margin-left: 6px;
+      border-radius: 3px;
+      background: var(--brand);
+      color: var(--on-brand);
+      font-family: var(--serif);
+      font-size: 9px;
+      line-height: 1;
+      transform: rotate(4deg);
+      vertical-align: middle;
+    }
+
+    @keyframes petal-fall {
+      0% {
+        transform: translate3d(0, -12px, 0) rotate(0deg);
+        opacity: 0;
+      }
+      12% {
+        opacity: 0.55;
+      }
+      100% {
+        transform: translate3d(18px, 256px, 0) rotate(210deg);
+        opacity: 0;
+      }
+    }
+
+    @keyframes fw-twinkle {
+      0%,
+      100% {
+        opacity: 0.35;
+        transform: scale(0.94);
+      }
+      50% {
+        opacity: 0.9;
+        transform: scale(1.04);
+      }
+    }
+
+    [data-skin="senren"] .character {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .character.react {
+      animation: character-bounce 0.42s ease;
+    }
+
+    .character-speech {
+      position: absolute;
+      right: 118px;
+      bottom: 58px;
+      z-index: 4;
+      display: none;
+      max-width: 132px;
+      padding: 6px 9px;
+      border: 1px solid var(--brand);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--text);
+      font-family: var(--serif);
+      font-size: 10px;
+      line-height: 1.45;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(4px) scale(0.96);
+      transition: opacity 0.18s, transform 0.18s;
+      pointer-events: none;
+    }
+
+    [data-skin="senren"] .character-speech {
+      display: block;
+    }
+
+    .character-speech.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .character-speech::after {
+      content: "";
+      position: absolute;
+      right: -5px;
+      bottom: 8px;
+      width: 7px;
+      height: 7px;
+      background: var(--card);
+      border-right: 1px solid var(--brand);
+      border-bottom: 1px solid var(--brand);
+      transform: rotate(-45deg);
+    }
+
+    .festival-divider {
+      display: none;
+    }
+
+    [data-skin="senren"] .festival-divider {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+      margin: 0 6px 8px;
+      padding: 0 10px;
+    }
+
+    [data-skin="senren"] .thread {
+      display: none;
+    }
+
+    .divider-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--brand) 18%, var(--brand) 82%, transparent);
+      opacity: 0.32;
+    }
+
+    .lantern {
+      position: relative;
+      z-index: 1;
+      width: 22px;
+      height: 28px;
+      border-top: 2px solid var(--gold);
+      border-bottom: 2px solid var(--gold);
+      border-radius: 9px / 6px;
+      background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--brand) 68%, #000) 0%,
+        var(--brand) 50%,
+        color-mix(in srgb, var(--brand) 68%, #000) 100%
+      );
+      box-shadow: 0 0 12px color-mix(in srgb, var(--brand) 32%, transparent);
+      transform-origin: top center;
+      animation: lantern-sway 4.6s ease-in-out infinite;
+    }
+
+    .lantern::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: -10px;
+      width: 1px;
+      height: 10px;
+      background: var(--border);
+    }
+
+    .lantern::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent 0 4px,
+        color-mix(in srgb, var(--gold) 45%, transparent) 4px 5px
+      );
+      opacity: 0.6;
+    }
+
+    .lantern i {
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      width: 10px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--gold);
+      transform: translateX(-50%);
+    }
+
+    .furin {
+      position: relative;
+      z-index: 1;
+      width: 24px;
+      height: 44px;
+      color: var(--indigo);
+      transform-origin: top center;
+      animation: furin-sway 5.4s ease-in-out infinite;
+    }
+
+    .divider-flower {
+      position: relative;
+      z-index: 1;
+      width: 30px;
+      height: 30px;
+      color: var(--hydrangea);
+      opacity: 0.75;
+    }
+
+    @keyframes character-bounce {
+      0%,
+      100% {
+        transform: translateY(0);
+      }
+      38% {
+        transform: translateY(-5px);
+      }
+      68% {
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes lantern-sway {
+      0%,
+      100% {
+        transform: rotate(-2deg);
+      }
+      50% {
+        transform: rotate(2deg);
+      }
+    }
+
+    @keyframes furin-sway {
+      0%,
+      100% {
+        transform: rotate(-2.5deg);
+      }
+      50% {
+        transform: rotate(2.5deg);
+      }
+    }
+
+    .torii {
+      flex: none;
+      width: 30px;
+      height: 25px;
+      margin-top: 3px;
+      color: var(--brand);
+    }
+
+    .app-greeting {
+      margin: 0;
+      color: var(--faint);
+      font-size: 10.5px;
+    }
+
+    .greeting-egg {
+      display: none;
+    }
+
+    [data-skin="senren"] .greeting-default {
+      display: none;
+    }
+
+    [data-skin="senren"] .greeting-egg {
+      display: inline;
+    }
+
+    [data-skin="senren"] #greeting {
+      cursor: pointer;
+    }
+
+    [data-skin="senren"] #greeting:hover {
+      color: var(--brand);
+    }
+
+    .app-title {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      line-height: 1.25;
+    }
+
+    .app-sub {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin: 4px 0 0;
+      color: var(--faint);
+      font-size: 10.5px;
+      line-height: 1.5;
+    }
+
+    .app-sub-term {
+      letter-spacing: 0.2px;
+    }
+
+    .app-sub-week {
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .avatar {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      margin-left: auto;
+      border: 1px solid var(--gold);
+      border-radius: 50%;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-family: var(--serif);
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .thread {
+      display: block;
+      width: 100%;
+      height: 16px;
+      margin: 0 0 8px;
+      color: var(--brand);
+      opacity: 0.72;
+    }
+
+    .stars {
+      position: absolute;
+      top: 8px;
+      right: 14px;
+      z-index: 0;
+      width: 90px;
+      height: 50px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    [data-skin="senren"][data-theme="dark"] .stars {
+      opacity: 0.9;
+    }
+
+    .stars i {
+      position: absolute;
+      display: block;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+
+    .stars i:nth-child(1) {
+      top: 6px;
+      right: 12px;
+    }
+
+    .stars i:nth-child(2) {
+      top: 22px;
+      right: 44px;
+      width: 2px;
+      height: 2px;
+      opacity: 0.7;
+    }
+
+    .stars i:nth-child(3) {
+      top: 34px;
+      right: 20px;
+      width: 2px;
+      height: 2px;
+      opacity: 0.5;
+    }
+
+    .app-card {
+      margin-bottom: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+
+    [data-skin="senren"] .app-card {
+      border-color: color-mix(in srgb, var(--gold) 30%, var(--border));
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .card-title-row h2 {
+      display: flex;
+      align-items: center;
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .seal-stamp {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      margin-right: 6px;
+      border-radius: 4px;
+      background: var(--brand);
+      color: var(--on-brand);
+      font-family: var(--serif);
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    .card-link {
+      color: var(--brand);
+      font-size: 10.5px;
+    }
+
+    .course {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .course:first-of-type {
+      border-top: 0;
+    }
+
+    .course-dot {
+      flex: none;
+      width: 8px;
+      height: 8px;
+      margin-top: 6px;
+      border-radius: 50%;
+      background: var(--dot);
+    }
+
+    .course b {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .course p {
+      margin: 1px 0 0;
+      color: var(--faint);
+      font-size: 10.5px;
+    }
+
+    .course-time {
+      margin-left: auto;
+      color: var(--faint);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px;
+    }
+
+    .entry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .entry {
+      display: grid;
+      gap: 5px;
+      justify-items: center;
+      padding: 10px 5px 9px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--muted);
+      font: inherit;
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .entry svg {
+      width: 20px;
+      height: 20px;
+      color: var(--brand);
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .btn-primary,
+    .btn-ghost {
+      padding: 9px 16px;
+      border-radius: 10px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      border: 0;
+      background: var(--brand);
+      color: var(--on-brand);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .tag {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .tag.warning {
+      background: var(--warning-soft);
+      color: var(--warning);
+    }
+
+    .tag.success {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .tabbar {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      margin: 0 -16px;
+      padding: 8px 6px 9px;
+      overflow: hidden;
+      border-top: 1px solid var(--border);
+      background: var(--card);
+    }
+
+    .tabbar::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 100% 150%, transparent 24%, var(--pattern) 25%, var(--pattern) 28%, transparent 29%, transparent 36%, var(--pattern) 37%, var(--pattern) 40%, transparent 41%),
+        radial-gradient(circle at 0 150%, transparent 24%, var(--pattern) 25%, var(--pattern) 28%, transparent 29%, transparent 36%, var(--pattern) 37%, var(--pattern) 40%, transparent 41%);
+      background-size: 22px 11px;
+      background-position: 0 0, 11px 5.5px;
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    [data-skin="senren"] .tabbar {
+      border-top-color: color-mix(in srgb, var(--gold) 38%, var(--border));
+      background: color-mix(in srgb, var(--card) 94%, var(--brand-soft));
+    }
+
+    .tab {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      gap: 3px;
+      justify-items: center;
+      color: var(--faint);
+      font-size: 9px;
+    }
+
+    .tab svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .tab.active {
+      color: var(--brand);
+      font-weight: 600;
+    }
+
+    .tab.active svg {
+      width: 23px;
+      height: 23px;
+      padding: 3px;
+      border-radius: 50%;
+      background: var(--brand-soft);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 28%, transparent);
+    }
+
+    .tab.active::after {
+      content: "";
+      position: absolute;
+      bottom: -3px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+
+    .toast {
+      position: absolute;
+      top: 48px;
+      left: 50%;
+      z-index: 8;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 11.5px;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translate(-50%, -6px);
+      transition: opacity 0.18s, transform 0.18s;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .phone-caption {
+      max-width: 390px;
+      margin: 0;
+      color: var(--faint);
+      font-size: 11.5px;
+      text-align: center;
+    }
+
+    aside {
+      display: grid;
+      gap: 14px;
+    }
+
+    .panel {
+      padding: 18px 20px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-family: var(--serif);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+    }
+
+    .swatches {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .swatch-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      padding: 6px 7px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--card-muted);
+    }
+
+    .swatch-color {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .swatch-item b {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .swatch-item code {
+      display: block;
+      color: var(--faint);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9px;
+    }
+
+    .character-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .character-btn {
+      padding: 9px 6px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card-muted);
+      color: var(--muted);
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .character-btn.is-active {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-weight: 600;
+    }
+
+    .features {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .features li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .feature-mark {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 16px;
+      height: 16px;
+      margin-top: 1px;
+      border-radius: 4px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 9px;
+      font-weight: 700;
+    }
+
+    .note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11.5px;
+      line-height: 1.7;
+    }
+
+    .version-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card-muted);
+      color: var(--text);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .version-row b {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .version-row small {
+      display: block;
+      margin-top: 1px;
+      color: var(--faint);
+      font-size: 10px;
+    }
+
+    .tap-dots {
+      display: flex;
+      flex: none;
+      gap: 4px;
+    }
+
+    .tap-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--border);
+    }
+
+    .tap-dot.on {
+      background: var(--brand);
+    }
+
+    .trigger-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-small {
+      padding: 7px 11px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-small.primary {
+      border: 0;
+      background: var(--brand);
+      color: var(--on-brand);
+    }
+
+    .btn-small.ghost {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .btn-small:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .trigger-state {
+      margin-top: 9px;
+      color: var(--faint);
+      font-size: 10.5px;
+    }
+
+    .voice-block {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .voice-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 10.5px;
+    }
+
+    .voice-label span:last-child {
+      color: var(--faint);
+      font-size: 9.5px;
+    }
+
+    .voice-picker {
+      display: flex;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .voice-picker select {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card-muted);
+      color: var(--text);
+      font: inherit;
+      font-size: 10.5px;
+    }
+
+    .voice-picker .voice-btn {
+      flex: none;
+    }
+
+    .voice-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .voice-btn {
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--card-muted);
+      color: var(--muted);
+      font: inherit;
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+
+    .voice-btn:hover {
+      border-color: var(--brand);
+      color: var(--brand);
+    }
+
+    .sound-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      color: var(--faint);
+      font-size: 10.5px;
+    }
+
+    .sound-toggle input {
+      accent-color: var(--brand);
+    }
+
+    .asset-thumbs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .asset-thumbs img {
+      width: 100%;
+      height: 48px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .disclaimer {
+      margin-top: 10px;
+      padding-left: 10px;
+      border-left: 2px solid var(--brand);
+      color: var(--faint);
+      font-size: 10.5px;
+      line-height: 1.7;
+    }
+
+    .footer {
+      max-width: 1180px;
+      margin: 0 auto 32px;
+      padding: 0 24px;
+      color: var(--faint);
+      font-size: 11.5px;
+      text-align: center;
+    }
+
+    .footer code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+    }
+
+    @media (max-width: 940px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .topbar {
+        padding: 12px 16px;
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      main {
+        padding: 0 16px;
+      }
+
+      aside {
+        grid-template-columns: 1fr;
+      }
+
+      .phone {
+        width: 100%;
+      }
+
+      .phone-screen {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+
+      .tabbar {
+        margin-left: -14px;
+        margin-right: -14px;
+      }
+
+      [data-skin="senren"] .hero {
+        margin-left: -14px;
+        margin-right: -14px;
+      }
+
+      [data-skin="senren"] .character {
+        width: 125px;
+        height: 224px;
+      }
+
+      [data-skin="senren"] .hero-content {
+        max-width: 165px;
+      }
+    }
+
+    @media (max-width: 380px) {
+      [data-skin="senren"] .character {
+        width: 110px;
+        height: 210px;
+      }
+
+      [data-skin="senren"] .hero-content {
+        max-width: 155px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+        animation: none !important;
+      }
+
+      .petals {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">
+        <span class="logo-default">教</span>
+        <span class="logo-egg">彩</span>
+      </span>
+      <div>
+        <h1>彩蛋主题预览</h1>
+        <p>
+          <span class="skin-default-label">默认主题 · 教务助手</span>
+          <span class="skin-egg-label">千恋万花 · 和风夏日</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="segmented" id="skinSwitch" aria-label="主题皮肤">
+        <button type="button" data-skin="default">默认</button>
+        <button type="button" data-skin="senren" class="active">千恋万花</button>
+      </div>
+      <button class="theme-btn" id="themeToggle" type="button">切换深色</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="preview-col">
+      <div class="phone">
+        <div class="phone-bar">
+          <span>16:20</span>
+          <span>和风夏日 · 预览</span>
+        </div>
+
+        <div class="phone-screen">
+          <div class="phone-content">
+            <div class="stars" aria-hidden="true"><i></i><i></i><i></i></div>
+
+            <section class="hero">
+              <div class="hero-bg" aria-hidden="true"></div>
+              <div class="hero-shade" aria-hidden="true"></div>
+
+              <svg class="fireworks" viewBox="0 0 180 110" aria-hidden="true">
+                <g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
+                  <g class="fw" transform="translate(132 30)">
+                    <path d="M0 -14V14M-14 0H14M-10 -10L10 10M-10 10L10 -10"></path>
+                    <circle r="2" fill="currentColor" stroke="none"></circle>
+                  </g>
+                  <g class="fw" transform="translate(88 58)">
+                    <path d="M0 -10V10M-10 0H10M-7 -7L7 7M-7 7L7 -7"></path>
+                    <circle r="1.6" fill="currentColor" stroke="none"></circle>
+                  </g>
+                  <g class="fw" transform="translate(158 66)">
+                    <path d="M0 -8V8M-8 0H8M-6 -6L6 6M-6 6L6 -6"></path>
+                  </g>
+                </g>
+              </svg>
+
+              <svg class="hero-flower" viewBox="0 0 80 80" aria-hidden="true">
+                <g fill="currentColor">
+                  <circle cx="25" cy="25" r="7"></circle>
+                  <circle cx="36" cy="22" r="7"></circle>
+                  <circle cx="25" cy="36" r="7"></circle>
+                  <circle cx="36" cy="36" r="7"></circle>
+                  <circle cx="31" cy="29" r="6"></circle>
+                  <circle cx="58" cy="44" r="6"></circle>
+                  <circle cx="67" cy="41" r="6"></circle>
+                  <circle cx="58" cy="54" r="6"></circle>
+                  <circle cx="67" cy="54" r="6"></circle>
+                  <circle cx="62" cy="48" r="5"></circle>
+                </g>
+                <g fill="var(--gold)">
+                  <circle cx="31" cy="29" r="2.2"></circle>
+                  <circle cx="62" cy="48" r="2.2"></circle>
+                </g>
+              </svg>
+
+              <div class="petals" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+              <img class="character" id="character" src="assets/murasame-character.png" alt="丛雨立绘" role="button" tabindex="0" aria-label="与丛雨互动">
+
+              <div class="hero-content">
+                <div class="hero-heading">
+                  <svg class="torii" viewBox="0 0 40 32" aria-hidden="true">
+                    <g fill="currentColor">
+                      <rect x="2" y="4" width="36" height="4" rx="2"></rect>
+                      <rect x="6" y="11" width="28" height="3" rx="1.5"></rect>
+                      <rect x="9" y="8" width="4" height="22" rx="1"></rect>
+                      <rect x="27" y="8" width="4" height="22" rx="1"></rect>
+                    </g>
+                  </svg>
+
+                  <div>
+                    <p class="app-greeting" id="greeting" role="button" tabindex="0" title="点击互动">
+                      <span class="greeting-default">下午好，同学</span>
+                      <span class="greeting-egg">下午好，ご主人様</span>
+                    </p>
+                    <h2 class="app-title">教务助手<span class="title-seal">千</span></h2>
+                    <p class="app-sub">
+                      <span class="app-sub-term">2025-2026 学年第一学期</span>
+                      <span class="app-sub-week">第 12 周</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <span class="ciallo">ご主人様</span>
+              <span class="avatar">张</span>
+              <div class="character-speech" id="characterSpeech" role="status" aria-live="polite"></div>
+            </section>
+
+            <div class="festival-divider" aria-hidden="true">
+              <span class="divider-line"></span>
+              <span class="lantern"><i></i></span>
+              <svg class="furin" viewBox="0 0 28 52" aria-hidden="true">
+                <path d="M8 10a6 6 0 0 1 12 0v8a6 6 0 0 1-12 0z" fill="none" stroke="currentColor" stroke-width="1.3"></path>
+                <path d="M14 24v10" fill="none" stroke="currentColor" stroke-width="1.1"></path>
+                <path d="M11 34h6l-1 10h-4z" fill="var(--card)" stroke="currentColor" stroke-width="1.1"></path>
+                <circle cx="14" cy="27" r="1.4" fill="currentColor"></circle>
+              </svg>
+              <svg class="divider-flower" viewBox="0 0 80 80" aria-hidden="true">
+                <g fill="currentColor">
+                  <circle cx="25" cy="25" r="7"></circle>
+                  <circle cx="36" cy="22" r="7"></circle>
+                  <circle cx="25" cy="36" r="7"></circle>
+                  <circle cx="36" cy="36" r="7"></circle>
+                  <circle cx="31" cy="29" r="6"></circle>
+                  <circle cx="58" cy="44" r="6"></circle>
+                  <circle cx="67" cy="41" r="6"></circle>
+                  <circle cx="58" cy="54" r="6"></circle>
+                  <circle cx="67" cy="54" r="6"></circle>
+                  <circle cx="62" cy="48" r="5"></circle>
+                </g>
+                <g fill="var(--gold)">
+                  <circle cx="31" cy="29" r="2.2"></circle>
+                  <circle cx="62" cy="48" r="2.2"></circle>
+                </g>
+              </svg>
+            </div>
+
+            <svg class="thread" viewBox="0 0 320 16" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 10 C 45 2, 88 16, 136 8 S 224 2, 320 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
+              <circle cx="136" cy="8" r="2.6" fill="currentColor"></circle>
+            </svg>
+
+            <section class="app-card">
+              <div class="card-title-row">
+                <h2><span class="seal-stamp">今</span>今日课程</h2>
+                <span class="card-link">查看课表</span>
+              </div>
+              <div class="course">
+                <span class="course-dot" style="--dot:var(--indigo)"></span>
+                <div><b>高等数学</b><p>1-2 节 · 博学楼 A203</p></div>
+                <span class="course-time">08:00</span>
+              </div>
+              <div class="course">
+                <span class="course-dot" style="--dot:var(--matcha)"></span>
+                <div><b>大学英语</b><p>3-4 节 · 明德楼 B105</p></div>
+                <span class="course-time">10:10</span>
+              </div>
+              <div class="course">
+                <span class="course-dot" style="--dot:var(--hydrangea)"></span>
+                <div><b>数据结构</b><p>7-8 节 · 求实楼 C302</p></div>
+                <span class="course-time">14:30</span>
+              </div>
+            </section>
+
+            <div class="entry-grid">
+              <button class="entry" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"></rect><path d="M8 3v4M16 3v4M4 10h16"></path></svg>
+                课表
+              </button>
+              <button class="entry" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V5M19 20v-6"></path></svg>
+                成绩
+              </button>
+              <button class="entry" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"></path><path d="M10 19a2 2 0 0 0 4 0"></path></svg>
+                通知
+              </button>
+              <button class="entry" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"></circle><path d="M8 12h.01M12 12h.01M16 12h.01"></path></svg>
+                更多
+              </button>
+            </div>
+
+            <section class="app-card">
+              <div class="card-title-row">
+                <h2><span class="seal-stamp">通</span>最新通知</h2>
+                <span class="card-link">全部</span>
+              </div>
+              <div class="course">
+                <span class="course-dot" style="--dot:var(--brand)"></span>
+                <div><b>关于期末考试安排的通知</b><p>教务处 · 今天 09:20</p></div>
+              </div>
+              <div class="course">
+                <span class="course-dot" style="--dot:var(--gold)"></span>
+                <div><b>暑期实践学分认定说明</b><p>教务处 · 昨天 16:40</p></div>
+              </div>
+            </section>
+
+            <div class="actions">
+              <button class="btn-primary" type="button">保存设置</button>
+              <button class="btn-ghost" type="button">取消</button>
+            </div>
+
+            <div class="tags">
+              <span class="tag warning">课表离线缓存</span>
+              <span class="tag success">已通过</span>
+            </div>
+
+            <nav class="tabbar">
+              <span class="tab active" role="button" tabindex="0" data-line="欢迎回来，ご主人様" data-voice="assets/voices/tab-home.mp3">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 5h18M6 9h12M8 5v15M16 5v15"></path>
+                </svg>
+                首页
+              </span>
+              <span class="tab" role="button" tabindex="0" data-line="今天也有课哦" data-voice="assets/voices/tab-schedule.mp3">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20L4 8a10 10 0 0 1 16 0z"></path>
+                  <path d="M12 20L8 9M12 20l4-11M12 20V8"></path>
+                  <circle cx="12" cy="20" r="1.2" fill="currentColor" stroke="none"></circle>
+                </svg>
+                课表
+              </span>
+              <span class="tab" role="button" tabindex="0" data-line="成绩已经整理好了" data-voice="assets/voices/tab-grade.mp3">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 8l7-4 7 4v9l-7 4-7-4z"></path>
+                  <path d="M12 4V1"></path>
+                  <path d="M9 12h6M9 15h4"></path>
+                  <circle cx="15.5" cy="15.5" r="1.5" fill="currentColor" stroke="none"></circle>
+                </svg>
+                成绩
+              </span>
+              <span class="tab" role="button" tabindex="0" data-line="要一起休息一下吗？">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 9l2-4 3 3h4l3-3 2 4v5a6 6 0 0 1-12 0z"></path>
+                  <circle cx="9" cy="12" r=".8" fill="currentColor" stroke="none"></circle>
+                  <circle cx="15" cy="12" r=".8" fill="currentColor" stroke="none"></circle>
+                  <path d="M10 16c1 1 3 1 4 0"></path>
+                </svg>
+                我的
+              </span>
+            </nav>
+          </div>
+        </div>
+
+        <div class="toast" id="toast">你发现了「千恋万花」彩蛋主题</div>
+      </div>
+
+      <p class="phone-caption">
+        切换上方「默认 / 千恋万花」对比皮肤；「浅色 / 深色」查看双主题；侧栏「角色」可切换四位角色。主题切换即时生效，无过渡动画。
+      </p>
+    </section>
+
+    <aside>
+      <section class="panel">
+        <h2>配色</h2>
+        <div class="swatches">
+          <div class="swatch-item"><span class="swatch-color" style="background:var(--bg)"></span><span><b>和纸底</b><code>--bg</code></span></div>
+          <div class="swatch-item"><span class="swatch-color" style="background:var(--card)"></span><span><b>卡片</b><code>--card</code></span></div>
+          <div class="swatch-item"><span class="swatch-color" style="background:var(--brand)"></span><span><b>朱红</b><code>--brand</code></span></div>
+          <div class="swatch-item"><span class="swatch-color" style="background:var(--indigo)"></span><span><b>靛蓝</b><code>--indigo</code></span></div>
+          <div class="swatch-item"><span class="swatch-color" style="background:var(--hydrangea)"></span><span><b>紫阳花</b><code>--hydrangea</code></span></div>
+          <div class="swatch-item"><span class="swatch-color" style="background:var(--matcha)"></span><span><b>常盘绿</b><code>--matcha</code></span></div>
+          <div class="swatch-item"><span class="swatch-color" style="background:var(--gold)"></span><span><b>金</b><code>--gold</code></span></div>
+          <div class="swatch-item"><span class="swatch-color" style="background:var(--text)"></span><span><b>墨色</b><code>--text</code></span></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>核心元素</h2>
+        <ul class="features">
+          <li><span class="feature-mark">一</span>四角色立绘切换（丛雨 / 芳乃 / 茉子 / 蕾娜）</li>
+          <li><span class="feature-mark">二</span>神社 / 夕空 / 夜空背景，浅深色切换</li>
+          <li><span class="feature-mark">三</span>鸟居、折扇、绘马与狐狸面具图标</li>
+          <li><span class="feature-mark">四</span>青海波、红绳、紫阳花与「千」字印章</li>
+          <li><span class="feature-mark">五</span>纸灯笼、风铃、花瓣与夜空烟花</li>
+          <li><span class="feature-mark">六</span>朱红、靛蓝、常盘绿三色体系</li>
+          <li><span class="feature-mark">七</span>衬线标题字体，正文保持系统字体</li>
+          <li><span class="feature-mark">八</span>42 段丛雨语音与角色 / 导航点击互动</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>角色</h2>
+        <div class="character-switch" id="characterSwitch">
+          <button
+            class="character-btn is-active"
+            type="button"
+            data-character="murasame"
+            data-src="assets/murasame-character.png"
+          >
+            丛雨
+          </button>
+          <button
+            class="character-btn"
+            type="button"
+            data-character="fangno"
+            data-src="assets/fangno-character.png"
+          >
+            芳乃
+          </button>
+          <button
+            class="character-btn"
+            type="button"
+            data-character="makoto"
+            data-src="assets/makoto-character.png"
+          >
+            茉子
+          </button>
+          <button
+            class="character-btn"
+            type="button"
+            data-character="lena"
+            data-src="assets/lena-character.png"
+          >
+            蕾娜
+          </button>
+        </div>
+        <p class="note">仅切换立绘与点击互动；语音仍使用丛雨素材。</p>
+      </section>
+
+      <section class="panel">
+        <h2>触发演示</h2>
+        <p class="note">在「我的 → 关于」页连续点击版本号 7 次。解锁后不会自动切换，只在「应用与隐私 → 外观」出现彩蛋主题。</p>
+        <button class="version-row" id="versionRow" type="button">
+          <span>
+            <b>版本 2.2.5</b>
+            <small>连续点击 7 次解锁</small>
+          </span>
+          <span class="tap-dots" id="tapDots" aria-hidden="true">
+            <i class="tap-dot"></i><i class="tap-dot"></i><i class="tap-dot"></i><i class="tap-dot"></i><i class="tap-dot"></i><i class="tap-dot"></i><i class="tap-dot"></i>
+          </span>
+        </button>
+        <div class="trigger-actions">
+          <button class="btn-small primary" id="applyEgg" type="button" disabled>应用彩蛋主题</button>
+          <button class="btn-small ghost" id="resetTrigger" type="button">重置</button>
+        </div>
+        <p class="trigger-state" id="triggerState">尚未解锁 · 还需 7 次</p>
+        <p class="note">点击角色、问候语或底部导航可触发语音；角色会在 42 段丛雨语音 + 3 段指定语音中随机。</p>
+
+        <div class="voice-block">
+          <div class="voice-label"><span>丛雨语音</span><span>42 段 · 18 条台词</span></div>
+          <div class="voice-picker">
+            <select id="voiceSelect" aria-label="选择丛雨语音"></select>
+            <button class="voice-btn" id="playSelected" type="button">试听</button>
+          </div>
+          <div class="voice-buttons">
+            <button class="voice-btn" id="randomVoice" type="button">随机一句</button>
+          </div>
+          <label class="sound-toggle">
+            <input type="checkbox" id="soundToggle" checked>
+            解锁时播放丛雨语音
+          </label>
+        </div>
+        <audio id="voicePlayer" preload="none"></audio>
+      </section>
+
+      <section class="panel">
+        <h2>说明</h2>
+        <p class="note">
+          本预览只验证彩蛋的视觉与触发交互。正式集成时会新增 <code>data-skin</code> 叠层，不改动现有
+          <code>light / dark</code> 判定；系统栏与桌面组件仍使用浅/深色基色。
+        </p>
+        <p class="disclaimer">
+          角色立绘、神社/夜空/夕空背景与 42 段丛雨语音由你提供并确认授权，仅用于本地预览；公开发布前请再次核对授权范围。鸟居、红绳、青海波等装饰为原创 CSS/SVG。
+        </p>
+        <div class="asset-thumbs">
+          <img src="assets/senren-shrine.jpg" alt="神社背景" title="神社背景">
+          <img src="assets/senren-sunset.jpg" alt="夕空背景" title="夕空背景">
+          <img src="assets/senren-night.jpg" alt="夜空背景" title="夜空背景">
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <div class="footer">
+    预览文件：<code>docs/previews/senren-theme-preview.html</code> · 仅用于视觉确认，不参与打包。
+  </div>
+
+  <script>
+    ;(function () {
+      var root = document.documentElement
+      var themeButton = document.getElementById('themeToggle')
+      var skinButtons = Array.prototype.slice.call(
+        document.querySelectorAll('#skinSwitch button')
+      )
+      var versionRow = document.getElementById('versionRow')
+      var tapDots = Array.prototype.slice.call(document.querySelectorAll('#tapDots .tap-dot'))
+      var applyButton = document.getElementById('applyEgg')
+      var resetButton = document.getElementById('resetTrigger')
+      var triggerState = document.getElementById('triggerState')
+      var toast = document.getElementById('toast')
+      var voicePlayer = document.getElementById('voicePlayer')
+      var soundToggle = document.getElementById('soundToggle')
+      var voiceSelect = document.getElementById('voiceSelect')
+      var playSelected = document.getElementById('playSelected')
+      var randomVoice = document.getElementById('randomVoice')
+      var taps = 0
+      var unlocked = false
+      var toastTimer = null
+
+      var greeting = document.getElementById('greeting')
+      var greetingDefault = greeting.querySelector('.greeting-default')
+      var greetingEgg = greeting.querySelector('.greeting-egg')
+      var character = document.getElementById('character')
+      var characterButtons = Array.prototype.slice.call(
+        document.querySelectorAll('#characterSwitch .character-btn')
+      )
+      var characterAlts = {
+        murasame: '丛雨立绘',
+        fangno: '芳乃立绘',
+        makoto: '茉子立绘',
+        lena: '蕾娜立绘'
+      }
+      var speech = document.getElementById('characterSpeech')
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'))
+      var speechTimer = null
+      var interactionIndex = 0
+      var interactions = [
+        'ご主人様，今天也要加油哦',
+        '要一起休息一下吗？',
+        '课表我已经帮你看过了',
+        '别偷懒，成绩会生气的',
+        '今晚的月色很适合散步',
+        '神社的紫阳花开了',
+        '风铃响了，听见了吗？',
+        '考试周也要好好吃饭',
+        '我不会离开的，放心吧',
+        '再点我，就要拔刀了哦',
+        '这份成绩单，我收下了',
+        '主人，记得早点休息',
+        '明天第一节课在博学楼',
+        '雨水会停的，慢慢来',
+        '你看起来很累，靠一会儿吧',
+        '千恋万花，夏日限定',
+        '纸灯笼亮起来了',
+        '花瓣落在课表上了'
+      ]
+
+      var systemLabels = {
+        after: '结算后',
+        backlog: '回想',
+        dialog: '对话',
+        end: '结束',
+        extra: '附录',
+        game: '游戏',
+        goodbye: '告别',
+        jump: '跳转',
+        load: '读取',
+        mouse: '鼠标',
+        reset: '重置',
+        save: '保存',
+        senren: '千恋',
+        shortcut: '快捷',
+        sound: '声音',
+        system: '系统',
+        text: '文本',
+        tittle: '标题',
+        voice: '语音',
+        volume: '音量',
+        window: '窗口',
+        yuzu: '柚子'
+      }
+
+      var murasameVoices = []
+      Object.keys(systemLabels).forEach(function (key) {
+        murasameVoices.push({
+          label: '系统 · ' + systemLabels[key],
+          src: 'assets/voices/murasame_' + key + '.ogg'
+        })
+      })
+      for (var voiceIndex = 1; voiceIndex <= 20; voiceIndex += 1) {
+        var voiceNumber = voiceIndex < 10 ? '0' + voiceIndex : String(voiceIndex)
+        murasameVoices.push({
+          label: '剧情 · ' + voiceNumber,
+          src: 'assets/voices/murasame-line-' + voiceNumber + '.ogg'
+        })
+      }
+
+      var characterVoices = [
+        'assets/voices/tab-grade.mp3',
+        'assets/voices/tab-schedule.mp3',
+        'assets/voices/tab-home.mp3'
+      ].concat(
+        murasameVoices.map(function (voice) {
+          return voice.src
+        })
+      )
+
+      function greetingByHour() {
+        var hour = new Date().getHours()
+        if (hour >= 5 && hour < 11) return '早上好'
+        if (hour >= 11 && hour < 18) return '中午好'
+        return '晚上好'
+      }
+
+      function applyGreeting() {
+        var word = greetingByHour()
+        greetingDefault.textContent = word + '，同学'
+        greetingEgg.textContent = word + '，ご主人様'
+      }
+
+      function showSpeech(text) {
+        if (!speech) return
+        speech.textContent = text
+        speech.classList.add('show')
+        if (speechTimer) clearTimeout(speechTimer)
+        speechTimer = setTimeout(function () {
+          speech.classList.remove('show')
+        }, 2400)
+      }
+
+      function reactCharacter() {
+        if (!character) return
+        character.classList.remove('react')
+        void character.offsetWidth
+        character.classList.add('react')
+        setTimeout(function () {
+          character.classList.remove('react')
+        }, 460)
+      }
+
+      function randomVoiceClip() {
+        if (!murasameVoices.length) return null
+        return murasameVoices[Math.floor(Math.random() * murasameVoices.length)]
+      }
+
+      function interact(text, voiceSrc) {
+        if (root.dataset.skin !== 'senren') return
+        showSpeech(text)
+        reactCharacter()
+        if (soundToggle && soundToggle.checked) {
+          if (voiceSrc) {
+            playVoice(voiceSrc)
+          } else {
+            var voice = randomVoiceClip()
+            if (voice) playVoice(voice.src)
+          }
+        }
+      }
+
+      function nextInteraction() {
+        var text = interactions[interactionIndex % interactions.length]
+        interactionIndex += 1
+        return text
+      }
+
+      function initVoiceSelect() {
+        if (!voiceSelect) return
+        murasameVoices.forEach(function (voice, index) {
+          var option = document.createElement('option')
+          option.value = String(index)
+          option.textContent = voice.label
+          voiceSelect.appendChild(option)
+        })
+      }
+
+      function bindInteraction(element, handler) {
+        if (!element) return
+        element.addEventListener('click', handler)
+        element.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            handler()
+          }
+        })
+      }
+
+      function showToast(message) {
+        toast.textContent = message
+        toast.classList.add('show')
+        if (toastTimer) clearTimeout(toastTimer)
+        toastTimer = setTimeout(function () {
+          toast.classList.remove('show')
+        }, 2200)
+      }
+
+      function playVoice(src) {
+        if (!src || !voicePlayer) return
+        try {
+          voicePlayer.pause()
+          voicePlayer.currentTime = 0
+          voicePlayer.src = src
+          var playing = voicePlayer.play()
+          if (playing && playing.catch) playing.catch(function () {})
+        } catch (error) {
+          // 浏览器阻止播放时保持静音，不影响主题预览
+        }
+      }
+
+      if (playSelected) {
+        playSelected.addEventListener('click', function () {
+          var voice = murasameVoices[Number(voiceSelect.value) || 0]
+          if (voice) playVoice(voice.src)
+        })
+      }
+
+      if (randomVoice) {
+        randomVoice.addEventListener('click', function () {
+          var voice = randomVoiceClip()
+          if (!voice) return
+          playVoice(voice.src)
+          showToast('丛雨 · ' + voice.label)
+        })
+      }
+
+      bindInteraction(greeting, function () {
+        interact(nextInteraction())
+      })
+
+      bindInteraction(character, function () {
+        var voice = characterVoices[Math.floor(Math.random() * characterVoices.length)]
+        interact(nextInteraction(), voice)
+      })
+
+      characterButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          if (!character) return
+          characterButtons.forEach(function (item) {
+            item.classList.toggle('is-active', item === button)
+          })
+          character.src = button.dataset.src
+          character.alt = characterAlts[button.dataset.character] || '角色立绘'
+          character.setAttribute('aria-label', '与' + button.textContent.trim() + '互动')
+          showToast('已切换为' + button.textContent.trim())
+        })
+      })
+
+      tabs.forEach(function (tab) {
+        bindInteraction(tab, function () {
+          tabs.forEach(function (item) {
+            item.classList.remove('active')
+          })
+          tab.classList.add('active')
+          interact(tab.dataset.line, tab.dataset.voice)
+        })
+      })
+
+      function syncThemeButton() {
+        themeButton.textContent = root.dataset.theme === 'dark' ? '切换浅色' : '切换深色'
+      }
+
+      function syncSkinButtons() {
+        var current = root.dataset.skin === 'senren' ? 'senren' : 'default'
+        skinButtons.forEach(function (button) {
+          button.classList.toggle('active', button.dataset.skin === current)
+        })
+      }
+
+      function setSkin(skin) {
+        if (skin === 'senren') {
+          root.dataset.skin = 'senren'
+        } else {
+          root.removeAttribute('data-skin')
+        }
+        syncSkinButtons()
+      }
+
+      function renderTrigger() {
+        tapDots.forEach(function (dot, index) {
+          dot.classList.toggle('on', index < taps)
+        })
+        if (unlocked) {
+          triggerState.textContent = '已解锁 · 外观中将出现「千恋万花（彩蛋）」'
+          applyButton.disabled = false
+        } else {
+          triggerState.textContent = '尚未解锁 · 还需 ' + (7 - taps) + ' 次'
+          applyButton.disabled = true
+        }
+      }
+
+      themeButton.addEventListener('click', function () {
+        root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+        syncThemeButton()
+      })
+
+      skinButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          setSkin(button.dataset.skin)
+        })
+      })
+
+      versionRow.addEventListener('click', function () {
+        if (unlocked) {
+          showToast('彩蛋已解锁，可在外观中选择')
+          return
+        }
+        taps = Math.min(taps + 1, 7)
+        if (taps >= 7) {
+          unlocked = true
+          showToast('你发现了「千恋万花」彩蛋主题')
+          if (soundToggle && soundToggle.checked) {
+            playVoice('assets/voices/murasame_senren.ogg')
+          }
+        }
+        renderTrigger()
+      })
+
+      applyButton.addEventListener('click', function () {
+        setSkin('senren')
+        showToast('已应用千恋万花彩蛋主题')
+      })
+
+      resetButton.addEventListener('click', function () {
+        taps = 0
+        unlocked = false
+        if (voicePlayer) {
+          voicePlayer.pause()
+          voicePlayer.removeAttribute('src')
+        }
+        renderTrigger()
+        showToast('触发状态已重置')
+      })
+
+      applyGreeting()
+      initVoiceSelect()
+      syncThemeButton()
+      syncSkinButtons()
+      renderTrigger()
+    })()
+  </script>
+</body>
+</html>

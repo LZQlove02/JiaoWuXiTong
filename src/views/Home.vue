@@ -24,17 +24,103 @@
       <span>{{ pullLabel }}</span>
     </div>
 
-    <header class="row header">
-      <div>
-        <p class="tiny">{{ greetingText }}，{{ auth.user?.name || '同学' }}</p>
+    <header class="row header" :class="{ 'senren-hero': isSenren }">
+      <template v-if="isSenren">
+        <div class="senren-hero-bg" aria-hidden="true"></div>
+        <div class="senren-hero-shade" aria-hidden="true"></div>
+        <div class="senren-petals" aria-hidden="true"><i v-for="n in 5" :key="n"></i></div>
+        <img
+          class="senren-character"
+          :src="currentCharacter.src"
+          :alt="`${currentCharacter.name}立绘`"
+          role="button"
+          tabindex="0"
+          :aria-label="`与${currentCharacter.name}互动`"
+          @click="onSenrenCharacter"
+          @keydown.enter.prevent="onSenrenCharacter"
+          @keydown.space.prevent="onSenrenCharacter"
+        />
+      </template>
+
+      <div class="header-main">
+        <p
+          class="tiny greeting-line"
+          :class="{ 'is-interactive': isSenren }"
+          :role="isSenren ? 'button' : undefined"
+          :tabindex="isSenren ? 0 : undefined"
+          @click="onSenrenGreeting"
+          @keydown.enter.prevent="onSenrenGreeting"
+          @keydown.space.prevent="onSenrenGreeting"
+        >
+          <span>{{ greetingText }}</span>
+          <span v-if="isSenren">，ご主人様</span>
+          <span v-else>，{{ auth.user?.name || '同学' }}</span>
+        </p>
         <div class="title-line">
-          <h1 class="page-title">教务助手</h1>
+          <h1 class="page-title">
+            教务助手<span v-if="isSenren" class="senren-title-seal">千</span>
+          </h1>
           <span v-if="isOffline" class="pill pill--warning">课表离线缓存</span>
         </div>
-        <p class="tiny">{{ currentTerm?.label }} · {{ weekLabel }}</p>
+        <template v-if="isSenren">
+          <p class="tiny term-line">
+            <span class="term-label">{{ currentTerm?.label }}</span>
+            <span class="term-week">{{ weekNumberLabel }}</span>
+          </p>
+          <p class="tiny term-date">{{ dateWeekdayLabel }}</p>
+        </template>
+        <p v-else class="tiny">{{ currentTerm?.label }} · {{ weekLabel }}</p>
       </div>
-      <router-link to="/profile" class="avatar" aria-label="个人中心">{{ avatarText }}</router-link>
+
+      <router-link v-if="!isSenren" to="/profile" class="avatar" aria-label="个人中心">{{
+        avatarText
+      }}</router-link>
+
+      <span v-if="isSenren" class="senren-ciallo">ご主人様</span>
+      <div
+        v-if="isSenren"
+        class="senren-speech"
+        :class="{ show: senrenSpeechVisible }"
+        role="status"
+        aria-live="polite"
+      >
+        {{ senrenSpeech }}
+      </div>
     </header>
+
+    <div v-if="isSenren" class="senren-festival" aria-hidden="true">
+      <span class="senren-divider-line"></span>
+      <span class="senren-lantern"><i></i></span>
+      <svg class="senren-furin" viewBox="0 0 28 52">
+        <path
+          d="M8 10a6 6 0 0 1 12 0v8a6 6 0 0 1-12 0z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+        />
+        <path d="M14 24v10" fill="none" stroke="currentColor" stroke-width="1.1" />
+        <path d="M11 34h6l-1 10h-4z" fill="var(--card)" stroke="currentColor" stroke-width="1.1" />
+        <circle cx="14" cy="27" r="1.4" fill="currentColor" />
+      </svg>
+      <svg class="senren-flower" viewBox="0 0 80 80">
+        <g fill="currentColor">
+          <circle cx="25" cy="25" r="7" />
+          <circle cx="36" cy="22" r="7" />
+          <circle cx="25" cy="36" r="7" />
+          <circle cx="36" cy="36" r="7" />
+          <circle cx="31" cy="29" r="6" />
+          <circle cx="58" cy="44" r="6" />
+          <circle cx="67" cy="41" r="6" />
+          <circle cx="58" cy="54" r="6" />
+          <circle cx="67" cy="54" r="6" />
+          <circle cx="62" cy="48" r="5" />
+        </g>
+        <g fill="var(--warning)">
+          <circle cx="31" cy="29" r="2.2" />
+          <circle cx="62" cy="48" r="2.2" />
+        </g>
+      </svg>
+    </div>
 
     <section class="card today-card">
       <div class="row">
@@ -188,6 +274,10 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useAcademicStore } from '../stores/academic'
 import { useScheduleSettingsStore } from '../stores/scheduleSettings'
+import { useUiStore } from '../stores/ui'
+import { playCharacterVoice, playGreetingVoice } from '../senren/audio'
+import { SENREN_LINES } from '../senren/lines'
+import { SENREN_CHARACTERS } from '../senren/characters'
 import {
   formatDate,
   formatDateTime,
@@ -209,8 +299,17 @@ import WelcomeTip from '../components/WelcomeTip.vue'
 const auth = useAuthStore()
 const academic = useAcademicStore()
 const scheduleSettings = useScheduleSettingsStore()
+const ui = useUiStore()
 const router = useRouter()
+const isSenren = computed(() => ui.effectiveSkin === 'senren')
+const currentCharacter = computed(
+  () => SENREN_CHARACTERS.find((item) => item.key === ui.senrenCharacter) || SENREN_CHARACTERS[0]
+)
 const showWelcomeTip = ref(false)
+const senrenSpeech = ref('')
+const senrenSpeechVisible = ref(false)
+let senrenSpeechTimer = null
+let senrenLineIndex = 0
 const {
   schedule,
   scheduleLoading,
@@ -253,7 +352,17 @@ const {
 
 const now = ref(new Date())
 let clockTimer = null
-const greetingText = computed(() => greeting(now.value.getHours()))
+
+function senrenGreeting(hour) {
+  if (hour >= 5 && hour < 11) return '早上好'
+  if (hour >= 11 && hour < 14) return '中午好'
+  if (hour >= 14 && hour < 18) return '下午好'
+  return '晚上好'
+}
+
+const greetingText = computed(() =>
+  isSenren.value ? senrenGreeting(now.value.getHours()) : greeting(now.value.getHours())
+)
 const weekday = computed(() => getWeekday(now.value))
 
 const ORDER_KEY = 'jiaowu.home.entryOrder.v1'
@@ -477,6 +586,34 @@ function onEntryKeydown(event, entry) {
 
 const avatarText = computed(() => (auth.user?.name || '我').slice(-1))
 
+function nextSenrenLine() {
+  const line = SENREN_LINES[senrenLineIndex % SENREN_LINES.length]
+  senrenLineIndex += 1
+  return line
+}
+
+function showSenrenSpeech(line) {
+  if (!line) return
+  senrenSpeech.value = line
+  senrenSpeechVisible.value = true
+  if (senrenSpeechTimer) clearTimeout(senrenSpeechTimer)
+  senrenSpeechTimer = setTimeout(() => {
+    senrenSpeechVisible.value = false
+  }, 2400)
+}
+
+function onSenrenGreeting() {
+  if (!isSenren.value) return
+  showSenrenSpeech(nextSenrenLine())
+  playGreetingVoice()
+}
+
+function onSenrenCharacter() {
+  if (!isSenren.value) return
+  showSenrenSpeech(nextSenrenLine())
+  playCharacterVoice()
+}
+
 const week = computed(() =>
   currentTerm.value ? getWeekNumber(currentTerm.value.startDate, now.value) : 1
 )
@@ -485,6 +622,11 @@ const weekLabel = computed(() => {
   const date = formatDate(now.value)
   return `${date} 周${['一', '二', '三', '四', '五', '六', '日'][weekday.value - 1]} · 第 ${week.value} 周`
 })
+const weekNumberLabel = computed(() => `第 ${week.value} 周`)
+const dateWeekdayLabel = computed(
+  () =>
+    `${formatDate(now.value)} 周${['一', '二', '三', '四', '五', '六', '日'][weekday.value - 1]}`
+)
 
 const todayCourses = computed(() => {
   const sessions = schedule.value?.sessions || []
@@ -582,6 +724,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (clockTimer) clearInterval(clockTimer)
+  if (senrenSpeechTimer) clearTimeout(senrenSpeechTimer)
   if (drag.active) savedOrder.value = dragStartOrder.slice()
   drag.active = false
   drag.path = ''
@@ -678,6 +821,406 @@ onUnmounted(() => {
 
 .header {
   margin-bottom: 16px;
+}
+
+.greeting-line.is-interactive {
+  cursor: pointer;
+}
+
+[data-skin='senren'] .senren-hero {
+  position: relative;
+  align-items: flex-start;
+  min-height: 220px;
+  margin: 0 -16px 10px;
+  padding: 18px 16px 16px;
+  overflow: hidden;
+  border-bottom: 0;
+  border-radius: 0 0 22px 22px;
+}
+
+[data-skin='senren'] .senren-hero .term-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.term-week {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.term-date {
+  margin-top: 1px;
+}
+
+[data-skin='senren'] .senren-hero .tiny {
+  color: var(--text-secondary);
+}
+
+.senren-hero-bg,
+.senren-hero-shade,
+.senren-petals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.senren-hero-bg {
+  z-index: 0;
+  background-image: url('../assets/senren/shrine.jpg');
+  background-size: cover;
+  background-position: center 38%;
+}
+
+[data-skin='senren'][data-theme='dark'] .senren-hero-bg {
+  background-image: url('../assets/senren/night.jpg');
+  background-position: center 45%;
+}
+
+.senren-hero-shade {
+  z-index: 1;
+  background:
+    linear-gradient(to bottom, transparent 70%, var(--bg) 100%),
+    radial-gradient(
+      120% 150% at 0% 42%,
+      rgba(247, 241, 227, 0.97) 0%,
+      rgba(247, 241, 227, 0.88) 34%,
+      rgba(247, 241, 227, 0.55) 58%,
+      rgba(247, 241, 227, 0.18) 78%,
+      transparent 100%
+    );
+}
+
+[data-skin='senren'][data-theme='dark'] .senren-hero-shade {
+  background:
+    linear-gradient(to bottom, transparent 70%, var(--bg) 100%),
+    radial-gradient(
+      120% 150% at 0% 42%,
+      rgba(14, 22, 38, 0.97) 0%,
+      rgba(14, 22, 38, 0.88) 34%,
+      rgba(14, 22, 38, 0.55) 58%,
+      rgba(14, 22, 38, 0.18) 78%,
+      transparent 100%
+    );
+}
+
+.header-main {
+  position: relative;
+  z-index: 3;
+  max-width: 185px;
+}
+
+[data-skin='senren'] .senren-hero .header-main {
+  max-width: 180px;
+}
+
+[data-skin='senren'] .senren-hero .title-line {
+  flex-wrap: wrap;
+}
+
+.senren-character {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  z-index: 2;
+  width: 150px;
+  height: 220px;
+  object-fit: cover;
+  object-position: top center;
+  filter: drop-shadow(0 8px 14px rgba(20, 12, 8, 0.24));
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+  cursor: pointer;
+}
+
+[data-skin='senren'][data-theme='dark'] .senren-character {
+  filter: drop-shadow(0 0 10px rgba(229, 193, 90, 0.18)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
+}
+
+.senren-ciallo {
+  position: absolute;
+  left: 62px;
+  bottom: 10px;
+  z-index: 3;
+  padding: 4px 8px;
+  border: 1px solid var(--brand);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--brand);
+  font-family: var(--senren-serif);
+  font-size: 10px;
+  font-weight: 600;
+  transform: rotate(-3deg);
+  box-shadow: var(--shadow);
+}
+
+.senren-speech {
+  position: absolute;
+  right: 112px;
+  bottom: 54px;
+  z-index: 4;
+  max-width: 132px;
+  padding: 6px 9px;
+  border: 1px solid var(--brand);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--senren-serif);
+  font-size: 10px;
+  line-height: 1.45;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transform: translateY(4px) scale(0.96);
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+  pointer-events: none;
+}
+
+.senren-speech.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.senren-speech::after {
+  content: '';
+  position: absolute;
+  right: -5px;
+  bottom: 8px;
+  width: 7px;
+  height: 7px;
+  background: var(--card);
+  border-right: 1px solid var(--brand);
+  border-bottom: 1px solid var(--brand);
+  transform: rotate(-45deg);
+}
+
+.senren-title-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  border-radius: 3px;
+  background: var(--brand);
+  color: var(--bg);
+  font-family: var(--senren-serif);
+  font-size: 9px;
+  line-height: 1;
+  vertical-align: middle;
+  transform: rotate(4deg);
+}
+
+.senren-petals {
+  z-index: 2;
+  overflow: hidden;
+}
+
+.senren-petals i {
+  position: absolute;
+  display: block;
+  width: 7px;
+  height: 5px;
+  border-radius: 60% 0 60% 0;
+  background: var(--senren-hydrangea);
+  opacity: 0;
+  animation: senren-petal-fall 9s linear infinite;
+}
+
+.senren-petals i:nth-child(odd) {
+  background: var(--brand);
+}
+
+.senren-petals i:nth-child(1) {
+  left: 16%;
+  top: -8px;
+}
+
+.senren-petals i:nth-child(2) {
+  left: 34%;
+  top: -16px;
+  width: 6px;
+  height: 4px;
+  animation-delay: 1.6s;
+  animation-duration: 11s;
+}
+
+.senren-petals i:nth-child(3) {
+  left: 54%;
+  top: -6px;
+  width: 8px;
+  height: 5px;
+  animation-delay: 3.1s;
+  animation-duration: 10s;
+}
+
+.senren-petals i:nth-child(4) {
+  left: 72%;
+  top: -14px;
+  width: 5px;
+  height: 4px;
+  animation-delay: 4.4s;
+  animation-duration: 12s;
+}
+
+.senren-petals i:nth-child(5) {
+  left: 88%;
+  top: -10px;
+  animation-delay: 2.4s;
+  animation-duration: 8.5s;
+}
+
+.senren-festival {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 46px;
+  margin: 0 4px 8px;
+  padding: 0 8px;
+}
+
+.senren-divider-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--brand) 18%, var(--brand) 82%, transparent);
+  opacity: 0.32;
+}
+
+.senren-lantern {
+  position: relative;
+  z-index: 1;
+  width: 20px;
+  height: 26px;
+  border-top: 2px solid var(--senren-gold);
+  border-bottom: 2px solid var(--senren-gold);
+  border-radius: 9px / 6px;
+  background: var(--brand);
+  box-shadow: 0 0 12px var(--brand-soft);
+  transform-origin: top center;
+  animation: senren-lantern-sway 4.6s ease-in-out infinite;
+}
+
+.senren-lantern::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  width: 1px;
+  height: 10px;
+  background: var(--border);
+}
+
+.senren-lantern::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(0deg, transparent 0 4px, rgba(229, 193, 90, 0.45) 4px 5px);
+}
+
+.senren-lantern i {
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 9px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--senren-gold);
+  transform: translateX(-50%);
+}
+
+.senren-furin {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 40px;
+  color: var(--senren-indigo);
+  transform-origin: top center;
+  animation: senren-furin-sway 5.4s ease-in-out infinite;
+}
+
+.senren-flower {
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  color: var(--senren-hydrangea);
+  opacity: 0.75;
+}
+
+@keyframes senren-petal-fall {
+  0% {
+    transform: translate3d(0, -12px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(18px, 238px, 0) rotate(210deg);
+    opacity: 0;
+  }
+}
+
+@keyframes senren-lantern-sway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes senren-furin-sway {
+  0%,
+  100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+
+@media (max-width: 380px) {
+  .senren-character {
+    width: 125px;
+    height: 205px;
+  }
+
+  [data-skin='senren'] .senren-hero .header-main {
+    max-width: 155px;
+  }
+
+  .senren-ciallo {
+    left: 52px;
+  }
+
+  .senren-speech {
+    right: 96px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .senren-petals {
+    display: none;
+  }
+
+  .senren-lantern,
+  .senren-furin {
+    animation: none;
+  }
 }
 
 .title-line {

@@ -9,6 +9,7 @@ import { installJsErrorHandlers } from './utils/jsErrorLog'
 import { pruneLocalData } from './utils/retention'
 import './styles/theme.css'
 import './styles/base.css'
+import './styles/senren.css'
 
 const app = createApp(App)
 const pinia = createPinia()

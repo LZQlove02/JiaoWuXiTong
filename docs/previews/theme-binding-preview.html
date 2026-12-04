@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>主题 → 桌面组件绑定链路预览</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f6f8;
+      --card: #ffffff;
+      --card-muted: #f0f2f5;
+      --text: #1a1c1f;
+      --muted: #5f6368;
+      --faint: #8a8f98;
+      --border: #e6e8eb;
+      --brand: #1b5faa;
+      --brand-soft: rgba(27, 95, 170, 0.1);
+      --success: #1e8e5a;
+      --success-soft: rgba(30, 142, 90, 0.1);
+      --shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
+      --radius: 12px;
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f1216;
+      --card: #171b20;
+      --card-muted: #1e2329;
+      --text: #ecedee;
+      --muted: #a0a6ad;
+      --faint: #6e757d;
+      --border: #262b31;
+      --brand: #4a9be8;
+      --brand-soft: rgba(74, 155, 232, 0.16);
+      --success: #4ade80;
+      --success-soft: rgba(74, 222, 128, 0.12);
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 24px;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .logo {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--brand);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    [data-theme="dark"] .logo {
+      color: #08131f;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.1px;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .theme-btn {
+      flex: none;
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+      gap: 20px;
+      max-width: 1180px;
+      margin: 24px auto;
+      padding: 0 24px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .flow-card {
+      padding: 24px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .card-head h2,
+    .side-card h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .flow {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .step {
+      position: relative;
+      padding: 0 0 26px 58px;
+    }
+
+    .step:last-child {
+      padding-bottom: 0;
+    }
+
+    .step:not(:last-child)::before {
+      content: "";
+      position: absolute;
+      left: 19px;
+      top: 42px;
+      bottom: 4px;
+      width: 2px;
+      background: var(--border);
+    }
+
+    .num {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border: 1px solid var(--brand);
+      border-radius: 50%;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .step:last-child .num {
+      background: var(--brand);
+      color: #fff;
+    }
+
+    [data-theme="dark"] .step:last-child .num {
+      color: #08131f;
+    }
+
+    .step h3 {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .step p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    code {
+      padding: 2px 7px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card-muted);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      word-break: break-all;
+    }
+
+    .providers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 9px;
+    }
+
+    .provider {
+      padding: 3px 9px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--card-muted);
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    aside {
+      display: grid;
+      gap: 16px;
+    }
+
+    .side-card {
+      padding: 18px 20px;
+    }
+
+    .side-card h2 {
+      margin-bottom: 12px;
+    }
+
+    .mini-chain {
+      display: grid;
+      gap: 7px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .mini-chain li {
+      position: relative;
+      padding-left: 16px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .mini-chain li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--border);
+    }
+
+    .mini-chain li:first-child::before,
+    .mini-chain li:last-child::before {
+      background: var(--brand);
+    }
+
+    .mini-note {
+      margin: 12px 0 0;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      color: var(--faint);
+      font-size: 12px;
+    }
+
+    .checklist {
+      display: grid;
+      gap: 9px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .checklist li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .ok {
+      flex: none;
+      margin-top: 1px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--success-soft);
+      color: var(--success);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .footer {
+      max-width: 1180px;
+      margin: 0 auto 32px;
+      padding: 0 24px;
+      color: var(--faint);
+      font-size: 12px;
+    }
+
+    .footer code {
+      font-size: 11px;
+    }
+
+    @media (max-width: 920px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .topbar {
+        padding: 12px 16px;
+      }
+
+      main,
+      .footer {
+        padding: 0 16px;
+      }
+
+      .flow-card {
+        padding: 18px;
+      }
+
+      .step {
+        padding-left: 50px;
+      }
+
+      .step:not(:last-child)::before {
+        left: 17px;
+      }
+
+      .num {
+        width: 36px;
+        height: 36px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">教</span>
+      <div>
+        <h1>主题 → 桌面组件绑定链路</h1>
+        <p>从 ui.effectiveTheme 到三个 WidgetProvider 重绘</p>
+      </div>
+    </div>
+    <button class="theme-btn" id="themeToggle" type="button">切换深色</button>
+  </header>
+
+  <main>
+    <section class="card flow-card">
+      <div class="card-head">
+        <h2>主链路</h2>
+        <span class="badge">运行时</span>
+      </div>
+
+      <ol class="flow">
+        <li class="step">
+          <span class="num">1</span>
+          <h3>App 主题 <code>ui.effectiveTheme</code></h3>
+          <p>system / light / dark 解析后的实际主题；跟随系统时由 prefers-color-scheme 决定。</p>
+        </li>
+
+        <li class="step">
+          <span class="num">2</span>
+          <h3>同步函数 <code>syncWidgetTheme()</code></h3>
+          <p>App.vue 监听 effectiveTheme，经 300ms 防抖后下发，避免重复写盘。</p>
+        </li>
+
+        <li class="step">
+          <span class="num">3</span>
+          <h3>原生桥 <code>WidgetBridge.setTheme</code></h3>
+          <p>Capacitor 插件调用；不访问网络、不读写登录凭据，只落盘主题值。</p>
+        </li>
+
+        <li class="step">
+          <span class="num">4</span>
+          <h3>主题存储 <code>WidgetStore(KEY_THEME)</code></h3>
+          <p>写入 SharedPreferences 的 theme 键，取值 system / light / dark。</p>
+        </li>
+
+        <li class="step">
+          <span class="num">5</span>
+          <h3>主题解析 <code>WidgetTheme.resolve()</code></h3>
+          <p>结合系统深浅色与组件样式档位，生成背景、文字、边框与强调色。</p>
+        </li>
+
+        <li class="step">
+          <span class="num">6</span>
+          <h3>组件重绘 <code>WidgetProvider / Binder</code></h3>
+          <p>三个 Provider 读取 payload 与主题，统一刷新桌面上所有组件实例。</p>
+          <div class="providers">
+            <span class="provider">下一节课 2×2</span>
+            <span class="provider">今日课程 4×2</span>
+            <span class="provider">本周课表 4×4</span>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <aside>
+      <section class="card side-card">
+        <h2>全局主题</h2>
+        <ul class="mini-chain">
+          <li>ui.effectiveTheme</li>
+          <li>syncWidgetTheme()</li>
+          <li>WidgetBridge.setTheme</li>
+          <li>WidgetStore / KEY_THEME</li>
+          <li>WidgetTheme.resolve()</li>
+          <li>全部组件实例</li>
+        </ul>
+        <p class="mini-note">改一次主题，桌面上所有组件一起更新。</p>
+      </section>
+
+      <section class="card side-card">
+        <h2>单实例样式</h2>
+        <ul class="mini-chain">
+          <li>appWidgetId</li>
+          <li>style_&lt;id&gt; / textColor_&lt;id&gt;</li>
+          <li>WidgetTheme.resolve(style)</li>
+          <li>withTextColor()</li>
+          <li>仅该组件实例</li>
+        </ul>
+        <p class="mini-note">切换玻璃 / 透明 / 不透明，只影响被点的那一个组件。</p>
+      </section>
+
+      <section class="card side-card">
+        <h2>核对结果</h2>
+        <ul class="checklist">
+          <li><span class="ok">OK</span>3 个 AppWidget Provider 已注册</li>
+          <li><span class="ok">OK</span>3 个 layout + 3 个 previewLayout 存在</li>
+          <li><span class="ok">OK</span>4 个背景 drawable 存在</li>
+          <li><span class="ok">OK</span>3 个 appwidget-provider XML 存在</li>
+          <li><span class="ok">OK</span>未发现加载或引用异常</li>
+        </ul>
+      </section>
+    </aside>
+  </main>
+
+  <div class="footer">
+    关键文件：<code>src/App.vue</code> · <code>src/widget/sync.js</code> ·
+    <code>src/native/widgetBridge.js</code> · <code>WidgetStore.java</code> ·
+    <code>WidgetTheme.java</code> · <code>WidgetUpdater.java</code><br>
+    预览文件：<code>docs/previews/theme-binding-preview.html</code>，仅用于视觉确认，不参与打包。
+  </div>
+
+  <script>
+    ;(function () {
+      var root = document.documentElement
+      var button = document.getElementById('themeToggle')
+      var stored = null
+
+      try {
+        stored = localStorage.getItem('jiaowu.theme-preview')
+      } catch (error) {
+        stored = null
+      }
+
+      if (stored === 'light' || stored === 'dark') {
+        root.dataset.theme = stored
+      } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        root.dataset.theme = 'dark'
+      }
+
+      function syncButton() {
+        button.textContent = root.dataset.theme === 'dark' ? '切换浅色' : '切换深色'
+      }
+
+      button.addEventListener('click', function () {
+        root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+        try {
+          localStorage.setItem('jiaowu.theme-preview', root.dataset.theme)
+        } catch (error) {
+          // 存储不可用时只影响下次打开
+        }
+        syncButton()
+      })
+
+      syncButton()
+    })()
+  </script>
+</body>
+</html>

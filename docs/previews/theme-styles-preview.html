@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>主题样式预览 · 浅色与深色</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f6f8;
+      --card: #ffffff;
+      --card-muted: #f0f2f5;
+      --text: #1a1c1f;
+      --muted: #5f6368;
+      --faint: #8a8f98;
+      --border: #e6e8eb;
+      --brand: #1b5faa;
+      --brand-soft: rgba(27, 95, 170, 0.1);
+      --success: #1e8e5a;
+      --success-soft: rgba(30, 142, 90, 0.1);
+      --danger: #c0392b;
+      --danger-soft: rgba(192, 57, 43, 0.1);
+      --warning: #b7791f;
+      --warning-soft: rgba(183, 121, 31, 0.12);
+      --shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
+      --radius: 12px;
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f1216;
+      --card: #171b20;
+      --card-muted: #1e2329;
+      --text: #ecedee;
+      --muted: #a0a6ad;
+      --faint: #6e757d;
+      --border: #262b31;
+      --brand: #4a9be8;
+      --brand-soft: rgba(74, 155, 232, 0.16);
+      --success: #4ade80;
+      --success-soft: rgba(74, 222, 128, 0.12);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.12);
+      --warning: #fbbf24;
+      --warning-soft: rgba(251, 191, 36, 0.12);
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 24px;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .logo {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--brand);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    [data-theme="dark"] .logo {
+      color: #08131f;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.1px;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .theme-btn {
+      flex: none;
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+    }
+
+    main {
+      max-width: 1180px;
+      margin: 24px auto 40px;
+      padding: 0 24px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .token-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .token-table th {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      color: var(--faint);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      text-align: left;
+      text-transform: uppercase;
+    }
+
+    .token-table td {
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .token-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .token-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .value {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .swatch {
+      flex: none;
+      width: 22px;
+      height: 22px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .swatch.shadow {
+      background: var(--card);
+      box-shadow: 0 2px 6px rgba(16, 24, 40, 0.25);
+    }
+
+    .value code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+
+    .usage {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .demo-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .demo {
+      --d-bg: #f5f6f8;
+      --d-card: #ffffff;
+      --d-muted-card: #f0f2f5;
+      --d-text: #1a1c1f;
+      --d-secondary: #5f6368;
+      --d-tertiary: #8a8f98;
+      --d-border: #e6e8eb;
+      --d-brand: #1b5faa;
+      --d-brand-soft: rgba(27, 95, 170, 0.1);
+      --d-success: #1e8e5a;
+      --d-success-soft: rgba(30, 142, 90, 0.1);
+      --d-danger: #c0392b;
+      --d-danger-soft: rgba(192, 57, 43, 0.1);
+      --d-warning: #b7791f;
+      --d-warning-soft: rgba(183, 121, 31, 0.12);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--d-bg);
+    }
+
+    .demo[data-mode="dark"] {
+      --d-bg: #0f1216;
+      --d-card: #171b20;
+      --d-muted-card: #1e2329;
+      --d-text: #ecedee;
+      --d-secondary: #a0a6ad;
+      --d-tertiary: #6e757d;
+      --d-border: #262b31;
+      --d-brand: #4a9be8;
+      --d-brand-soft: rgba(74, 155, 232, 0.16);
+      --d-success: #4ade80;
+      --d-success-soft: rgba(74, 222, 128, 0.12);
+      --d-danger: #f87171;
+      --d-danger-soft: rgba(248, 113, 113, 0.12);
+      --d-warning: #fbbf24;
+      --d-warning-soft: rgba(251, 191, 36, 0.12);
+    }
+
+    .demo-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      background: var(--d-card);
+      border-bottom: 1px solid var(--d-border);
+      color: var(--d-tertiary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.6px;
+    }
+
+    .demo-screen {
+      padding: 18px 16px 0;
+      color: var(--d-text);
+    }
+
+    .demo-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .demo-greeting {
+      margin: 0;
+      color: var(--d-tertiary);
+      font-size: 11px;
+    }
+
+    .demo-title {
+      margin: 1px 0 0;
+      font-size: 21px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+
+    .demo-meta {
+      margin: 2px 0 0;
+      color: var(--d-tertiary);
+      font-size: 11px;
+    }
+
+    .demo-avatar {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--d-brand-soft);
+      color: var(--d-brand);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .demo-card {
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--d-card);
+      border: 1px solid var(--d-border);
+      box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
+      margin-bottom: 12px;
+    }
+
+    [data-mode="dark"] .demo-card {
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .demo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .demo-row h4 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .demo-link {
+      color: var(--d-brand);
+      font-size: 11px;
+    }
+
+    .demo-course {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 7px 0;
+      border-top: 1px solid var(--d-border);
+    }
+
+    .demo-course:first-of-type {
+      border-top: 0;
+    }
+
+    .demo-dot {
+      flex: none;
+      width: 8px;
+      height: 8px;
+      margin-top: 6px;
+      border-radius: 50%;
+      background: var(--dot);
+    }
+
+    .demo-course b {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .demo-course p {
+      margin: 1px 0 0;
+      color: var(--d-tertiary);
+      font-size: 11px;
+    }
+
+    .demo-actions {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .demo-primary,
+    .demo-ghost {
+      padding: 9px 16px;
+      border-radius: 9px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .demo-primary {
+      border: 0;
+      background: var(--d-brand);
+      color: #fff;
+    }
+
+    .demo-ghost {
+      border: 1px solid var(--d-border);
+      background: transparent;
+      color: var(--d-secondary);
+    }
+
+    .demo-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .demo-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .demo-pill.warning {
+      background: var(--d-warning-soft);
+      color: var(--d-warning);
+    }
+
+    .demo-pill.success {
+      background: var(--d-success-soft);
+      color: var(--d-success);
+    }
+
+    .demo-pill.danger {
+      background: var(--d-danger-soft);
+      color: var(--d-danger);
+    }
+
+    .demo-input {
+      padding: 9px 11px;
+      border: 1px solid var(--d-border);
+      border-radius: 9px;
+      background: var(--d-muted-card);
+      color: var(--d-tertiary);
+      font-size: 12px;
+    }
+
+    .demo-tabbar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin-top: 16px;
+      padding: 8px 8px 9px;
+      border-top: 1px solid var(--d-border);
+      background: var(--d-card);
+      color: var(--d-tertiary);
+      font-size: 10px;
+      text-align: center;
+    }
+
+    .demo-tabbar .active {
+      color: var(--d-brand);
+      font-weight: 600;
+    }
+
+    .demo-note {
+      padding: 9px 14px 12px;
+      color: var(--d-tertiary);
+      font-size: 10.5px;
+    }
+
+    .course-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+    }
+
+    .course-swatch {
+      padding: 18px 8px 12px;
+      border-radius: 10px;
+      color: #fff;
+      text-align: center;
+    }
+
+    .course-swatch b {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .course-swatch span {
+      display: block;
+      margin-top: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9.5px;
+      opacity: 0.82;
+    }
+
+    .scope-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .scope {
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card-muted);
+    }
+
+    .scope h3 {
+      margin: 0 0 5px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .scope p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+
+    .checklist {
+      display: grid;
+      gap: 9px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .checklist li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .ok {
+      flex: none;
+      margin-top: 1px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--success-soft);
+      color: var(--success);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .warn {
+      flex: none;
+      margin-top: 1px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--warning-soft);
+      color: var(--warning);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .footer {
+      color: var(--faint);
+      font-size: 12px;
+      text-align: center;
+      padding: 0 24px 32px;
+    }
+
+    .footer code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+    }
+
+    @media (max-width: 920px) {
+      .demo-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .scope-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .course-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (max-width: 560px) {
+      .topbar {
+        padding: 12px 16px;
+      }
+
+      main {
+        padding: 0 16px;
+      }
+
+      .card {
+        padding: 18px;
+      }
+
+      .token-table th:nth-child(4),
+      .token-table td:nth-child(4) {
+        display: none;
+      }
+
+      .scope-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .course-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">教</span>
+      <div>
+        <h1>主题样式预览</h1>
+        <p>theme.css 浅色 / 深色令牌与组件示例</p>
+      </div>
+    </div>
+    <button class="theme-btn" id="themeToggle" type="button">切换深色</button>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="card-head">
+        <h2>核心主题令牌</h2>
+        <span class="badge">15 个变量</span>
+      </div>
+      <table class="token-table">
+        <thead>
+          <tr>
+            <th>令牌</th>
+            <th>浅色</th>
+            <th>深色</th>
+            <th>用途</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="token-name">--brand</td>
+            <td><div class="value"><span class="swatch" style="background:#1b5faa"></span><code>#1B5FAA</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:#4a9be8"></span><code>#4A9BE8</code></div></td>
+            <td class="usage">主色、按钮、选中态、链接</td>
+          </tr>
+          <tr>
+            <td class="token-name">--brand-soft</td>
+            <td><div class="value"><span class="swatch" style="background:rgba(27,95,170,.1)"></span><code>rgba(27,95,170,.10)</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:rgba(74,155,232,.16)"></span><code>rgba(74,155,232,.16)</code></div></td>
+            <td class="usage">主色浅底、标签、选中背景</td>
+          </tr>
+          <tr>
+            <td class="token-name">--bg</td>
+            <td><div class="value"><span class="swatch" style="background:#f5f6f8"></span><code>#F5F6F8</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:#0f1216"></span><code>#0F1216</code></div></td>
+            <td class="usage">页面背景</td>
+          </tr>
+          <tr>
+            <td class="token-name">--card</td>
+            <td><div class="value"><span class="swatch" style="background:#ffffff"></span><code>#FFFFFF</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:#171b20"></span><code>#171B20</code></div></td>
+            <td class="usage">卡片、TabBar、弹层</td>
+          </tr>
+          <tr>
+            <td class="token-name">--card-muted</td>
+            <td><div class="value"><span class="swatch" style="background:#f0f2f5"></span><code>#F0F2F5</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:#1e2329"></span><code>#1E2329</code></div></td>
+            <td class="usage">次级卡片、输入底、占位块</td>
+          </tr>
+          <tr>
+            <td class="token-name">--text</td>
+            <td><div class="value"><span class="swatch" style="background:#1a1c1f"></span><code>#1A1C1F</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:#ecedee"></span><code>#ECEDEE</code></div></td>
+            <td class="usage">主文字、标题</td>
+          </tr>
+          <tr>
+            <td class="token-name">--text-secondary</td>
+            <td><div class="value"><span class="swatch" style="background:#5f6368"></span><code>#5F6368</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:#a0a6ad"></span><code>#A0A6AD</code></div></td>
+            <td class="usage">次级文字、说明</td>
+          </tr>
+          <tr>
+            <td class="token-name">--text-tertiary</td>
+            <td><div class="value"><span class="swatch" style="background:#8a8f98"></span><code>#8A8F98</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:#6e757d"></span><code>#6E757D</code></div></td>
+            <td class="usage">辅助文字、时间、占位</td>
+          </tr>
+          <tr>
+            <td class="token-name">--border</td>
+            <td><div class="value"><span class="swatch" style="background:#e6e8eb"></span><code>#E6E8EB</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:#262b31"></span><code>#262B31</code></div></td>
+            <td class="usage">分割线、卡片描边</td>
+          </tr>
+          <tr>
+            <td class="token-name">--success</td>
+            <td><div class="value"><span class="swatch" style="background:#1e8e5a"></span><code>#1E8E5A</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:#4ade80"></span><code>#4ADE80</code></div></td>
+            <td class="usage">成功、已通过、正常状态</td>
+          </tr>
+          <tr>
+            <td class="token-name">--danger</td>
+            <td><div class="value"><span class="swatch" style="background:#c0392b"></span><code>#C0392B</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:#f87171"></span><code>#F87171</code></div></td>
+            <td class="usage">错误、失败、危险操作</td>
+          </tr>
+          <tr>
+            <td class="token-name">--warning</td>
+            <td><div class="value"><span class="swatch" style="background:#b7791f"></span><code>#B7791F</code></div></td>
+            <td><div class="value"><span class="swatch" style="background:#fbbf24"></span><code>#FBBF24</code></div></td>
+            <td class="usage">警告、离线提示、缓存说明</td>
+          </tr>
+          <tr>
+            <td class="token-name">--shadow</td>
+            <td><div class="value"><span class="swatch shadow"></span><code>0 2px 8px rgba(16,24,40,.06)</code></div></td>
+            <td><div class="value"><span class="swatch shadow"></span><code>0 2px 10px rgba(0,0,0,.40)</code></div></td>
+            <td class="usage">卡片阴影</td>
+          </tr>
+          <tr>
+            <td class="token-name">--radius</td>
+            <td><div class="value"><code>12px</code></div></td>
+            <td><div class="value"><code>12px</code></div></td>
+            <td class="usage">卡片、按钮、弹层圆角</td>
+          </tr>
+          <tr>
+            <td class="token-name">--tab-height</td>
+            <td><div class="value"><code>58px</code></div></td>
+            <td><div class="value"><code>58px</code></div></td>
+            <td class="usage">底部导航高度</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>组件示例</h2>
+        <span class="badge">同一套组件 · 两套变量</span>
+      </div>
+      <div class="demo-grid">
+        <div class="demo" data-mode="light">
+          <div class="demo-label"><span>LIGHT</span><span>--bg #F5F6F8</span></div>
+          <div class="demo-screen">
+            <div class="demo-top">
+              <div>
+                <p class="demo-greeting">下午好，同学</p>
+                <h3 class="demo-title">教务助手</h3>
+                <p class="demo-meta">2025-2026 学年第一学期 · 第 12 周</p>
+              </div>
+              <div class="demo-avatar">张</div>
+            </div>
+
+            <div class="demo-card">
+              <div class="demo-row">
+                <h4>今日课程</h4>
+                <span class="demo-link">查看课表</span>
+              </div>
+              <div class="demo-course">
+                <span class="demo-dot" style="--dot:#1b5faa"></span>
+                <div><b>高等数学</b><p>1-2 节 · 博学楼 A203</p></div>
+              </div>
+              <div class="demo-course">
+                <span class="demo-dot" style="--dot:#2f855a"></span>
+                <div><b>大学英语</b><p>3-4 节 · 明德楼 B105</p></div>
+              </div>
+            </div>
+
+            <div class="demo-actions">
+              <button class="demo-primary" type="button">保存设置</button>
+              <button class="demo-ghost" type="button">取消</button>
+            </div>
+
+            <div class="demo-tags">
+              <span class="demo-pill warning">课表离线缓存</span>
+              <span class="demo-pill success">已通过</span>
+              <span class="demo-pill danger">失败</span>
+            </div>
+
+            <div class="demo-input">搜索课程</div>
+
+            <div class="demo-tabbar">
+              <span class="active">首页</span>
+              <span>课表</span>
+              <span>成绩</span>
+              <span>我的</span>
+            </div>
+          </div>
+          <div class="demo-note">浅色：白卡片 + 浅灰背景，主色 #1B5FAA。</div>
+        </div>
+
+        <div class="demo" data-mode="dark">
+          <div class="demo-label"><span>DARK</span><span>--bg #0F1216</span></div>
+          <div class="demo-screen">
+            <div class="demo-top">
+              <div>
+                <p class="demo-greeting">下午好，同学</p>
+                <h3 class="demo-title">教务助手</h3>
+                <p class="demo-meta">2025-2026 学年第一学期 · 第 12 周</p>
+              </div>
+              <div class="demo-avatar">张</div>
+            </div>
+
+            <div class="demo-card">
+              <div class="demo-row">
+                <h4>今日课程</h4>
+                <span class="demo-link">查看课表</span>
+              </div>
+              <div class="demo-course">
+                <span class="demo-dot" style="--dot:#1b5faa"></span>
+                <div><b>高等数学</b><p>1-2 节 · 博学楼 A203</p></div>
+              </div>
+              <div class="demo-course">
+                <span class="demo-dot" style="--dot:#2f855a"></span>
+                <div><b>大学英语</b><p>3-4 节 · 明德楼 B105</p></div>
+              </div>
+            </div>
+
+            <div class="demo-actions">
+              <button class="demo-primary" type="button">保存设置</button>
+              <button class="demo-ghost" type="button">取消</button>
+            </div>
+
+            <div class="demo-tags">
+              <span class="demo-pill warning">课表离线缓存</span>
+              <span class="demo-pill success">已通过</span>
+              <span class="demo-pill danger">失败</span>
+            </div>
+
+            <div class="demo-input">搜索课程</div>
+
+            <div class="demo-tabbar">
+              <span class="active">首页</span>
+              <span>课表</span>
+              <span>成绩</span>
+              <span>我的</span>
+            </div>
+          </div>
+          <div class="demo-note">深色：深灰卡片 + 近黑背景，主色 #4A9BE8。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>课程块配色</h2>
+        <span class="badge">白字对比度 ≥ 4.5:1</span>
+      </div>
+      <div class="course-grid">
+        <div class="course-swatch" style="background:#1b5faa"><b>高等数学</b><span>#1B5FAA</span></div>
+        <div class="course-swatch" style="background:#2f855a"><b>大学英语</b><span>#2F855A</span></div>
+        <div class="course-swatch" style="background:#a16207"><b>数据结构</b><span>#A16207</span></div>
+        <div class="course-swatch" style="background:#805ad5"><b>操作系统</b><span>#805AD5</span></div>
+        <div class="course-swatch" style="background:#c05621"><b>计算机网络</b><span>#C05621</span></div>
+        <div class="course-swatch" style="background:#2c7a7b"><b>数据库</b><span>#2C7A7B</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>覆盖范围</h2>
+        <span class="badge">一套令牌 · 四处生效</span>
+      </div>
+      <div class="scope-grid">
+        <div class="scope">
+          <h3>WebView 页面</h3>
+          <p>theme.css 的 15 个变量驱动全部 Vue 页面与组件。</p>
+        </div>
+        <div class="scope">
+          <h3>系统栏</h3>
+          <p>ui.syncStatusBar + AppTheme 插件同步状态栏与导航栏。</p>
+        </div>
+        <div class="scope">
+          <h3>桌面组件</h3>
+          <p>WidgetTheme 按浅/深色与玻璃/透明/不透明生成组件配色。</p>
+        </div>
+        <div class="scope">
+          <h3>原生主题</h3>
+          <p>styles.xml、values-night、values-v35 控制启动页与静默页。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>核对与观察</h2>
+        <span class="badge">静态检查</span>
+      </div>
+      <ul class="checklist">
+        <li><span class="ok">OK</span>15 个主题变量全部有定义，且全部在页面/组件中被使用。</li>
+        <li><span class="ok">OK</span>浅色与深色通过 &lt;html data-theme&gt; 切换，无重复样式表。</li>
+        <li><span class="ok">OK</span>桌面组件配色与 theme.css 当前值一致。</li>
+        <li><span class="warn">注意</span>--warning 为 #B7791F，课程块琥珀色为 #A16207，属于两套语义色。</li>
+        <li><span class="warn">注意</span>深色主题下主按钮使用白字，与 #4A9BE8 的对比度约 2.9:1，低于 3:1；如需无障碍达标可改用深色字。</li>
+      </ul>
+    </section>
+  </main>
+
+  <div class="footer">
+    来源：<code>src/styles/theme.css</code> · <code>src/api/zf.js</code> ·
+    <code>WidgetTheme.java</code> · <code>res/values*/styles.xml</code><br>
+    预览文件：<code>docs/previews/theme-styles-preview.html</code>，仅用于视觉确认，不参与打包。
+  </div>
+
+  <script>
+    ;(function () {
+      var root = document.documentElement
+      var button = document.getElementById('themeToggle')
+      var stored = null
+
+      try {
+        stored = localStorage.getItem('jiaowu.theme-styles-preview')
+      } catch (error) {
+        stored = null
+      }
+
+      if (stored === 'light' || stored === 'dark') {
+        root.dataset.theme = stored
+      } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        root.dataset.theme = 'dark'
+      }
+
+      function syncButton() {
+        button.textContent = root.dataset.theme === 'dark' ? '切换浅色' : '切换深色'
+      }
+
+      button.addEventListener('click', function () {
+        root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+        try {
+          localStorage.setItem('jiaowu.theme-styles-preview', root.dataset.theme)
+        } catch (error) {
+          // 存储不可用时只影响下次打开
+        }
+        syncButton()
+      })
+
+      syncButton()
+    })()
+  </script>
+</body>
+</html>

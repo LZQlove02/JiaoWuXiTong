@@ -2,12 +2,20 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
+import { isSenrenUnlocked } from '../utils/easterEgg'
+import { SENREN_CHARACTER_KEYS } from '../senren/characterKeys'
 
 const AppTheme = registerPlugin('AppTheme')
 const STORAGE_KEY = 'jiaowu.theme'
+const SKIN_KEY = 'jiaowu.skin'
+const CHARACTER_KEY = 'jiaowu.senren.character'
 
 export const useUiStore = defineStore('ui', () => {
   const theme = ref('system')
+  // 彩蛋皮肤叠在浅/深色之上：data-theme 仍只负责 light / dark，
+  // data-skin 负责和风装饰，避免影响系统栏、桌面组件等既有 light/dark 判断。
+  const skin = ref('default')
+  const senrenCharacter = ref(readSavedCharacter())
   // 跟随系统时，用 WebView 的 prefers-color-scheme 作为唯一深浅色来源；
   // 桌面组件也取这个结果，避免原生 uiMode 与 App 内主题判断不一致。
   const systemDark = ref(window.matchMedia('(prefers-color-scheme: dark)').matches)
@@ -36,13 +44,24 @@ export const useUiStore = defineStore('ui', () => {
 
   // App 当前实际生效的深浅色（跟随系统时已解析成 light / dark）
   const effectiveTheme = computed(() => resolveTheme(theme.value))
+  // 未解锁或未选择时一律回退到默认皮肤
+  const effectiveSkin = computed(() =>
+    skin.value === 'senren' && isSenrenUnlocked() ? 'senren' : 'default'
+  )
+
+  function backgroundColors(resolved) {
+    if (effectiveSkin.value === 'senren') {
+      return resolved === 'dark' ? '#0e1626' : '#f7f1e3'
+    }
+    return resolved === 'dark' ? '#0f1216' : '#f5f6f8'
+  }
 
   async function syncStatusBar(resolved) {
     if (!Capacitor.isNativePlatform()) return
     try {
       await StatusBar.setOverlaysWebView({ overlay: false })
       await StatusBar.setBackgroundColor({
-        color: resolved === 'dark' ? '#0f1216' : '#f5f6f8'
+        color: backgroundColors(resolved)
       })
       await StatusBar.setStyle({
         style: resolved === 'dark' ? Style.Dark : Style.Light
@@ -64,16 +83,26 @@ export const useUiStore = defineStore('ui', () => {
   // 其余情况与页面背景一致，避免底部出现色差条
   function navBarColor(resolved) {
     const fullWidthTab = tabBarVisible.value && window.innerWidth < 768
-    if (fullWidthTab) return resolved === 'dark' ? '#171b20' : '#ffffff'
-    return resolved === 'dark' ? '#0f1216' : '#f5f6f8'
+    if (fullWidthTab) {
+      if (effectiveSkin.value === 'senren') {
+        return resolved === 'dark' ? '#151f30' : '#fffdf7'
+      }
+      return resolved === 'dark' ? '#171b20' : '#ffffff'
+    }
+    return backgroundColors(resolved)
   }
 
   function applyTheme() {
     const resolved = resolveTheme(theme.value)
     document.documentElement.dataset.theme = resolved
+    if (effectiveSkin.value === 'senren') {
+      document.documentElement.dataset.skin = 'senren'
+    } else {
+      delete document.documentElement.dataset.skin
+    }
     // 与 index.html 的首帧预置保持一致，运行时切换也同步浏览器主题色
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f1216' : '#f5f6f8')
+    if (meta) meta.setAttribute('content', backgroundColors(resolved))
     syncStatusBar(resolved)
   }
 
@@ -87,10 +116,40 @@ export const useUiStore = defineStore('ui', () => {
     }
   }
 
+  function readSavedSkin() {
+    try {
+      return localStorage.getItem(SKIN_KEY)
+    } catch (error) {
+      return null
+    }
+  }
+
+  function readSavedCharacter() {
+    try {
+      const value = localStorage.getItem(CHARACTER_KEY)
+      return SENREN_CHARACTER_KEYS.includes(value) ? value : 'murasame'
+    } catch (error) {
+      return 'murasame'
+    }
+  }
+
+  function setSenrenCharacter(key) {
+    const next = SENREN_CHARACTER_KEYS.includes(key) ? key : 'murasame'
+    senrenCharacter.value = next
+    try {
+      localStorage.setItem(CHARACTER_KEY, next)
+    } catch (error) {
+      // 存储不可用时只在本次会话内生效
+    }
+  }
+
   function initTheme() {
     const saved = readSavedTheme()
     if (saved === 'light' || saved === 'dark' || saved === 'system') {
       theme.value = saved
+    }
+    if (readSavedSkin() === 'senren' && isSenrenUnlocked()) {
+      skin.value = 'senren'
     }
     applyTheme()
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
@@ -120,6 +179,17 @@ export const useUiStore = defineStore('ui', () => {
     applyTheme()
   }
 
+  function setSkin(value) {
+    const next = value === 'senren' && isSenrenUnlocked() ? 'senren' : 'default'
+    skin.value = next
+    try {
+      localStorage.setItem(SKIN_KEY, next)
+    } catch (error) {
+      // 存储不可用，静默忽略
+    }
+    applyTheme()
+  }
+
   function setTabBarVisible(value) {
     const next = Boolean(value)
     if (tabBarVisible.value === next) return
@@ -130,6 +200,9 @@ export const useUiStore = defineStore('ui', () => {
   return {
     theme,
     effectiveTheme,
+    skin,
+    effectiveSkin,
+    senrenCharacter,
     tabBarVisible,
     setTabBarVisible,
     hasOverlay,
@@ -137,6 +210,8 @@ export const useUiStore = defineStore('ui', () => {
     clearOverlayCloser,
     closeOverlay,
     initTheme,
-    setTheme
+    setTheme,
+    setSkin,
+    setSenrenCharacter
   }
 })

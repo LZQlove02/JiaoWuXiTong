@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
@@ -9,12 +9,18 @@
       ;(function () {
         try {
           var saved = localStorage.getItem('jiaowu.theme')
-          var dark = saved === 'dark'
-            || ((!saved || saved === 'system')
-              && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          var dark =
+            saved === 'dark' ||
+            ((!saved || saved === 'system') &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches)
           document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+          var senren =
+            localStorage.getItem('jiaowu.skin') === 'senren' &&
+            localStorage.getItem('jiaowu.easter.senren') === '1'
+          if (senren) document.documentElement.dataset.skin = 'senren'
+          var bg = senren ? (dark ? '#0e1626' : '#f7f1e3') : dark ? '#0f1216' : '#f5f6f8'
           var meta = document.querySelector('meta[name="theme-color"]')
-          if (meta) meta.setAttribute('content', dark ? '#0f1216' : '#f5f6f8')
+          if (meta) meta.setAttribute('content', bg)
         } catch (error) {
           // 存储不可用时交给 Vue 挂载后的默认主题
         }

@@ -15,6 +15,51 @@
           {{ option.label }}
         </button>
       </div>
+
+      <div v-if="senrenUnlocked" class="skin-block">
+        <div class="skin-label">
+          <span>彩蛋主题</span>
+          <span class="tiny">已解锁</span>
+        </div>
+        <div class="skin-row">
+          <button
+            class="skin-btn"
+            :class="{ 'is-active': ui.effectiveSkin === 'default' }"
+            @click="ui.setSkin('default')"
+          >
+            默认
+          </button>
+          <button
+            class="skin-btn"
+            :class="{ 'is-active': ui.effectiveSkin === 'senren' }"
+            @click="ui.setSkin('senren')"
+          >
+            千恋万花
+          </button>
+        </div>
+        <div class="skin-label skin-label--spaced">
+          <span>角色立绘</span>
+          <span class="tiny">仅彩蛋主题</span>
+        </div>
+        <div class="skin-row skin-row--characters">
+          <button
+            v-for="character in senrenCharacters"
+            :key="character.key"
+            class="skin-btn"
+            :class="{ 'is-active': ui.senrenCharacter === character.key }"
+            @click="ui.setSenrenCharacter(character.key)"
+          >
+            {{ character.name }}
+          </button>
+        </div>
+        <label class="skin-sound">
+          <input v-model="senrenSound" type="checkbox" @change="onSenrenSoundChange" />
+          <span>彩蛋语音</span>
+        </label>
+        <p class="skin-note">
+          和风夏日配色、四位角色立绘与语音；再次在「关于」页连续点击版本号 7 次可隐藏。
+        </p>
+      </div>
     </section>
 
     <h2 class="section-title">隐私与数据</h2>
@@ -119,6 +164,9 @@ import { revokeBackgroundConsent } from '../utils/backgroundConsent'
 import { revokeKeepAliveConsent } from '../utils/keepAliveConsent'
 import { estimateLocalStorageBytes, formatBytes } from '../utils/storage'
 import { describeUpdateLabel } from '../utils/update'
+import { isSenrenUnlocked } from '../utils/easterEgg'
+import { isSenrenSoundEnabled, setSenrenSoundEnabled } from '../utils/senrenSound'
+import { SENREN_CHARACTERS } from '../senren/characters'
 import AppIcon from '../components/AppIcon.vue'
 import BackBar from '../components/BackBar.vue'
 import ConsentGate from '../components/ConsentGate.vue'
@@ -136,6 +184,9 @@ const themeOptions = [
 ]
 
 const toast = ref('')
+const senrenUnlocked = ref(isSenrenUnlocked())
+const senrenSound = ref(isSenrenSoundEnabled())
+const senrenCharacters = SENREN_CHARACTERS
 const disclaimerOpen = ref(false)
 const disclaimerVersion = DISCLAIMER_VERSION
 const privacyVersion = PRIVACY_VERSION
@@ -158,6 +209,10 @@ function showToast(message) {
   setTimeout(() => {
     toast.value = ''
   }, 1600)
+}
+
+function onSenrenSoundChange() {
+  setSenrenSoundEnabled(senrenSound.value)
 }
 
 async function refreshStorage() {
@@ -291,6 +346,71 @@ onMounted(async () => {
   background: var(--brand-soft);
   color: var(--brand);
   font-weight: 600;
+}
+
+.skin-block {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.skin-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.skin-row {
+  display: flex;
+  gap: 8px;
+}
+
+.skin-label--spaced {
+  margin-top: 12px;
+}
+
+.skin-row--characters .skin-btn {
+  padding: 8px 0;
+  font-size: 12px;
+}
+
+.skin-btn {
+  flex: 1;
+  padding: 9px 0;
+  border-radius: 10px;
+  background: var(--card-muted);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.skin-btn.is-active {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.skin-sound {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.skin-sound input {
+  accent-color: var(--brand);
+}
+
+.skin-note {
+  margin-top: 8px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .settings {
