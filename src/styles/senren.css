@@ -1,4 +1,5 @@
-/* 彩蛋皮肤：只覆盖颜色与装饰，不改变页面结构和 light / dark 判定 */
+/* 彩蛋皮肤：只覆盖颜色与装饰，不改变页面结构和 light / dark 判定。
+   颜色值需与 src/senren/palette.js、index.html 首帧脚本保持一致（tests/senrenPalette.test.js 校验）。 */
 :root[data-skin='senren'] {
   --brand: #a63a2e;
   --brand-soft: rgba(166, 58, 46, 0.1);
@@ -18,12 +19,19 @@
   --senren-hydrangea: #7468a8;
   --senren-indigo: #2e4a6b;
   --senren-gold: #b8912f;
+  --senren-gold-line: rgba(184, 145, 47, 0.28);
+  --senren-gold-soft: rgba(184, 145, 47, 0.14);
   --senren-pattern: rgba(166, 58, 46, 0.055);
+  /* 首页 hero 遮罩：由 --bg 派生，避免在组件里另写一套 rgba */
+  --senren-shade-strong: rgba(247, 241, 227, 0.97);
+  --senren-shade-mid: rgba(247, 241, 227, 0.88);
+  --senren-shade-soft: rgba(247, 241, 227, 0.55);
+  --senren-shade-faint: rgba(247, 241, 227, 0.18);
 }
 
 :root[data-skin='senren'][data-theme='dark'] {
-  --brand: #c94f3d;
-  --brand-soft: rgba(201, 79, 61, 0.18);
+  --brand: #e0654f;
+  --brand-soft: rgba(224, 101, 79, 0.18);
   --bg: #0e1626;
   --card: #151f30;
   --card-muted: #1c2940;
@@ -39,7 +47,13 @@
   --senren-hydrangea: #a99be0;
   --senren-indigo: #8fb3d9;
   --senren-gold: #e5c15a;
+  --senren-gold-line: rgba(229, 193, 90, 0.3);
+  --senren-gold-soft: rgba(229, 193, 90, 0.15);
   --senren-pattern: rgba(201, 79, 61, 0.075);
+  --senren-shade-strong: rgba(14, 22, 38, 0.97);
+  --senren-shade-mid: rgba(14, 22, 38, 0.88);
+  --senren-shade-soft: rgba(14, 22, 38, 0.55);
+  --senren-shade-faint: rgba(14, 22, 38, 0.18);
 }
 
 [data-skin='senren'] body {
@@ -78,7 +92,7 @@
 }
 
 [data-skin='senren'] .card {
-  border: 1px solid var(--border);
+  border: 1px solid var(--senren-gold-line);
   box-shadow: var(--shadow);
 }
 
@@ -88,7 +102,33 @@ html[data-skin='senren'] .section-title,
 html[data-skin='senren'] .app-name,
 html[data-skin='senren'] .brand-title {
   font-family: var(--senren-serif);
-  letter-spacing: 0.3px;
+  letter-spacing: 0.6px;
+}
+
+/* 章节语法：朱红细条 + 金线收尾，统一所有卡片的标题层级 */
+html[data-skin='senren'] .card-title,
+html[data-skin='senren'] .section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-skin='senren'] .card-title::before {
+  content: '';
+  flex: none;
+  width: 3px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--brand);
+}
+
+html[data-skin='senren'] .section-title::after {
+  content: '';
+  flex: none;
+  width: 26px;
+  height: 1px;
+  background: var(--senren-gold);
+  opacity: 0.7;
 }
 
 html[data-skin='senren'] .sso {

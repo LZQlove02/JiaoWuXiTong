@@ -107,7 +107,13 @@ import {
   isPrivacyAccepted
 } from './utils/privacy'
 import { pruneLocalData } from './utils/retention'
-import { clearWidgetNow, resyncWidget, syncWidget, syncWidgetTheme } from './widget/sync'
+import {
+  clearWidgetNow,
+  resyncWidget,
+  resyncWidgetTheme,
+  syncWidget,
+  syncWidgetTheme
+} from './widget/sync'
 import { deepLinkPath } from './utils/deepLink'
 
 const route = useRoute()
@@ -227,6 +233,7 @@ function installWidgetSync() {
     messages: academic.messages,
     portalNotices: academic.portalNotices,
     sectionTimes: scheduleSettings.times,
+    senrenCharacter: ui.senrenCharacter,
     changeUnread: changes.unread,
     changeEnabled: changes.enabled,
     changeKnown: changes.loaded && !changes.error
@@ -241,6 +248,7 @@ function installWidgetSync() {
       () => academic.portalNotices,
       () => scheduleSettings.times,
       () => scheduleSettings.periodCount,
+      () => ui.senrenCharacter,
       () => changes.unread,
       () => changes.enabled
     ],
@@ -264,7 +272,10 @@ function installWidgetSync() {
   // 普通同步会跳过，这里强制重写一次，组件才会从「打开 App 同步课表」恢复。
   // 会话恢复期间不能写，否则冷启动会先写一份 loggedIn=false，桌面闪一下「请登录」
   CapApp.addListener('appStateChange', ({ isActive }) => {
-    if (isActive && !auth.restoring) resyncWidget(context)
+    if (isActive && !auth.restoring) {
+      resyncWidget(context)
+      resyncWidgetTheme(widgetTheme.value)
+    }
   })
   // 跟随系统时，系统深浅色切换会改变 effectiveTheme；
   // 切换彩蛋皮肤时 widgetTheme 同样变化，组件与 App 同步更新
@@ -282,7 +293,7 @@ function installWidgetSync() {
     () => auth.isLoggedIn,
     (loggedIn) => {
       if (!loggedIn) {
-        clearWidgetNow()
+        clearWidgetNow(ui.senrenCharacter)
         changes.refresh()
       } else {
         changes.init()

@@ -17,10 +17,10 @@ import com.lzqlove.jiaowu.R;
  */
 final class WeekWidgetBinder {
 
-    // 与 widget_week.xml 对应：根布局上下内边距 + 标题行 + 网格上方间距（dp）。
+    // 与 widget_week.xml 对应：根布局上下内边距 + 标题行 + 金线分隔 + 网格上方间距（dp）。
     // 标题行加了「下周 ›」后从 16dp 长到 24dp（minHeight 保证点击区），46 → 54；
-    // 改布局必须同步这里，否则位图会被 fitCenter 缩出细边。
-    private static final int CHROME_DP = 54;
+    // 千恋万花新增 1dp 金线分隔后 → 55。改布局必须同步这里，否则位图会被 fitCenter 缩出细边。
+    private static final int CHROME_DP = 55;
     // 根布局左右各 10dp，位图宽度要扣掉
     private static final int H_PADDING_DP = 20;
 
@@ -35,7 +35,8 @@ final class WeekWidgetBinder {
         }
 
         views.setInt(R.id.widget_root, "setBackgroundResource", theme.rootBackgroundRes());
-        WidgetSenrenBinder.bind(views, theme);
+        WidgetSenrenBinder.bind(views, theme, payload);
+        WidgetSenrenBinder.bindWeekWatermark(views, theme, payload);
         views.setTextColor(R.id.widget_week_title, theme.text);
         views.setTextColor(R.id.widget_week_updated, theme.tertiary);
         views.setTextColor(R.id.widget_week_state, theme.tertiary);

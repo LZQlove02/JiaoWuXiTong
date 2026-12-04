@@ -1,0 +1,45 @@
+<!--
+  千恋万花全透明档：32% 和纸底 + 70% 金边，对应已批准预览的
+  rgba(255, 253, 247, 0.32) 与 rgba(184, 145, 47, 0.7)。
+  与其余两档共用和纸纹理、鸟居、四角金线与紫阳花装饰。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#52FFFDF7" />
+            <corners android:radius="20dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#B3B8912F" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/washi_tile" />
+    <item
+        android:width="88dp"
+        android:height="88dp"
+        android:drawable="@drawable/ic_widget_torii_watermark"
+        android:gravity="bottom|left" />
+    <item
+        android:width="12dp"
+        android:height="12dp"
+        android:drawable="@drawable/ic_widget_corner_tl"
+        android:gravity="top|left" />
+    <item
+        android:width="12dp"
+        android:height="12dp"
+        android:drawable="@drawable/ic_widget_corner_tr"
+        android:gravity="top|right" />
+    <item
+        android:width="12dp"
+        android:height="12dp"
+        android:drawable="@drawable/ic_widget_corner_bl"
+        android:gravity="bottom|left" />
+    <item
+        android:width="12dp"
+        android:height="12dp"
+        android:drawable="@drawable/ic_widget_corner_br"
+        android:gravity="bottom|right" />
+    <item
+        android:drawable="@drawable/ic_widget_hydrangea"
+        android:gravity="bottom|end" />
+</layer-list>

@@ -2,8 +2,13 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
-import { isSenrenUnlocked } from '../utils/easterEgg'
+import {
+  isSenrenUnlocked,
+  lockSenren as persistSenrenLock,
+  unlockSenren as persistSenrenUnlock
+} from '../utils/easterEgg'
 import { SENREN_CHARACTER_KEYS } from '../senren/characterKeys'
+import { SENREN_PALETTE } from '../senren/palette'
 
 const AppTheme = registerPlugin('AppTheme')
 const STORAGE_KEY = 'jiaowu.theme'
@@ -15,6 +20,8 @@ export const useUiStore = defineStore('ui', () => {
   // 彩蛋皮肤叠在浅/深色之上：data-theme 仍只负责 light / dark，
   // data-skin 负责和风装饰，避免影响系统栏、桌面组件等既有 light/dark 判断。
   const skin = ref('default')
+  // 解锁态放进响应式状态：设置页与 effectiveSkin 都跟随它，避免各处重复读 localStorage
+  const senrenUnlocked = ref(isSenrenUnlocked())
   const senrenCharacter = ref(readSavedCharacter())
   // 跟随系统时，用 WebView 的 prefers-color-scheme 作为唯一深浅色来源；
   // 桌面组件也取这个结果，避免原生 uiMode 与 App 内主题判断不一致。
@@ -46,13 +53,11 @@ export const useUiStore = defineStore('ui', () => {
   const effectiveTheme = computed(() => resolveTheme(theme.value))
   // 未解锁或未选择时一律回退到默认皮肤
   const effectiveSkin = computed(() =>
-    skin.value === 'senren' && isSenrenUnlocked() ? 'senren' : 'default'
+    skin.value === 'senren' && senrenUnlocked.value ? 'senren' : 'default'
   )
 
   function backgroundColors(resolved) {
-    if (effectiveSkin.value === 'senren') {
-      return resolved === 'dark' ? '#0e1626' : '#f7f1e3'
-    }
+    if (effectiveSkin.value === 'senren') return SENREN_PALETTE[resolved].bg
     return resolved === 'dark' ? '#0f1216' : '#f5f6f8'
   }
 
@@ -84,9 +89,7 @@ export const useUiStore = defineStore('ui', () => {
   function navBarColor(resolved) {
     const fullWidthTab = tabBarVisible.value && window.innerWidth < 768
     if (fullWidthTab) {
-      if (effectiveSkin.value === 'senren') {
-        return resolved === 'dark' ? '#151f30' : '#fffdf7'
-      }
+      if (effectiveSkin.value === 'senren') return SENREN_PALETTE[resolved].card
       return resolved === 'dark' ? '#171b20' : '#ffffff'
     }
     return backgroundColors(resolved)
@@ -148,7 +151,8 @@ export const useUiStore = defineStore('ui', () => {
     if (saved === 'light' || saved === 'dark' || saved === 'system') {
       theme.value = saved
     }
-    if (readSavedSkin() === 'senren' && isSenrenUnlocked()) {
+    senrenUnlocked.value = isSenrenUnlocked()
+    if (readSavedSkin() === 'senren' && senrenUnlocked.value) {
       skin.value = 'senren'
     }
     applyTheme()
@@ -180,7 +184,7 @@ export const useUiStore = defineStore('ui', () => {
   }
 
   function setSkin(value) {
-    const next = value === 'senren' && isSenrenUnlocked() ? 'senren' : 'default'
+    const next = value === 'senren' && senrenUnlocked.value ? 'senren' : 'default'
     skin.value = next
     try {
       localStorage.setItem(SKIN_KEY, next)
@@ -188,6 +192,20 @@ export const useUiStore = defineStore('ui', () => {
       // 存储不可用，静默忽略
     }
     applyTheme()
+  }
+
+  function unlockSenren() {
+    persistSenrenUnlock()
+    senrenUnlocked.value = true
+    // 解锁会改变 effectiveSkin 的判定，刷新一次让 data-skin 与状态栏保持一致
+    applyTheme()
+  }
+
+  // 隐藏彩蛋：解锁标记与皮肤选择必须一起回退，避免留下「已锁定但仍选中 senren」的脏状态
+  function disableSenren() {
+    persistSenrenLock()
+    senrenUnlocked.value = false
+    setSkin('default')
   }
 
   function setTabBarVisible(value) {
@@ -202,6 +220,7 @@ export const useUiStore = defineStore('ui', () => {
     effectiveTheme,
     skin,
     effectiveSkin,
+    senrenUnlocked,
     senrenCharacter,
     tabBarVisible,
     setTabBarVisible,
@@ -212,6 +231,8 @@ export const useUiStore = defineStore('ui', () => {
     initTheme,
     setTheme,
     setSkin,
+    unlockSenren,
+    disableSenren,
     setSenrenCharacter
   }
 })

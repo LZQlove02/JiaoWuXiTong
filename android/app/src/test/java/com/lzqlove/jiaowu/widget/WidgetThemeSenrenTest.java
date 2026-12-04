@@ -10,7 +10,7 @@ import org.junit.Test;
 
 /**
  * 千恋万花组件的浅色限定：固定和纸配色，不跟随系统深色；
- * 不透明档铺和纸卡片，玻璃档铺半透明奶油底，全透明档不铺底。
+ * 不透明档铺和纸卡片，玻璃档铺半透明奶油底，全透明档铺低透明度和纸底。
  */
 public class WidgetThemeSenrenTest {
 
@@ -38,8 +38,13 @@ public class WidgetThemeSenrenTest {
     }
 
     @Test
-    public void transparentDrawsNoRootBackground() {
-        assertEquals(0, WidgetTheme.senren(WidgetStore.STYLE_TRANSPARENT).rootBackgroundRes());
+    public void transparentUsesTranslucentPaper() {
+        WidgetTheme theme = WidgetTheme.senren(WidgetStore.STYLE_TRANSPARENT);
+
+        assertEquals(R.drawable.widget_senren_transparent, theme.rootBackgroundRes());
+        // 透明档的底仍不可控，中灰文字要压深
+        assertEquals(0xFF3A342E, theme.secondary);
+        assertEquals(0xFF514A42, theme.tertiary);
     }
 
     @Test

@@ -14,7 +14,8 @@ final class NextClassWidgetBinder {
                              int appWidgetId) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_next);
         views.setInt(R.id.widget_root, "setBackgroundResource", theme.rootBackgroundRes());
-        WidgetSenrenBinder.bind(views, theme);
+        WidgetSenrenBinder.bind(views, theme, payload);
+        WidgetSenrenBinder.bindFooterIcon(views, theme);
         views.setOnClickPendingIntent(R.id.widget_root,
             WidgetDeepLink.open(context, "schedule", WidgetDeepLink.REQUEST_NEXT));
 

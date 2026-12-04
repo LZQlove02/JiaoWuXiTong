@@ -24,8 +24,8 @@ export function updateWidget(payload) {
   return call('update', { payload: JSON.stringify(payload) })
 }
 
-export function clearWidget() {
-  return call('clear')
+export function clearWidget(character) {
+  return call('clear', character ? { character } : {})
 }
 
 export function setWidgetTheme(theme) {

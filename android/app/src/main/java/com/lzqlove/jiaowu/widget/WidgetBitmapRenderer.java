@@ -177,8 +177,10 @@ public final class WidgetBitmapRenderer {
                 float lineY = block.top + edge.getStrokeWidth() / 2f;
                 canvas.drawLine(block.left + radius, lineY, block.right - radius, lineY, edge);
             } else {
-                // 不透明 / 液态玻璃档：冷色三档，无描边，仅 20% / 40% 填充
-                fill.setColor(theme.courseFill(tierOf(item.name)));
+                // 不透明 / 液态玻璃档：冷色三档，无描边，仅 20% / 40% 填充。
+                // 千恋万花优先用 payload 里的课程清单索引；老 payload 退回名称哈希。
+                int tier = theme.isSenren() && item.tint >= 0 ? item.tint : tierOf(item.name);
+                fill.setColor(theme.courseFill(tier));
                 canvas.drawRoundRect(block, radius, radius, fill);
             }
 
@@ -222,6 +224,7 @@ public final class WidgetBitmapRenderer {
                 copy.end = item.end;
                 copy.name = item.name;
                 copy.room = item.room;
+                copy.tint = item.tint;
                 merged.add(copy);
             } else {
                 hit.end = Math.max(hit.end, item.end);
@@ -465,7 +468,7 @@ public final class WidgetBitmapRenderer {
     }
 
     // 课表色按课程名哈希固定分配：同一门课每次刷新、每个尺寸都落在同一档。
-    // 普通主题取模 3 落到冷色三档，千恋万花取模 6 落到六色和风盘。
+    // 普通主题取模 3 落到冷色三档；千恋万花由 payload.tint 提供清单索引，老数据才回退到这里。
     private static int tierOf(String name) {
         if (name == null || name.isEmpty()) return 0;
         return Math.floorMod(name.hashCode(), 6);

@@ -33,5 +33,18 @@ export const icons = {
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg>',
   refresh:
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M21 4v5h-5"/></svg>',
-  mail: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7.5l8.5 6 8.5-6"/></svg>'
+  mail: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7.5l8.5 6 8.5-6"/></svg>',
+  // 千恋万花彩蛋首页入口：和风器物图标（风铃 / 樱花 / 手帐 / 书信 / 书卷 / 折扇）
+  'entry-furin':
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z"/><path d="M12 2v4M12 14v2"/><path d="M10.5 16h3l-.6 5h-1.8z"/><circle cx="12" cy="15" r=".9" fill="var(--senren-gold)" stroke="none"/></svg>',
+  'entry-sakura':
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="2.3"/><circle cx="16.6" cy="10.3" r="2.3"/><circle cx="14.9" cy="15.8" r="2.3"/><circle cx="9.1" cy="15.8" r="2.3"/><circle cx="7.4" cy="10.3" r="2.3"/><circle cx="12" cy="12" r="1.3" fill="var(--senren-gold)" stroke="none"/></svg>',
+  'entry-techo':
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/><path d="M8 13h2M12 13h2M16 13h.01M8 16.5h2M12 16.5h2M16 16.5h.01"/><circle cx="17.5" cy="6.8" r=".9" fill="var(--senren-gold)" stroke="none"/></svg>',
+  'entry-letter':
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="m4 8 8 5 8-5"/><circle cx="16.5" cy="15" r="1.4" fill="var(--senren-gold)" stroke="none"/></svg>',
+  'entry-book':
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a3 3 0 0 1 3-3h5v15H7a3 3 0 0 0-3 3z"/><path d="M20 7a3 3 0 0 0-3-3h-5v15h5a3 3 0 0 1 3 3z"/><path d="M12 4v15"/><path d="M15 4v5l1.5-1 1.5 1V4" fill="var(--senren-gold)" stroke="none"/></svg>',
+  'entry-fan':
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19 5 9a8 8 0 0 1 14 0z"/><path d="M12 19V8M12 19l-4-9M12 19l4-9"/><path d="M5 9h14" stroke="var(--senren-gold)"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></svg>'
 }

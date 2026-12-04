@@ -12,6 +12,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.lzqlove.jiaowu.widget.NextClassWidgetProvider;
 import com.lzqlove.jiaowu.widget.TodayWidgetProvider;
 import com.lzqlove.jiaowu.widget.WeekWidgetProvider;
+import com.lzqlove.jiaowu.widget.WidgetPayload;
 import com.lzqlove.jiaowu.widget.WidgetStore;
 import com.lzqlove.jiaowu.widget.WidgetTheme;
 import com.lzqlove.jiaowu.widget.WidgetUpdater;
@@ -44,8 +45,10 @@ public class WidgetBridgePlugin extends Plugin {
 
     @PluginMethod
     public void clear(PluginCall call) {
-        // 只清内容、保留主题，组件显示「请登录」而不是旧课表
-        WidgetStore.writePayload(getContext(), "{\"schema\":1,\"loggedIn\":false}");
+        // 只清内容、保留主题与角色：组件显示「请登录」而不是旧课表，
+        // 角色仍需保留，否则千恋万花徽章会回退为默认的丛雨。
+        String character = call.getString("character", "");
+        WidgetStore.writePayload(getContext(), WidgetPayload.loggedOutJson(character));
         Log.i(TAG, "clear");
         WidgetUpdater.refreshAll(getContext());
         call.resolve();

@@ -18,6 +18,7 @@
             localStorage.getItem('jiaowu.skin') === 'senren' &&
             localStorage.getItem('jiaowu.easter.senren') === '1'
           if (senren) document.documentElement.dataset.skin = 'senren'
+          // 千恋万花首帧背景色：与 src/senren/palette.js、senren.css 保持一致
           var bg = senren ? (dark ? '#0e1626' : '#f7f1e3') : dark ? '#0f1216' : '#f5f6f8'
           var meta = document.querySelector('meta[name="theme-color"]')
           if (meta) meta.setAttribute('content', bg)

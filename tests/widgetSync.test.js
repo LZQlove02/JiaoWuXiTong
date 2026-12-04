@@ -18,6 +18,7 @@ import {
   clearWidgetNow,
   resetWidgetSync,
   resyncWidget,
+  resyncWidgetTheme,
   syncWidget,
   syncWidgetTheme
 } from '../src/widget/sync'
@@ -111,6 +112,12 @@ describe('组件同步', () => {
     expect(updateWidget).not.toHaveBeenCalled()
   })
 
+  it('退出登录清空时把当前角色传给原生，避免徽章回退默认值', () => {
+    clearWidgetNow('fangno')
+
+    expect(clearWidget).toHaveBeenCalledWith('fangno')
+  })
+
   it('清空之后同样的内容可以重新写入', () => {
     syncWidget(context())
     vi.advanceTimersByTime(300)
@@ -127,6 +134,35 @@ describe('组件同步', () => {
     expect(setWidgetTheme).toHaveBeenCalledTimes(1)
 
     syncWidgetTheme('light')
+    expect(setWidgetTheme).toHaveBeenCalledTimes(2)
+  })
+
+  it('payload 写入失败后同样的内容会重试', async () => {
+    updateWidget.mockResolvedValueOnce(false).mockResolvedValue(true)
+
+    syncWidget(context())
+    await vi.advanceTimersByTimeAsync(300)
+    syncWidget(context())
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(updateWidget).toHaveBeenCalledTimes(2)
+  })
+
+  it('主题写入失败后同样的主题会重试', async () => {
+    setWidgetTheme.mockResolvedValueOnce(false).mockResolvedValue(true)
+
+    await syncWidgetTheme('senren')
+    await syncWidgetTheme('senren')
+
+    expect(setWidgetTheme).toHaveBeenCalledTimes(2)
+  })
+
+  it('回前台强制重发主题，即使与上次相同', async () => {
+    await syncWidgetTheme('senren')
+    expect(setWidgetTheme).toHaveBeenCalledTimes(1)
+
+    await resyncWidgetTheme('senren')
+
     expect(setWidgetTheme).toHaveBeenCalledTimes(2)
   })
 

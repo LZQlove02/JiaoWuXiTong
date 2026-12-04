@@ -83,7 +83,8 @@ describe('小组件 payload：课表', () => {
       endTime: '15:55',
       name: '机器学习与深度学习',
       room: 'T2-A412',
-      color: '#C0392B'
+      color: '#C0392B',
+      tint: 1
     })
   })
 
@@ -405,6 +406,7 @@ describe('小组件 payload：整体契约', () => {
     expect(Object.keys(payload).sort()).toEqual([
       'account',
       'changeBadge',
+      'character',
       'grades',
       'loggedIn',
       'messages',
@@ -423,6 +425,7 @@ describe('小组件 payload：整体契约', () => {
       'weekAnchor'
     ])
     expect(payload.account).toEqual({ name: '测试同学 B' })
+    expect(payload.character).toBe('murasame')
     expect(payload.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/)
     expect(payload.updatedAtLabel).toBe('09:00')
   })

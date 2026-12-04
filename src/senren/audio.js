@@ -73,13 +73,3 @@ export function playGreetingVoice() {
 export function playTabVoice(key) {
   play(tabVoiceNames[key] || randomOf(murasameVoiceNames))
 }
-
-export function stopSenrenVoice() {
-  if (!player) return
-  try {
-    player.pause()
-    player.removeAttribute('src')
-  } catch (error) {
-    // 忽略
-  }
-}

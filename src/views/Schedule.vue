@@ -172,6 +172,7 @@ import { useChangesStore } from '../stores/changes'
 import { useScheduleSettingsStore } from '../stores/scheduleSettings'
 import { lastNavigation } from '../utils/navDirection'
 import { useUiStore } from '../stores/ui'
+import { buildCourseTints, senrenCourseColorByTint } from '../senren/courseColor'
 import { formatDateTime, getWeekday } from '../utils/date'
 import { readableTextColor } from '../utils/color'
 import { changeMeta } from '../utils/changeLabels'
@@ -184,6 +185,7 @@ const academic = useAcademicStore()
 const changes = useChangesStore()
 const scheduleSettings = useScheduleSettingsStore()
 const ui = useUiStore()
+const isSenren = computed(() => ui.effectiveSkin === 'senren')
 const router = useRouter()
 const route = useRoute()
 const { schedule, currentTerm, scheduleLoading, errors } = storeToRefs(academic)
@@ -293,12 +295,16 @@ const courseMap = computed(() => {
   return map
 })
 
+const courseTints = computed(() => buildCourseTints(schedule.value?.courses))
+
 function courseName(courseId) {
   return courseMap.value.get(courseId)?.name || '课程'
 }
 
 function courseColor(courseId) {
-  return courseMap.value.get(courseId)?.color || '#1B5FAA'
+  const course = courseMap.value.get(courseId)
+  if (isSenren.value) return senrenCourseColorByTint(courseTints.value.get(courseId) ?? 0)
+  return course?.color || '#1B5FAA'
 }
 
 function courseTextColor(courseId) {
@@ -493,6 +499,28 @@ onUnmounted(() => {
   color: #fff;
   overflow: hidden;
   text-align: left;
+}
+
+[data-skin='senren'] .course-block:not(.ghost) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.07);
+}
+
+[data-skin='senren'] .course-block:not(.ghost)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+
+[data-skin='senren'] .week-num {
+  font-family: var(--senren-serif);
+  letter-spacing: 0.5px;
 }
 
 .block-name {

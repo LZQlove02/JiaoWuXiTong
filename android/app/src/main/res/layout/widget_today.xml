@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!-- 4x2「今日课程」：最多 3 行（时间 / 课名 · 教室）+ 底部固定的「下一节」。
      行数随实际课数变化（1~3 行），主体区 weight=1，所以 footer 永远贴底、不随课多课少上下跳。
      课程行只保留 时间 / 课名 / 教室 三个信息，不再显示「待上 / 进行中 / 已结束」。 -->
@@ -43,7 +43,7 @@
             android:maxLines="1"
             android:text="@string/widget_title_today"
             android:textColor="#1A1C1F"
-            android:textSize="14sp"
+            android:textSize="14dp"
             android:textStyle="bold" />
 
         <TextView
@@ -58,7 +58,7 @@
             android:paddingBottom="1dp"
             android:text="@string/widget_change_badge"
             android:textColor="#FFFFFF"
-            android:textSize="10sp"
+            android:textSize="10dp"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -83,8 +83,29 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="#8A8F98"
-            android:textSize="11sp" />
+            android:textSize="11dp" />
+
+        <ImageView
+            android:id="@+id/widget_character"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_character_murasame"
+            android:visibility="gone" />
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/widget_senren_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginStart="7dp"
+        android:layout_marginEnd="7dp"
+        android:background="@drawable/widget_senren_divider"
+        android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
 
     <!-- 主体：height=0 + weight=1，行少时留白，footer 不受影响 -->
     <LinearLayout
@@ -115,7 +136,7 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:textColor="#8A8F98"
-                android:textSize="13sp" />
+                android:textSize="13dp" />
 
             <TextView
                 android:shadowColor="#66000000"
@@ -129,7 +150,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="#1A1C1F"
-                android:textSize="16sp" />
+                android:textSize="16dp" />
 
             <TextView
                 android:shadowColor="#66000000"
@@ -144,7 +165,7 @@
                 android:maxLines="1"
                 android:maxWidth="100dp"
                 android:textColor="#8A8F98"
-                android:textSize="13sp" />
+                android:textSize="13dp" />
         </LinearLayout>
 
         <LinearLayout
@@ -165,7 +186,7 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:textColor="#8A8F98"
-                android:textSize="13sp" />
+                android:textSize="13dp" />
 
             <TextView
                 android:shadowColor="#66000000"
@@ -179,7 +200,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="#1A1C1F"
-                android:textSize="16sp" />
+                android:textSize="16dp" />
 
             <TextView
                 android:shadowColor="#66000000"
@@ -194,7 +215,7 @@
                 android:maxLines="1"
                 android:maxWidth="100dp"
                 android:textColor="#8A8F98"
-                android:textSize="13sp" />
+                android:textSize="13dp" />
         </LinearLayout>
 
         <LinearLayout
@@ -215,7 +236,7 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:textColor="#8A8F98"
-                android:textSize="13sp" />
+                android:textSize="13dp" />
 
             <TextView
                 android:shadowColor="#66000000"
@@ -229,7 +250,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="#1A1C1F"
-                android:textSize="16sp" />
+                android:textSize="16dp" />
 
             <TextView
                 android:shadowColor="#66000000"
@@ -244,7 +265,7 @@
                 android:maxLines="1"
                 android:maxWidth="100dp"
                 android:textColor="#8A8F98"
-                android:textSize="13sp" />
+                android:textSize="13dp" />
         </LinearLayout>
 
         <TextView
@@ -258,7 +279,7 @@
             android:gravity="center"
             android:text="@string/widget_no_class"
             android:textColor="#8A8F98"
-            android:textSize="13sp"
+            android:textSize="13dp"
             android:visibility="gone" />
     </LinearLayout>
 
@@ -273,17 +294,39 @@
         android:paddingEnd="7dp"
         android:paddingBottom="3dp">
 
-        <TextView
-            android:shadowColor="#66000000"
-            android:shadowDx="0"
-            android:shadowDy="1"
-            android:shadowRadius="2"
-            android:id="@+id/widget_footer"
+        <LinearLayout
+            android:id="@+id/widget_footer_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#5F6368"
-            android:textSize="12sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/widget_footer_icon"
+                android:layout_width="11dp"
+                android:layout_height="11dp"
+                android:layout_marginEnd="4dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_lantern"
+                android:visibility="gone" />
+
+            <TextView
+                android:shadowColor="#66000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="2"
+                android:id="@+id/widget_footer"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#5F6368"
+                android:textSize="12dp" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>
+
+
+

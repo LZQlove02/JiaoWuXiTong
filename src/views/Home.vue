@@ -28,7 +28,13 @@
       <template v-if="isSenren">
         <div class="senren-hero-bg" aria-hidden="true"></div>
         <div class="senren-hero-shade" aria-hidden="true"></div>
-        <div class="senren-petals" aria-hidden="true"><i v-for="n in 5" :key="n"></i></div>
+        <div class="senren-hero-frame" aria-hidden="true">
+          <i class="senren-tick senren-tick--tl"></i>
+          <i class="senren-tick senren-tick--tr"></i>
+          <i class="senren-tick senren-tick--bl"></i>
+          <i class="senren-tick senren-tick--br"></i>
+        </div>
+        <div class="senren-petals" aria-hidden="true"><i v-for="n in 3" :key="n"></i></div>
         <img
           class="senren-character"
           :src="currentCharacter.src"
@@ -64,7 +70,7 @@
         </div>
         <template v-if="isSenren">
           <p class="tiny term-line">
-            <span class="term-label">{{ currentTerm?.label }}</span>
+            <span class="term-label">{{ senrenTermLabel }}</span>
             <span class="term-week">{{ weekNumberLabel }}</span>
           </p>
           <p class="tiny term-date">{{ dateWeekdayLabel }}</p>
@@ -181,8 +187,8 @@
         @click="goEntry(entry)"
         @keydown="onEntryKeydown($event, entry)"
       >
-        <span class="entry-icon" :style="{ color: entry.color }">
-          <AppIcon :name="entry.icon" />
+        <span class="entry-icon" :style="{ color: entryColor(entry) }">
+          <AppIcon :name="isSenren ? entry.senrenIcon : entry.icon" />
         </span>
         <span class="entry-label">{{ entry.label }}</span>
         <span class="tiny">{{ entry.desc }}</span>
@@ -255,8 +261,8 @@
 
     <Teleport to="body">
       <div v-if="drag.active && dragEntry" class="drag-ghost" :style="ghostStyle">
-        <span class="entry-icon" :style="{ color: dragEntry.color }">
-          <AppIcon :name="dragEntry.icon" />
+        <span class="entry-icon" :style="{ color: entryColor(dragEntry) }">
+          <AppIcon :name="isSenren ? dragEntry.senrenIcon : dragEntry.icon" />
         </span>
         <span class="entry-label">{{ dragEntry.label }}</span>
         <span class="tiny">{{ dragEntry.desc }}</span>
@@ -302,6 +308,11 @@ const scheduleSettings = useScheduleSettingsStore()
 const ui = useUiStore()
 const router = useRouter()
 const isSenren = computed(() => ui.effectiveSkin === 'senren')
+
+function entryColor(entry) {
+  if (!isSenren.value) return entry.color
+  return ui.effectiveTheme === 'dark' ? entry.senrenColorDark : entry.senrenColor
+}
 const currentCharacter = computed(
   () => SENREN_CHARACTERS.find((item) => item.key === ui.senrenCharacter) || SENREN_CHARACTERS[0]
 )
@@ -363,17 +374,76 @@ function senrenGreeting(hour) {
 const greetingText = computed(() =>
   isSenren.value ? senrenGreeting(now.value.getHours()) : greeting(now.value.getHours())
 )
+// 彩蛋头部空间有限：只保留学年，周次纸签和日期保持完整；完整学期名在课表页展示
+const senrenTermLabel = computed(() => {
+  const label = currentTerm.value?.label || ''
+  return label.match(/\d{4}-\d{4}/)?.[0] || label
+})
 const weekday = computed(() => getWeekday(now.value))
 
 const ORDER_KEY = 'jiaowu.home.entryOrder.v1'
 
 const baseEntries = [
-  { path: '/notices', label: '通知', desc: '教务公告', icon: 'notice', color: '#1B5FAA' },
-  { path: '/messages', label: '消息', desc: '教务消息', icon: 'message', color: '#0E7490' },
-  { path: '/courses', label: '选课', desc: '课程选择', icon: 'select', color: '#B7791F' },
-  { path: '/evaluation', label: '评教', desc: '教学评价', icon: 'evaluate', color: '#8E44AD' },
-  { path: '/calendar', label: '校历', desc: '学期安排', icon: 'calendar', color: '#0E7490' },
-  { path: '/guide', label: '办事指南', desc: '流程说明', icon: 'guide', color: '#2E8B57' }
+  {
+    path: '/notices',
+    label: '通知',
+    desc: '教务公告',
+    icon: 'notice',
+    senrenIcon: 'entry-furin',
+    color: '#1B5FAA',
+    senrenColor: '#2e4a6b',
+    senrenColorDark: '#8fb3d9'
+  },
+  {
+    path: '/messages',
+    label: '消息',
+    desc: '教务消息',
+    icon: 'message',
+    senrenIcon: 'entry-letter',
+    color: '#0E7490',
+    senrenColor: '#2f6f6b',
+    senrenColorDark: '#6fb8b2'
+  },
+  {
+    path: '/courses',
+    label: '选课',
+    desc: '课程选择',
+    icon: 'select',
+    senrenIcon: 'entry-book',
+    color: '#B7791F',
+    senrenColor: '#b8912f',
+    senrenColorDark: '#e5c15a'
+  },
+  {
+    path: '/evaluation',
+    label: '评教',
+    desc: '教学评价',
+    icon: 'evaluate',
+    senrenIcon: 'entry-sakura',
+    color: '#8E44AD',
+    senrenColor: '#7468a8',
+    senrenColorDark: '#a99be0'
+  },
+  {
+    path: '/calendar',
+    label: '校历',
+    desc: '学期安排',
+    icon: 'calendar',
+    senrenIcon: 'entry-techo',
+    color: '#0E7490',
+    senrenColor: '#5f7f53',
+    senrenColorDark: '#8fb08a'
+  },
+  {
+    path: '/guide',
+    label: '办事指南',
+    desc: '流程说明',
+    icon: 'guide',
+    senrenIcon: 'entry-fan',
+    color: '#2E8B57',
+    senrenColor: '#7a4b63',
+    senrenColorDark: '#c98aa8'
+  }
 ]
 
 function readSavedOrder() {
@@ -840,20 +910,36 @@ onUnmounted(() => {
 
 [data-skin='senren'] .senren-hero .term-line {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   margin-top: 4px;
+  font-size: 10px;
+}
+
+[data-skin='senren'] .senren-hero .term-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-skin='senren'] .senren-hero .term-week {
+  flex: none;
+  white-space: nowrap;
 }
 
 .term-week {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--brand-soft);
+  padding: 1px 7px;
+  border: 1px dashed var(--senren-gold-line);
+  border-radius: 4px;
+  background: var(--card);
   color: var(--brand);
+  font-family: var(--senren-serif);
   font-size: 9px;
   font-weight: 600;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.5px;
 }
 
 .term-date {
@@ -890,25 +976,57 @@ onUnmounted(() => {
     linear-gradient(to bottom, transparent 70%, var(--bg) 100%),
     radial-gradient(
       120% 150% at 0% 42%,
-      rgba(247, 241, 227, 0.97) 0%,
-      rgba(247, 241, 227, 0.88) 34%,
-      rgba(247, 241, 227, 0.55) 58%,
-      rgba(247, 241, 227, 0.18) 78%,
+      var(--senren-shade-strong) 0%,
+      var(--senren-shade-mid) 34%,
+      var(--senren-shade-soft) 58%,
+      var(--senren-shade-faint) 78%,
       transparent 100%
     );
 }
 
-[data-skin='senren'][data-theme='dark'] .senren-hero-shade {
-  background:
-    linear-gradient(to bottom, transparent 70%, var(--bg) 100%),
-    radial-gradient(
-      120% 150% at 0% 42%,
-      rgba(14, 22, 38, 0.97) 0%,
-      rgba(14, 22, 38, 0.88) 34%,
-      rgba(14, 22, 38, 0.55) 58%,
-      rgba(14, 22, 38, 0.18) 78%,
-      transparent 100%
-    );
+.senren-hero-frame {
+  position: absolute;
+  inset: 10px;
+  z-index: 1;
+  border: 1px solid var(--senren-gold-line);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.senren-tick {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-color: var(--senren-gold);
+  border-style: solid;
+}
+
+.senren-tick--tl {
+  left: -1px;
+  top: -1px;
+  border-width: 1px 0 0 1px;
+  border-top-left-radius: 4px;
+}
+
+.senren-tick--tr {
+  right: -1px;
+  top: -1px;
+  border-width: 1px 1px 0 0;
+  border-top-right-radius: 4px;
+}
+
+.senren-tick--bl {
+  left: -1px;
+  bottom: -1px;
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: 4px;
+}
+
+.senren-tick--br {
+  right: -1px;
+  bottom: -1px;
+  border-width: 0 1px 1px 0;
+  border-bottom-right-radius: 4px;
 }
 
 .header-main {
@@ -918,7 +1036,7 @@ onUnmounted(() => {
 }
 
 [data-skin='senren'] .senren-hero .header-main {
-  max-width: 180px;
+  max-width: 195px;
 }
 
 [data-skin='senren'] .senren-hero .title-line {
@@ -968,7 +1086,7 @@ onUnmounted(() => {
   z-index: 4;
   max-width: 132px;
   padding: 6px 9px;
-  border: 1px solid var(--brand);
+  border: 1px solid var(--senren-gold-line);
   border-radius: 12px;
   background: var(--card);
   color: var(--text);
@@ -997,25 +1115,25 @@ onUnmounted(() => {
   width: 7px;
   height: 7px;
   background: var(--card);
-  border-right: 1px solid var(--brand);
-  border-bottom: 1px solid var(--brand);
+  border-right: 1px solid var(--senren-gold-line);
+  border-bottom: 1px solid var(--senren-gold-line);
   transform: rotate(-45deg);
 }
 
 .senren-title-seal {
   display: inline-grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   margin-left: 6px;
   border-radius: 3px;
-  background: var(--brand);
-  color: var(--bg);
+  background: linear-gradient(135deg, #c04a38, var(--brand));
+  color: #fff8ec;
   font-family: var(--senren-serif);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1;
   vertical-align: middle;
-  transform: rotate(4deg);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
 }
 
 .senren-petals {
@@ -1044,37 +1162,21 @@ onUnmounted(() => {
 }
 
 .senren-petals i:nth-child(2) {
-  left: 34%;
+  left: 44%;
   top: -16px;
   width: 6px;
   height: 4px;
-  animation-delay: 1.6s;
+  animation-delay: 2.4s;
   animation-duration: 11s;
 }
 
 .senren-petals i:nth-child(3) {
-  left: 54%;
+  left: 72%;
   top: -6px;
   width: 8px;
   height: 5px;
-  animation-delay: 3.1s;
+  animation-delay: 4.6s;
   animation-duration: 10s;
-}
-
-.senren-petals i:nth-child(4) {
-  left: 72%;
-  top: -14px;
-  width: 5px;
-  height: 4px;
-  animation-delay: 4.4s;
-  animation-duration: 12s;
-}
-
-.senren-petals i:nth-child(5) {
-  left: 88%;
-  top: -10px;
-  animation-delay: 2.4s;
-  animation-duration: 8.5s;
 }
 
 .senren-festival {
@@ -1093,8 +1195,25 @@ onUnmounted(() => {
   right: 0;
   top: 50%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--brand) 18%, var(--brand) 82%, transparent);
-  opacity: 0.32;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--senren-gold-line) 18%,
+    var(--senren-gold) 50%,
+    var(--senren-gold-line) 82%,
+    transparent
+  );
+}
+
+.senren-divider-line::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  background: var(--senren-gold);
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 
 .senren-lantern {
@@ -1200,7 +1319,7 @@ onUnmounted(() => {
   }
 
   [data-skin='senren'] .senren-hero .header-main {
-    max-width: 155px;
+    max-width: 185px;
   }
 
   .senren-ciallo {
@@ -1349,6 +1468,34 @@ onUnmounted(() => {
 
 .entry-icon {
   margin-bottom: 4px;
+}
+
+[data-skin='senren'] .entry-icon {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 7px;
+  border: 1px solid var(--senren-gold-line);
+  border-radius: 50%;
+  background: rgba(255, 253, 247, 0.55);
+}
+
+[data-skin='senren'][data-theme='dark'] .entry-icon {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-skin='senren'] .entry-icon::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--senren-gold);
+  transform: rotate(45deg);
 }
 
 .entry-label {

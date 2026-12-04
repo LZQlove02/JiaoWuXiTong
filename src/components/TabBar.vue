@@ -123,7 +123,7 @@ function onTabClick(item) {
   position: relative;
   overflow: hidden;
   background: var(--card);
-  border-top-color: var(--border);
+  border-top-color: var(--senren-gold-line);
 }
 
 [data-skin='senren'] .tab-bar::before {
@@ -168,24 +168,40 @@ function onTabClick(item) {
 [data-skin='senren'] .tab-icon {
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
 }
 
 [data-skin='senren'] .tab-item.is-active .tab-icon {
-  background: var(--brand-soft);
-  box-shadow: 0 0 0 1px var(--brand-soft);
+  background: linear-gradient(135deg, #c04a38, var(--brand));
+  color: #fff8ec;
+  box-shadow:
+    0 0 0 1px var(--senren-gold-line),
+    0 4px 9px rgba(166, 58, 46, 0.26);
+  animation: senren-seal-pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-[data-skin='senren'] .tab-item.is-active::after {
-  content: '';
-  position: absolute;
-  bottom: 4px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--warning);
+[data-skin='senren'] .tab-badge {
+  box-shadow: 0 0 0 1px var(--senren-gold-line);
+}
+
+@keyframes senren-seal-pop {
+  0% {
+    transform: scale(0.82);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-skin='senren'] .tab-item.is-active .tab-icon {
+    animation: none;
+  }
 }
 
 @media (min-width: 768px) {

@@ -7,7 +7,11 @@ const DEBOUNCE_MS = 300
 
 let timer = null
 let lastPayload = ''
+let pendingPayload = ''
 let lastTheme = null
+let pendingTheme = null
+let payloadSeq = 0
+let themeSeq = 0
 
 function debounce(run) {
   if (timer) clearTimeout(timer)
@@ -22,30 +26,42 @@ function debounce(run) {
  */
 export function syncWidget(getContext) {
   if (!widgetAvailable()) return
-  debounce(() => {
+  debounce(async () => {
     const context = typeof getContext === 'function' ? getContext() : getContext
     const payload = buildWidgetPayload(context || {})
     const json = JSON.stringify(payload)
-    // 同样的数据不重复写盘，避免无意义的组件重绘
-    if (json === lastPayload) return
-    lastPayload = json
-    updateWidget(payload)
+    // 同样的数据不重复写盘；缓存只在写入成功后更新，失败时下次同内容还能重试
+    if (json === lastPayload || json === pendingPayload) return
+    pendingPayload = json
+    const seq = ++payloadSeq
+    const ok = await updateWidget(payload)
+    if (seq !== payloadSeq) return
+    pendingPayload = ''
+    if (ok) lastPayload = json
   })
 }
 
-export function syncWidgetTheme(theme) {
-  if (!widgetAvailable() || !theme || theme === lastTheme) return
-  lastTheme = theme
-  setWidgetTheme(theme)
+export async function syncWidgetTheme(theme) {
+  if (!widgetAvailable() || !theme) return false
+  if (theme === lastTheme || theme === pendingTheme) return true
+  pendingTheme = theme
+  const seq = ++themeSeq
+  const ok = await setWidgetTheme(theme)
+  if (seq !== themeSeq) return ok
+  pendingTheme = null
+  if (ok) lastTheme = theme
+  return ok
 }
 
-// 退出登录：立刻清空组件内容，不等防抖
-export function clearWidgetNow() {
+// 退出登录：立刻清空组件内容，不等防抖；保留当前角色，避免徽章回退默认值
+export function clearWidgetNow(character) {
   if (timer) clearTimeout(timer)
   timer = null
   lastPayload = ''
+  pendingPayload = ''
+  payloadSeq += 1
   if (!widgetAvailable()) return
-  clearWidget()
+  clearWidget(character)
 }
 
 // 回到前台时强制写一次。原生侧跨周会把 payload 改写成 stale=true（today/next 清空），
@@ -54,7 +70,18 @@ export function clearWidgetNow() {
 export function resyncWidget(getContext) {
   if (!widgetAvailable()) return
   lastPayload = ''
+  pendingPayload = ''
+  payloadSeq += 1
   syncWidget(getContext)
+}
+
+// 回前台同样强制重发主题：上一次桥写失败时 lastTheme 不会更新，普通同步又不会再试
+export function resyncWidgetTheme(theme) {
+  if (!widgetAvailable() || !theme) return Promise.resolve(false)
+  lastTheme = null
+  pendingTheme = null
+  themeSeq += 1
+  return syncWidgetTheme(theme)
 }
 
 // 仅供测试或调试使用
@@ -62,5 +89,9 @@ export function resetWidgetSync() {
   if (timer) clearTimeout(timer)
   timer = null
   lastPayload = ''
+  pendingPayload = ''
   lastTheme = null
+  pendingTheme = null
+  payloadSeq += 1
+  themeSeq += 1
 }

@@ -1,5 +1,6 @@
 // 桌面小组件数据契约：把 store 快照压成组件能直接渲染的精简 JSON。
 // 纯函数，不依赖 pinia / 网络，便于单测；字段与 store 的映射见《小组件执行方案》§6.1。
+import { buildCourseTints } from '../senren/courseColor'
 import { SECTION_TIMES, WEEKDAY_LABELS, getWeekNumber, getWeekday } from '../utils/date'
 import { summarizeGrades } from '../api/zf'
 
@@ -83,9 +84,10 @@ export function sessionsInWeek(sessions, week) {
 
 function courseIndex(courses) {
   const map = new Map()
+  const tints = buildCourseTints(courses)
   if (Array.isArray(courses)) {
     courses.forEach((course) => {
-      if (course?.id) map.set(course.id, course)
+      if (course?.id) map.set(course.id, { ...course, tint: tints.get(course.id) ?? 0 })
     })
   }
   return map
@@ -116,7 +118,9 @@ function classItem(session, courses, sectionTimes = SECTION_TIMES) {
     endTime: last ? last.end : '',
     name: course.name || '',
     room: shortRoom(session.room),
-    color: course.color || FALLBACK_COLOR
+    color: course.color || FALLBACK_COLOR,
+    // 千恋万花组件用：与 App 课表同一套课程清单索引
+    tint: course.tint ?? 0
   }
 }
 
@@ -211,9 +215,18 @@ export function buildWidgetPayload(input = {}) {
   const updatedAtLabel = clockOf(updatedTime)
   const updatedAtDate = dateOf(updatedTime)
   const schema = WIDGET_SCHEMA
+  const character = input.senrenCharacter || 'murasame'
 
   if (!input.user) {
-    return { schema, loggedIn: false, changeBadge: false, updatedAt, updatedAtLabel, updatedAtDate }
+    return {
+      schema,
+      loggedIn: false,
+      changeBadge: false,
+      character,
+      updatedAt,
+      updatedAtLabel,
+      updatedAtDate
+    }
   }
 
   const term = input.currentTerm || null
@@ -249,6 +262,7 @@ export function buildWidgetPayload(input = {}) {
   return {
     schema,
     loggedIn: true,
+    character,
     // JS 状态尚未加载完时不写这个字段，原生侧会保留刚写入的角标
     ...(input.changeKnown === false
       ? {}

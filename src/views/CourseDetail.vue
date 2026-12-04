@@ -16,7 +16,7 @@
     <EmptyState v-else-if="!course" title="课程不存在" description="该课程可能已调整。" />
 
     <template v-else>
-      <section class="card header-card" :style="{ borderTopColor: course.color }">
+      <section class="card header-card" :style="{ borderTopColor: headerAccent }">
         <h1 class="course-name">{{ course.name }}</h1>
         <p class="tiny">{{ course.code }} · {{ course.teacher }}</p>
         <div class="chips">
@@ -65,6 +65,8 @@ import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
 import { useAcademicStore } from '../stores/academic'
 import { useScheduleSettingsStore } from '../stores/scheduleSettings'
+import { useUiStore } from '../stores/ui'
+import { buildCourseTints, senrenCourseColorByTint } from '../senren/courseColor'
 import { WEEKDAY_LABELS, sectionRange } from '../utils/date'
 import BackBar from '../components/BackBar.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -72,7 +74,20 @@ import EmptyState from '../components/EmptyState.vue'
 const route = useRoute()
 const academic = useAcademicStore()
 const scheduleSettings = useScheduleSettingsStore()
+const ui = useUiStore()
 const { course, courseLoading, courseError } = storeToRefs(academic)
+
+// 彩蛋皮肤下课程色与课表 / 桌面组件保持一致：同一课程清单索引取同一档
+const courseTints = computed(() => buildCourseTints(academic.schedule?.courses))
+
+const headerAccent = computed(() => {
+  if (!course.value) return 'transparent'
+  if (ui.effectiveSkin === 'senren') {
+    const tint = courseTints.value.get(course.value.id)
+    return tint === undefined ? course.value.color : senrenCourseColorByTint(tint)
+  }
+  return course.value.color
+})
 
 const selectedWeek = computed(() => {
   const value = Number(route.query.week)
@@ -118,6 +133,10 @@ onMounted(reload)
 .header-card {
   border-top: 4px solid var(--brand);
   border-radius: var(--radius);
+}
+
+[data-skin='senren'] .header-card {
+  border-top-width: 3px;
 }
 
 .course-name {
@@ -176,6 +195,7 @@ onMounted(reload)
   background: var(--brand);
   color: #fff;
   font-size: 10px;
+  white-space: nowrap;
 }
 
 .week-empty {

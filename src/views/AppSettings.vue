@@ -16,7 +16,7 @@
         </button>
       </div>
 
-      <div v-if="senrenUnlocked" class="skin-block">
+      <div v-if="ui.senrenUnlocked" class="skin-block">
         <div class="skin-label">
           <span>彩蛋主题</span>
           <span class="tiny">已解锁</span>
@@ -164,7 +164,6 @@ import { revokeBackgroundConsent } from '../utils/backgroundConsent'
 import { revokeKeepAliveConsent } from '../utils/keepAliveConsent'
 import { estimateLocalStorageBytes, formatBytes } from '../utils/storage'
 import { describeUpdateLabel } from '../utils/update'
-import { isSenrenUnlocked } from '../utils/easterEgg'
 import { isSenrenSoundEnabled, setSenrenSoundEnabled } from '../utils/senrenSound'
 import { SENREN_CHARACTERS } from '../senren/characters'
 import AppIcon from '../components/AppIcon.vue'
@@ -184,7 +183,6 @@ const themeOptions = [
 ]
 
 const toast = ref('')
-const senrenUnlocked = ref(isSenrenUnlocked())
 const senrenSound = ref(isSenrenSoundEnabled())
 const senrenCharacters = SENREN_CHARACTERS
 const disclaimerOpen = ref(false)

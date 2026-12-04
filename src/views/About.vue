@@ -20,7 +20,6 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import BackBar from '../components/BackBar.vue'
 import { useUpdateStore } from '../stores/update'
 import { useUiStore } from '../stores/ui'
-import { isSenrenUnlocked, lockSenren, unlockSenren } from '../utils/easterEgg'
 
 const update = useUpdateStore()
 const ui = useUiStore()
@@ -51,13 +50,12 @@ function onVersionTap() {
 
   if (tapCount.value < 7) return
   tapCount.value = 0
-  if (isSenrenUnlocked()) {
-    lockSenren()
-    ui.setSkin('default')
+  if (ui.senrenUnlocked) {
+    ui.disableSenren()
     showToast('彩蛋已隐藏，可再次连点 7 次重新解锁')
     return
   }
-  unlockSenren()
+  ui.unlockSenren()
   showToast('你发现了「千恋万花」彩蛋主题，可在「应用与隐私 → 外观」中开启')
 }
 

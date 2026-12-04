@@ -8,6 +8,32 @@
                 android:color="#B8912F" />
         </shape>
     </item>
+    <item android:drawable="@drawable/washi_tile" />
+    <item
+        android:width="88dp"
+        android:height="88dp"
+        android:drawable="@drawable/ic_widget_torii_watermark"
+        android:gravity="bottom|left" />
+    <item
+        android:width="12dp"
+        android:height="12dp"
+        android:drawable="@drawable/ic_widget_corner_tl"
+        android:gravity="top|left" />
+    <item
+        android:width="12dp"
+        android:height="12dp"
+        android:drawable="@drawable/ic_widget_corner_tr"
+        android:gravity="top|right" />
+    <item
+        android:width="12dp"
+        android:height="12dp"
+        android:drawable="@drawable/ic_widget_corner_bl"
+        android:gravity="bottom|left" />
+    <item
+        android:width="12dp"
+        android:height="12dp"
+        android:drawable="@drawable/ic_widget_corner_br"
+        android:gravity="bottom|right" />
     <item
         android:drawable="@drawable/ic_widget_hydrangea"
         android:gravity="bottom|end" />

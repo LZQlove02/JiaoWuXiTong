@@ -94,12 +94,12 @@ public final class WidgetTheme {
         return WidgetStore.STYLE_GLASS.equals(style);
     }
 
-    // 玻璃与不透明都铺整块卡片，只是玻璃半透明；全透明不铺底
+    // 三档都铺和纸卡片：不透明为实色，玻璃与全透明使用不同透明度的奶油底
     public int rootBackgroundRes() {
         if (senren) {
             if (isOpaque()) return R.drawable.widget_senren_bg;
             if (isGlass()) return R.drawable.widget_senren_glass;
-            return 0;
+            return R.drawable.widget_senren_transparent;
         }
         if (isOpaque()) {
             return dark ? R.drawable.widget_bg_dark : R.drawable.widget_bg_light;
