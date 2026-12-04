@@ -1,7 +1,13 @@
 <template>
-  <div class="mask" role="dialog" aria-modal="true" @click.self="$emit('cancel')">
-    <div class="dialog">
-      <h2 class="dialog-title">{{ title }}</h2>
+  <div
+    class="mask"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirm-dialog-title"
+    @click.self="$emit('cancel')"
+  >
+    <div class="dialog modal-card">
+      <h2 id="confirm-dialog-title" class="dialog-title">{{ title }}</h2>
       <p class="dialog-text">{{ message }}</p>
       <button class="primary" :class="{ danger }" type="button" @click="$emit('confirm')">
         {{ confirmText }}
@@ -27,32 +33,33 @@ defineEmits(['confirm', 'cancel'])
 .mask {
   position: fixed;
   inset: 0;
-  z-index: 130;
+  z-index: var(--z-confirm);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.42);
+  background: rgba(10, 12, 16, 0.42);
 }
 
 .dialog {
   width: 100%;
   max-width: 420px;
   padding: 20px 18px 14px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--card);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-3);
 }
 
 .dialog-title {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: var(--font-h2-size);
+  line-height: var(--font-h2-line);
+  font-weight: var(--weight-semibold);
   text-align: center;
 }
 
 .dialog-text {
   margin: 12px 0 18px;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   line-height: 1.7;
   color: var(--text-secondary);
   text-align: justify;
@@ -60,12 +67,13 @@ defineEmits(['confirm', 'cancel'])
 
 .primary {
   width: 100%;
+  min-height: 48px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--brand);
   color: #fff;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--font-h3-size);
+  font-weight: var(--weight-semibold);
 }
 
 .primary.danger {
@@ -74,9 +82,10 @@ defineEmits(['confirm', 'cancel'])
 
 .ghost {
   width: 100%;
-  margin-top: 8px;
+  min-height: 44px;
+  margin-top: 6px;
   padding: 9px;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   color: var(--text-tertiary);
 }
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="page page--tab">
     <div class="title-row">
       <h1 class="page-title">成绩</h1>
       <button class="term-pill" type="button" :disabled="gradesLoading" @click="openSheet">
@@ -43,10 +43,10 @@
     </section>
 
     <div v-if="gradesLoading && !displayGroups.length" class="card loading">
-      正在加载成绩…
-      <span v-if="gradesProgress.total" class="tiny">
-        （{{ gradesProgress.done }}/{{ gradesProgress.total }} 学期）
-      </span>
+      <p v-if="gradesProgress.total" class="tiny loading-progress">
+        正在加载成绩…（{{ gradesProgress.done }}/{{ gradesProgress.total }} 学期）
+      </p>
+      <SkeletonList :rows="5" label="正在加载成绩…" />
     </div>
 
     <section v-else-if="!displayGroups.length" class="card">
@@ -69,7 +69,7 @@
           <span class="pill">{{ group.grades.length }} 门</span>
         </div>
 
-        <section class="card list">
+        <section class="card list stagger">
           <div v-for="item in group.grades" :key="item.id" class="grade-row">
             <div class="grade-main">
               <p class="grade-name">{{ item.courseName }}</p>
@@ -90,28 +90,31 @@
       <p v-if="fetchedLabel" class="footnote tiny">更新于 {{ fetchedLabel }}</p>
     </template>
 
-    <div v-if="sheetOpen" class="sheet-mask" @click.self="closeSheet">
-      <div class="sheet">
-        <p class="sheet-title">选择学期</p>
-        <div class="sheet-list">
-          <button type="button" class="sheet-row" @click="selectAll">
-            <span>全部学期</span>
-            <span v-if="allMode" class="check">✓</span>
-          </button>
-          <button
-            v-for="term in terms"
-            :key="`${term.xnm}_${term.xqm}`"
-            type="button"
-            class="sheet-row"
-            @click="selectTerm(term)"
-          >
-            <span>{{ term.label }}</span>
-            <span v-if="isSelected(term)" class="check">✓</span>
-          </button>
+    <transition name="sheet" @after-leave="onSheetAfterLeave">
+      <div v-if="sheetOpen" class="sheet-mask" @click.self="closeSheet">
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="选择学期">
+          <span class="sheet-grabber" aria-hidden="true"></span>
+          <p class="sheet-title">选择学期</p>
+          <div class="sheet-list">
+            <button type="button" class="sheet-row" @click="selectAll">
+              <span>全部学期</span>
+              <span v-if="allMode" class="check">✓</span>
+            </button>
+            <button
+              v-for="term in terms"
+              :key="`${term.xnm}_${term.xqm}`"
+              type="button"
+              class="sheet-row"
+              @click="selectTerm(term)"
+            >
+              <span>{{ term.label }}</span>
+              <span v-if="isSelected(term)" class="check">✓</span>
+            </button>
+          </div>
+          <p class="sheet-tip">第三学期为暑期短学期，通常没有课程安排。</p>
         </div>
-        <p class="sheet-tip">第三学期为暑期短学期，通常没有课程安排。</p>
       </div>
-    </div>
+    </transition>
   </div>
 </template>
 
@@ -123,6 +126,7 @@ import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
 import { useUiStore } from '../stores/ui'
 import { formatDateTime } from '../utils/date'
 import EmptyState from '../components/EmptyState.vue'
+import SkeletonList from '../components/SkeletonList.vue'
 
 const academic = useAcademicStore()
 const offlineLabel = useCacheOfflineLabel()
@@ -247,13 +251,21 @@ function reload() {
   academic.loadGrades(selectedTerm.value || currentTerm.value, { force: true })
 }
 
+let overlayRegistered = false
+
 watch(sheetOpen, (open) => {
   if (open) {
+    overlayRegistered = true
     ui.setOverlayCloser(closeSheet)
-  } else {
-    ui.clearOverlayCloser()
   }
 })
+
+// 关闭动画结束后才释放返回键拦截，避免面板仍可见时返回键直接离开页面
+function onSheetAfterLeave() {
+  if (sheetOpen.value || !overlayRegistered) return
+  overlayRegistered = false
+  ui.clearOverlayCloser(closeSheet)
+}
 
 onMounted(async () => {
   await academic.initTerms()
@@ -264,7 +276,12 @@ onMounted(async () => {
   }
 })
 
-onUnmounted(() => ui.clearOverlayCloser())
+onUnmounted(() => {
+  if (overlayRegistered) {
+    overlayRegistered = false
+    ui.clearOverlayCloser(closeSheet)
+  }
+})
 </script>
 
 <style scoped>
@@ -280,12 +297,13 @@ onUnmounted(() => ui.clearOverlayCloser())
   align-items: center;
   gap: 6px;
   max-width: 62vw;
+  min-height: 40px;
   padding: 7px 12px;
-  border-radius: 20px;
+  border-radius: var(--radius-full);
   border: 1px solid var(--border);
   background: var(--card);
   box-shadow: var(--shadow);
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
   color: var(--text-secondary);
 }
 
@@ -308,28 +326,40 @@ onUnmounted(() => ui.clearOverlayCloser())
 .summary {
   margin-top: 16px;
   display: flex;
-  justify-content: space-around;
-  padding: 18px 8px;
+  padding: 16px 4px;
 }
 
 .stat {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
+  padding: 2px 4px;
+}
+
+.stat + .stat {
+  border-left: 1px solid var(--border);
 }
 
 .stat-value {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: var(--font-h1-size);
+  line-height: 26px;
+  font-weight: var(--weight-bold);
   color: var(--brand);
   font-variant-numeric: tabular-nums;
 }
 
 .loading {
   margin-top: 12px;
-  text-align: center;
+  padding: 16px;
   color: var(--text-secondary);
+  text-align: left;
+}
+
+.loading-progress {
+  margin-bottom: 12px;
+  text-align: center;
 }
 
 .section-head {
@@ -354,7 +384,8 @@ onUnmounted(() => ui.clearOverlayCloser())
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 0;
+  min-height: 56px;
+  padding: 12px 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -367,8 +398,9 @@ onUnmounted(() => ui.clearOverlayCloser())
 }
 
 .grade-name {
-  font-size: 15px;
-  font-weight: 500;
+  font-size: var(--font-body-sm-size);
+  line-height: var(--font-body-sm-line);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -376,7 +408,8 @@ onUnmounted(() => ui.clearOverlayCloser())
 
 .grade-meta {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-footnote-line);
   color: var(--text-tertiary);
 }
 
@@ -419,11 +452,11 @@ onUnmounted(() => ui.clearOverlayCloser())
 .sheet-mask {
   position: fixed;
   inset: 0;
-  z-index: 30;
+  z-index: var(--z-sheet);
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.38);
+  background: rgba(10, 12, 16, 0.42);
 }
 
 .sheet {
@@ -432,20 +465,31 @@ onUnmounted(() => ui.clearOverlayCloser())
   max-height: 70vh;
   overflow-y: auto;
   background: var(--card);
-  border-radius: 16px 16px 0 0;
-  padding: 18px 16px calc(env(safe-area-inset-bottom) + 20px);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 20px);
+}
+
+.sheet-grabber {
+  display: block;
+  width: 34px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 2px;
+  background: var(--border);
 }
 
 .sheet-title {
-  margin-bottom: 6px;
-  font-size: 16px;
-  font-weight: 600;
+  margin-bottom: 8px;
+  font-size: var(--font-h2-size);
+  line-height: var(--font-h2-line);
+  font-weight: var(--weight-semibold);
   text-align: center;
 }
 
 .sheet-tip {
   margin-top: 12px;
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-footnote-line);
   color: var(--text-tertiary);
   text-align: center;
 }
@@ -455,10 +499,19 @@ onUnmounted(() => ui.clearOverlayCloser())
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 14px 8px;
+  min-height: 48px;
+  padding: 12px 8px;
+  border: 0;
   border-bottom: 1px solid var(--border);
-  font-size: 14px;
+  background: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-body-sm-size);
   text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.sheet-row:active {
+  background: var(--card-muted);
 }
 
 .sheet-row:last-child {
@@ -467,6 +520,6 @@ onUnmounted(() => ui.clearOverlayCloser())
 
 .check {
   color: var(--brand);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 </style>

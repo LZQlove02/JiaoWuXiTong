@@ -11,7 +11,7 @@
     </p>
 
     <div v-if="courseSelectionLoading && !courseSelection" class="card loading">
-      正在查询选课状态…
+      <SkeletonList :rows="3" label="正在查询选课状态…" />
     </div>
 
     <template v-else-if="courseSelection">
@@ -52,6 +52,7 @@ import { formatDateTime } from '../utils/date'
 import BackBar from '../components/BackBar.vue'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SkeletonList from '../components/SkeletonList.vue'
 
 const academic = useAcademicStore()
 const offlineLabel = useCacheOfflineLabel()
@@ -87,7 +88,8 @@ onMounted(reload)
 <style scoped>
 .loading {
   margin-top: 12px;
-  text-align: center;
+  padding: 16px;
+  text-align: left;
   color: var(--text-secondary);
 }
 
@@ -104,7 +106,7 @@ onMounted(reload)
   width: 56px;
   height: 56px;
   margin-bottom: 4px;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -118,15 +120,16 @@ onMounted(reload)
 }
 
 .status-title {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: var(--font-h2-size);
+  line-height: var(--font-h2-line);
+  font-weight: var(--weight-semibold);
 }
 
 .status-desc {
-  font-size: 13px;
+  max-width: 280px;
+  font-size: var(--font-caption-size);
   line-height: 1.7;
   color: var(--text-secondary);
-  max-width: 280px;
 }
 
 .read-only {

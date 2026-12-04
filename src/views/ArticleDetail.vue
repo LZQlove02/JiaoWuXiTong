@@ -191,13 +191,13 @@ onMounted(() => {
 .detail-title {
   font-size: 19px;
   line-height: 1.45;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   /* 原来的「教务处官网」分隔行已移除，这里补回标题与正文的间距 */
   margin-bottom: 16px;
 }
 
 .paragraph {
-  font-size: 15px;
+  font-size: var(--font-body-size);
   line-height: 1.8;
   margin-bottom: 12px;
   color: var(--text);
@@ -213,15 +213,15 @@ onMounted(() => {
 .image-item img {
   width: 100%;
   display: block;
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 
 .image-placeholder {
   padding: 18px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--card-muted);
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
   text-align: center;
 }
 
@@ -238,24 +238,32 @@ onMounted(() => {
 .source-link {
   display: block;
   width: 100%;
+  min-height: 44px;
   margin-top: 18px;
   padding: 11px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--card-muted);
   color: var(--brand);
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   text-align: center;
 }
 
 .attachment {
   width: 100%;
+  min-height: 48px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.attachment:active {
+  background: var(--card-muted);
 }
 
 .attachment:last-of-type {
@@ -264,7 +272,7 @@ onMounted(() => {
 
 .attachment-name {
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--font-body-sm-size);
   line-height: 1.6;
   color: var(--brand);
   word-break: break-all;

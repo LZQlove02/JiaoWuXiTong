@@ -1,6 +1,6 @@
 <template>
   <div class="update-mask" role="dialog" aria-modal="true" aria-labelledby="update-title">
-    <div class="update-card">
+    <div class="update-card modal-card">
       <h2 id="update-title" class="update-title">发现新版本</h2>
       <p class="update-meta">
         v{{ displayTag }}
@@ -52,12 +52,12 @@ onBeforeUnmount(() => {
 .update-mask {
   position: fixed;
   inset: 0;
-  z-index: 110;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(10, 12, 15, 0.45);
+  background: rgba(10, 12, 16, 0.42);
 }
 
 .update-card {
@@ -67,20 +67,22 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   padding: 20px;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: var(--card);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-3);
 }
 
 .update-title {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: var(--font-h2-size);
+  line-height: var(--font-h2-line);
+  font-weight: var(--weight-semibold);
   text-align: center;
 }
 
 .update-meta {
   margin-top: 6px;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
+  line-height: var(--font-caption-line);
   color: var(--text-secondary);
   text-align: center;
 }
@@ -90,10 +92,10 @@ onBeforeUnmount(() => {
   padding: 12px;
   max-height: 34vh;
   overflow-y: auto;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--card-muted);
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   line-height: 1.6;
   color: var(--text-secondary);
   white-space: pre-wrap;
@@ -112,10 +114,10 @@ onBeforeUnmount(() => {
 .primary,
 .ghost {
   flex: 1;
-  height: 44px;
-  border-radius: 12px;
-  font-size: 15px;
-  font-weight: 500;
+  min-height: 48px;
+  border-radius: var(--radius);
+  font-size: var(--font-h3-size);
+  font-weight: var(--weight-medium);
 }
 
 .primary {

@@ -9,7 +9,9 @@
       >
     </p>
 
-    <p v-if="loading && !detail" class="card loading">正在加载通知…</p>
+    <div v-if="loading && !detail" class="card loading">
+      <SkeletonList :rows="4" label="正在加载通知…" />
+    </div>
 
     <section v-else-if="error" class="card">
       <EmptyState
@@ -99,6 +101,7 @@ import { formatDateTime } from '../utils/date'
 import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
 import BackBar from '../components/BackBar.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SkeletonList from '../components/SkeletonList.vue'
 
 const route = useRoute()
 const offlineLabel = useCacheOfflineLabel()
@@ -238,7 +241,8 @@ onMounted(load)
 
 <style scoped>
 .loading {
-  text-align: center;
+  padding: 16px;
+  text-align: left;
   color: var(--text-secondary);
 }
 
@@ -249,7 +253,7 @@ onMounted(load)
 .detail-title {
   font-size: 19px;
   line-height: 1.45;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .meta {
@@ -259,7 +263,7 @@ onMounted(load)
 }
 
 .paragraph {
-  font-size: 15px;
+  font-size: var(--font-body-size);
   line-height: 1.8;
   margin-bottom: 12px;
   color: var(--text);
@@ -274,12 +278,13 @@ onMounted(load)
 .source-link {
   display: block;
   width: 100%;
+  min-height: 44px;
   margin-top: 18px;
   padding: 11px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--card-muted);
   color: var(--brand);
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   text-align: center;
 }
 
@@ -293,15 +298,15 @@ onMounted(load)
 .image-item img {
   width: 100%;
   display: block;
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 
 .image-placeholder {
   padding: 18px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--card-muted);
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
   text-align: center;
 }
 
@@ -317,13 +322,20 @@ onMounted(load)
 
 .attachment {
   width: 100%;
+  min-height: 48px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.attachment:active {
+  background: var(--card-muted);
 }
 
 .attachment:last-of-type {
@@ -336,7 +348,7 @@ onMounted(load)
 
 .attachment-name {
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--font-body-sm-size);
   line-height: 1.6;
   color: var(--brand);
   word-break: break-all;
@@ -344,7 +356,7 @@ onMounted(load)
 
 .attachment-state {
   flex: none;
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
   color: var(--text-tertiary);
 }
 

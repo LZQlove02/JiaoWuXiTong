@@ -378,7 +378,7 @@ onBeforeUnmount(() => {
   height: 26px;
   border-radius: 13px;
   background: var(--card-muted);
-  transition: background 0.15s;
+  transition: background var(--dur-base) var(--ease-standard);
 }
 
 .switch.is-on {
@@ -394,7 +394,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-  transition: transform 0.15s;
+  transition: transform var(--dur-base) var(--ease-pop);
 }
 
 .switch.is-on .switch-dot {
@@ -505,17 +505,17 @@ onBeforeUnmount(() => {
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom) + 32px);
   transform: translateX(-50%);
-  background: rgba(20, 20, 20, 0.86);
+  background: rgba(20, 22, 26, 0.9);
   color: #fff;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   padding: 9px 16px;
-  border-radius: 20px;
-  z-index: 50;
+  border-radius: var(--radius-full);
+  z-index: var(--z-toast);
 }
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.2s;
+  transition: opacity var(--dur-base) var(--ease-standard);
 }
 
 .fade-enter-from,

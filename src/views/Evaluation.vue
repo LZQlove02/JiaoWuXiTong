@@ -15,7 +15,9 @@
       >
     </p>
 
-    <div v-if="evaluationsLoading && !evaluations" class="card loading">正在加载评教记录…</div>
+    <div v-if="evaluationsLoading && !evaluations" class="card loading">
+      <SkeletonList :rows="4" label="正在加载评教记录…" />
+    </div>
 
     <template v-else-if="evaluations">
       <div class="section-head">
@@ -23,7 +25,7 @@
         <span class="pill">共 {{ evaluations.total }} 条</span>
       </div>
 
-      <section v-if="evaluations.items.length" class="card list">
+      <section v-if="evaluations.items.length" class="card list stagger">
         <article v-for="item in evaluations.items" :key="item.id" class="eval-row">
           <div class="eval-main">
             <p class="eval-name">{{ item.courseName }}</p>
@@ -70,6 +72,7 @@ import { formatDateTime } from '../utils/date'
 import BackBar from '../components/BackBar.vue'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SkeletonList from '../components/SkeletonList.vue'
 
 const academic = useAcademicStore()
 const offlineLabel = useCacheOfflineLabel()
@@ -130,7 +133,8 @@ onMounted(reload)
 
 .loading {
   margin-top: 12px;
-  text-align: center;
+  padding: 16px;
+  text-align: left;
   color: var(--text-secondary);
 }
 
@@ -138,12 +142,13 @@ onMounted(reload)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 12px 0 10px;
+  margin: 16px 0 10px;
 }
 
 .section-head h2 {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--font-h3-size);
+  line-height: var(--font-h3-line);
+  font-weight: var(--weight-semibold);
   color: var(--text-secondary);
 }
 
@@ -156,6 +161,7 @@ onMounted(reload)
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 56px;
   padding: 13px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -169,8 +175,9 @@ onMounted(reload)
 }
 
 .eval-name {
-  font-size: 15px;
-  font-weight: 500;
+  font-size: var(--font-body-sm-size);
+  line-height: var(--font-body-sm-line);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -178,7 +185,8 @@ onMounted(reload)
 
 .eval-meta {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-footnote-line);
   color: var(--text-tertiary);
   white-space: nowrap;
   overflow: hidden;
@@ -188,14 +196,14 @@ onMounted(reload)
 .status {
   flex: none;
   padding: 2px 9px;
-  border-radius: 20px;
-  font-size: 11px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-micro-size);
   color: var(--text-secondary);
   background: var(--card-muted);
 }
 
 .status.done {
   color: var(--success);
-  background: rgba(30, 142, 90, 0.1);
+  background: var(--success-soft);
 }
 </style>

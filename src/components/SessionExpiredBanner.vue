@@ -40,8 +40,21 @@ const text = computed(() =>
   background: var(--card);
   border-bottom: 1px solid var(--border);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   line-height: 1.4;
+  animation: expired-bar-in var(--dur-base) var(--ease-enter) both;
+}
+
+@keyframes expired-bar-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 .expired-bar-text {
@@ -52,12 +65,13 @@ const text = computed(() =>
 .expired-bar-action {
   flex: none;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
+  min-height: 36px;
   padding: 6px 14px;
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-caption-size);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 

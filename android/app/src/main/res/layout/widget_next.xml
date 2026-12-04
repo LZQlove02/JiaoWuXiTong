@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <!-- 三档样式共用：卡片底图由 WidgetTheme 运行时设置，这里只负责排版 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -127,7 +127,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#8A8F98"
+            android:textColor="#6A7078"
             android:textSize="12dp" />
     </LinearLayout>
 
@@ -194,7 +194,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#8A8F98"
+            android:textColor="#6A7078"
             android:textSize="10dp" />
     </LinearLayout>
 </LinearLayout>

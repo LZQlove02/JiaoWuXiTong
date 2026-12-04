@@ -36,6 +36,24 @@ const subtitle = computed(() => changeSubtitle(changes.latest))
   background: var(--card);
   box-shadow: var(--shadow);
   color: var(--text-tertiary);
+  animation: change-banner-in var(--dur-base) var(--ease-enter) both;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.change-banner:active {
+  background: var(--card-muted);
+}
+
+@keyframes change-banner-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 .banner-icon {

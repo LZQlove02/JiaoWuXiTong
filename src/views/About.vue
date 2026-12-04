@@ -85,16 +85,19 @@ onBeforeUnmount(() => {
 
 .app-name {
   font-size: 20px;
-  font-weight: 600;
+  line-height: 28px;
+  font-weight: var(--weight-semibold);
 }
 
 .app-version {
-  margin-top: 6px;
-  padding: 0;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 8px 12px;
   border: 0;
+  border-radius: var(--radius-sm);
   background: none;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -106,18 +109,18 @@ onBeforeUnmount(() => {
   transform: translateX(-50%);
   width: min(320px, calc(100vw - 48px));
   padding: 10px 16px;
-  border-radius: 12px;
-  background: rgba(20, 20, 20, 0.88);
+  border-radius: var(--radius);
+  background: rgba(20, 22, 26, 0.9);
   color: #fff;
-  font-size: 12.5px;
+  font-size: var(--font-footnote-size);
   line-height: 1.5;
   text-align: center;
-  z-index: 50;
+  z-index: var(--z-toast);
 }
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.2s;
+  transition: opacity var(--dur-base) var(--ease-standard);
 }
 
 .fade-enter-from,
@@ -127,7 +130,8 @@ onBeforeUnmount(() => {
 
 .app-sub {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-footnote-line);
   color: var(--text-tertiary);
 }
 </style>

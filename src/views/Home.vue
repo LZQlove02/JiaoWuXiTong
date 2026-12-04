@@ -1,6 +1,6 @@
 <template>
   <div
-    class="page"
+    class="page page--tab"
     @touchstart.passive="onPullStart"
     @touchmove="onPullMove"
     @touchend="onPullEnd"
@@ -133,8 +133,10 @@
         <h2 class="card-title">今日课程</h2>
         <router-link to="/schedule" class="link">查看课表</router-link>
       </div>
-      <div v-if="scheduleLoading && !schedule" class="loading">正在加载今日课程…</div>
-      <div v-else-if="todayCourses.length" class="today-list">
+      <div v-if="scheduleLoading && !schedule" class="loading">
+        <SkeletonList :rows="2" label="正在加载今日课程…" />
+      </div>
+      <div v-else-if="todayCourses.length" class="today-list stagger">
         <div
           v-for="item in todayCourses"
           :key="item.courseId + item.startSection"
@@ -172,7 +174,7 @@
       <span class="tiny sort-hint">长按拖动排序</span>
     </div>
     <div
-      class="grid"
+      class="grid stagger"
       :class="{ 'grid--dragging': drag.active }"
       @pointerdown="onPointerDown"
       @contextmenu.prevent
@@ -210,17 +212,21 @@
         >
         <template v-else>更新于 {{ formatDateTime(messagesCachedAt) }}</template>
       </p>
-      <div v-if="messagesLoading && !messages" class="loading">正在加载消息…</div>
+      <div v-if="messagesLoading && !messages" class="loading">
+        <SkeletonList :rows="3" label="正在加载消息…" />
+      </div>
       <template v-else>
-        <button
-          v-for="msg in latestMessages"
-          :key="msg.id"
-          class="notice-row"
-          @click="openMessage(msg.id)"
-        >
-          <span class="notice-title message-title">{{ msg.title }}</span>
-          <span class="tiny">{{ shortTime(msg.time) }}</span>
-        </button>
+        <div class="stagger">
+          <button
+            v-for="msg in latestMessages"
+            :key="msg.id"
+            class="notice-row"
+            @click="openMessage(msg.id)"
+          >
+            <span class="notice-title message-title">{{ msg.title }}</span>
+            <span class="tiny">{{ shortTime(msg.time) }}</span>
+          </button>
+        </div>
         <p v-if="!latestMessages.length && !messagesError" class="tiny notice-empty">
           暂无未阅消息
         </p>
@@ -243,17 +249,21 @@
         >
         <template v-else>更新于 {{ formatDateTime(portalNoticesCachedAt) }}</template>
       </p>
-      <div v-if="portalNoticesLoading && !portalNotices" class="loading">正在加载通知…</div>
+      <div v-if="portalNoticesLoading && !portalNotices" class="loading">
+        <SkeletonList :rows="3" label="正在加载通知…" />
+      </div>
       <template v-else>
-        <button
-          v-for="notice in latestNotices"
-          :key="notice.id"
-          class="notice-row"
-          @click="go(`/notices/${notice.id}`)"
-        >
-          <span class="notice-title">{{ notice.title }}</span>
-          <span class="tiny">{{ notice.date }}</span>
-        </button>
+        <div class="stagger">
+          <button
+            v-for="notice in latestNotices"
+            :key="notice.id"
+            class="notice-row"
+            @click="go(`/notices/${notice.id}`)"
+          >
+            <span class="notice-title">{{ notice.title }}</span>
+            <span class="tiny">{{ notice.date }}</span>
+          </button>
+        </div>
         <p v-if="!latestNotices.length && !noticesError" class="tiny notice-empty">暂无通知</p>
         <p v-if="noticesError" class="tiny notice-error">{{ noticesError }}</p>
       </template>
@@ -269,7 +279,9 @@
       </div>
     </Teleport>
 
-    <WelcomeTip v-if="showWelcomeTip" @close="showWelcomeTip = false" />
+    <transition name="modal">
+      <WelcomeTip v-if="showWelcomeTip" @close="showWelcomeTip = false" />
+    </transition>
   </div>
 </template>
 
@@ -301,6 +313,7 @@ import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ChangeBanner from '../components/ChangeBanner.vue'
 import WelcomeTip from '../components/WelcomeTip.vue'
+import SkeletonList from '../components/SkeletonList.vue'
 
 const auth = useAuthStore()
 const academic = useAcademicStore()
@@ -809,7 +822,7 @@ onUnmounted(() => {
   position: fixed;
   top: calc(env(safe-area-inset-top) + 10px);
   left: 50%;
-  z-index: 60;
+  z-index: var(--z-banner);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -963,6 +976,9 @@ onUnmounted(() => {
   background-image: url('../assets/senren/shrine.jpg');
   background-size: cover;
   background-position: center 38%;
+  /* 素材自带约 22px 白色画框边，放大背景层让白边移出 hero 裁剪区域 */
+  transform: scale(1.06);
+  transform-origin: center;
 }
 
 [data-skin='senren'][data-theme='dark'] .senren-hero-bg {
@@ -1349,8 +1365,8 @@ onUnmounted(() => {
 }
 
 .avatar {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--brand-soft);
   color: var(--brand);
@@ -1440,6 +1456,10 @@ onUnmounted(() => {
   opacity: 0.3;
 }
 
+.entry--dragging:active {
+  transform: none;
+}
+
 .drag-ghost {
   position: fixed;
   z-index: 1000;
@@ -1467,7 +1487,18 @@ onUnmounted(() => {
 }
 
 .entry-icon {
-  margin-bottom: 4px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 7px;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+[data-theme='dark'] .entry-icon {
+  background: color-mix(in srgb, currentColor 16%, transparent);
 }
 
 [data-skin='senren'] .entry-icon {
@@ -1509,13 +1540,20 @@ onUnmounted(() => {
 
 .notice-row {
   width: 100%;
+  min-height: 44px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
   padding: 10px 0;
   border-bottom: 1px solid var(--border);
+  border-radius: 8px;
   text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.notice-row:active {
+  background: var(--card-muted);
 }
 
 .notice-row:last-child {

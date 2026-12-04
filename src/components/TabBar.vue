@@ -73,6 +73,11 @@ function onTabClick(item) {
 
 <style scoped>
 .tab-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-tab);
   flex: none;
   width: 100%;
   display: flex;
@@ -89,14 +94,15 @@ function onTabClick(item) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 1px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--font-micro-size);
+  transition: color var(--dur-fast) var(--ease-standard);
 }
 
 .tab-badge {
   position: absolute;
-  top: 4px;
+  top: 2px;
   left: 50%;
   transform: translateX(8px);
   min-width: 16px;
@@ -109,6 +115,7 @@ function onTabClick(item) {
   line-height: 16px;
   text-align: center;
   font-weight: 600;
+  animation: tab-badge-in var(--dur-base) var(--ease-pop) both;
 }
 
 .tab-item.is-active {
@@ -116,7 +123,36 @@ function onTabClick(item) {
 }
 
 .tab-icon {
-  display: flex;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  transition:
+    background var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard),
+    transform var(--dur-base) var(--ease-pop);
+}
+
+.tab-item.is-active .tab-icon {
+  background: var(--brand-soft);
+  transform: translateY(-1px);
+}
+
+.tab-item:active .tab-icon {
+  transform: scale(0.9);
+}
+
+@keyframes tab-badge-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px) scale(0.7);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(8px) scale(1);
+  }
 }
 
 [data-skin='senren'] .tab-bar {

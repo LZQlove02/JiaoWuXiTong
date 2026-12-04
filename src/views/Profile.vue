@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="page page--tab">
     <section class="card user-card">
       <div class="avatar">{{ avatarText }}</div>
       <div class="user-main">
@@ -10,7 +10,7 @@
       </div>
     </section>
 
-    <section class="card settings entry-card">
+    <section class="card settings entry-card stagger">
       <router-link class="setting-row" to="/settings/reminders">
         <span class="setting-left">
           <span class="setting-icon"><AppIcon name="notice" /></span>
@@ -49,23 +49,40 @@
     </button>
 
     <p class="tiny footer">数据来源：柳州职业技术大学教务系统</p>
+
+    <transition name="modal">
+      <ConfirmDialog
+        v-if="confirmOpen"
+        title="退出登录"
+        message="退出登录会清除本机会话、课表缓存与变更记录，确定退出吗？"
+        confirm-text="退出并清除"
+        danger
+        @confirm="doLogout"
+        @cancel="confirmOpen = false"
+      />
+    </transition>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import AppIcon from '../components/AppIcon.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
+const confirmOpen = ref(false)
 
 const avatarText = computed(() => (auth.user?.name || '我').slice(-1))
 
-async function onLogout() {
-  const confirmed = window.confirm('退出登录会清除本机会话、课表缓存与变更记录，确定退出吗？')
-  if (!confirmed) return
+function onLogout() {
+  confirmOpen.value = true
+}
+
+async function doLogout() {
+  confirmOpen.value = false
   await auth.logout()
   router.replace('/login')
 }
@@ -117,9 +134,16 @@ async function onLogout() {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 54px;
   padding: 14px 0;
+  border-radius: var(--radius-sm);
   border-bottom: 1px solid var(--border);
   color: var(--text-tertiary);
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.setting-row:active {
+  background: var(--card-muted);
 }
 
 .setting-row:last-child {
@@ -160,12 +184,12 @@ async function onLogout() {
 
 .logout {
   width: 100%;
+  min-height: 48px;
   margin-top: 20px;
-  height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--card);
   color: var(--danger);
-  font-size: 15px;
+  font-size: var(--font-h3-size);
   display: flex;
   align-items: center;
   justify-content: center;

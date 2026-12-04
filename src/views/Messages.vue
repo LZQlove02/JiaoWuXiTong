@@ -3,6 +3,11 @@
     <BackBar title="消息" />
 
     <div class="mode-tabs">
+      <span
+        class="mode-thumb"
+        :style="{ transform: mode === 'all' ? 'translateX(calc(100% + 2px))' : 'translateX(0)' }"
+        aria-hidden="true"
+      ></span>
       <button
         v-for="tab in modeTabs"
         :key="tab.key"
@@ -48,16 +53,29 @@
         仅显示前 {{ current.items.length }} 条，共 {{ current.total }} 条
       </p>
 
-      <section v-if="current.items.length" class="card list">
+      <section v-if="current.items.length" class="card list stagger">
         <article v-for="msg in current.items" :key="msg.id" class="msg">
-          <button class="msg-head" type="button" @click="toggle(msg.id)">
+          <button
+            class="msg-head"
+            type="button"
+            :aria-expanded="expandedId === msg.id"
+            @click="toggle(msg.id)"
+          >
             <div class="msg-main">
               <p class="msg-title">{{ msg.title }}</p>
               <p class="tiny">{{ msg.time }}</p>
             </div>
             <AppIcon name="chevron-right" class="chev" :class="{ open: expandedId === msg.id }" />
           </button>
-          <p v-if="expandedId === msg.id" class="msg-content">{{ msg.content || msg.title }}</p>
+          <div
+            class="msg-expand"
+            :class="{ 'is-open': expandedId === msg.id }"
+            :aria-hidden="expandedId !== msg.id"
+          >
+            <div class="msg-expand-inner">
+              <p class="msg-content">{{ msg.content || msg.title }}</p>
+            </div>
+          </div>
         </article>
       </section>
 
@@ -147,24 +165,42 @@ onMounted(reload)
 }
 
 .mode-tabs {
+  position: relative;
   display: flex;
-  gap: 8px;
+  gap: 2px;
+  padding: 3px;
   margin-bottom: 10px;
+  border-radius: var(--radius);
+  background: var(--card-muted);
+}
+
+.mode-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 4px);
+  border-radius: 9px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  transition: transform var(--dur-base) var(--ease-standard);
 }
 
 .mode-tab {
+  position: relative;
+  z-index: 1;
   flex: 1;
+  min-height: 38px;
   padding: 9px 0;
-  border-radius: 10px;
-  background: var(--card-muted);
+  border-radius: 9px;
+  background: transparent;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--font-body-sm-size);
 }
 
 .mode-tab.is-active {
-  background: var(--brand-soft);
   color: var(--brand);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .read-only {
@@ -214,12 +250,19 @@ onMounted(reload)
 
 .msg-head {
   width: 100%;
+  min-height: 56px;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 13px 0;
+  border-radius: var(--radius-sm);
   text-align: left;
   color: var(--text-tertiary);
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.msg-head:active {
+  background: var(--card-muted);
 }
 
 .msg-main {
@@ -228,7 +271,7 @@ onMounted(reload)
 }
 
 .msg-title {
-  font-size: 14px;
+  font-size: var(--font-body-sm-size);
   line-height: 1.55;
   color: var(--text);
   display: -webkit-box;
@@ -239,16 +282,31 @@ onMounted(reload)
 
 .chev {
   flex: none;
-  transition: transform 0.2s ease;
+  transition: transform var(--dur-base) var(--ease-standard);
 }
 
 .chev.open {
   transform: rotate(90deg);
 }
 
+.msg-expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-base) var(--ease-standard);
+}
+
+.msg-expand.is-open {
+  grid-template-rows: 1fr;
+}
+
+.msg-expand-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .msg-content {
   padding: 0 0 14px;
-  font-size: 14px;
+  font-size: var(--font-caption-size);
   line-height: 1.75;
   color: var(--text-secondary);
   white-space: pre-wrap;

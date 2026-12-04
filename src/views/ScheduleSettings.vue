@@ -51,6 +51,17 @@
 
     <p class="footnote">只影响 App 的课表显示、桌面组件与变更提醒时间，不修改教务系统原始课表。</p>
 
+    <transition name="modal">
+      <ConfirmDialog
+        v-if="confirmReset"
+        title="恢复默认"
+        message="恢复默认节次时间与每日 12 节？"
+        confirm-text="恢复默认"
+        @confirm="doReset"
+        @cancel="confirmReset = false"
+      />
+    </transition>
+
     <transition name="fade">
       <div v-if="toast" class="toast">{{ toast }}</div>
     </transition>
@@ -60,6 +71,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
 import BackBar from '../components/BackBar.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
 import {
   MAX_PERIODS,
   MIN_PERIODS,
@@ -71,6 +83,7 @@ const settings = useScheduleSettingsStore()
 const draftCount = ref(settings.periodCount)
 const draftTimes = ref(cloneTimes(settings.times))
 const toast = ref('')
+const confirmReset = ref(false)
 let toastTimer = null
 
 const error = computed(() => validateScheduleDraft(draftCount.value, draftTimes.value))
@@ -113,7 +126,11 @@ function save() {
 }
 
 function reset() {
-  if (!window.confirm('恢复默认节次时间与每日 12 节？')) return
+  confirmReset.value = true
+}
+
+function doReset() {
+  confirmReset.value = false
   settings.reset()
   draftCount.value = settings.periodCount
   draftTimes.value = cloneTimes(settings.times)
@@ -149,9 +166,9 @@ onBeforeUnmount(() => {
 }
 
 .stepper button {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
   background: var(--card-muted);
   color: var(--text);
   font-size: 18px;
@@ -160,13 +177,13 @@ onBeforeUnmount(() => {
 
 .stepper input {
   width: 54px;
-  height: 34px;
+  height: 40px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: var(--card-muted);
   color: var(--text);
   text-align: center;
-  font-size: 15px;
+  font-size: var(--font-body-size);
 }
 
 .note,
@@ -209,14 +226,14 @@ onBeforeUnmount(() => {
 
 .time-inputs input {
   width: 112px;
-  height: 36px;
+  height: 40px;
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: var(--card-muted);
   color: var(--text);
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--font-body-sm-size);
 }
 
 .dash {
@@ -232,10 +249,10 @@ onBeforeUnmount(() => {
 .primary,
 .ghost {
   flex: 1;
-  height: 46px;
-  border-radius: 12px;
-  font-size: 15px;
-  font-weight: 500;
+  min-height: 48px;
+  border-radius: var(--radius);
+  font-size: var(--font-h3-size);
+  font-weight: var(--weight-medium);
 }
 
 .primary {
@@ -254,10 +271,20 @@ onBeforeUnmount(() => {
   bottom: calc(env(safe-area-inset-bottom) + 72px);
   transform: translateX(-50%);
   padding: 8px 16px;
-  border-radius: 18px;
-  background: rgba(0, 0, 0, 0.72);
+  border-radius: var(--radius-full);
+  background: rgba(20, 22, 26, 0.9);
   color: #fff;
-  font-size: 13px;
-  z-index: 108;
+  font-size: var(--font-caption-size);
+  z-index: var(--z-toast);
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 </style>

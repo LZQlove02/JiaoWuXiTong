@@ -38,7 +38,7 @@
             android:layout_height="wrap_content"
             android:maxLines="1"
             android:text="更新于 09:30"
-            android:textColor="#8A8F98"
+            android:textColor="#6A7078"
             android:textSize="10sp" />
     </LinearLayout>
 

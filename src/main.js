@@ -7,9 +7,13 @@ import { isDisclaimerAccepted } from './utils/disclaimer'
 import { isPrivacyAccepted } from './utils/privacy'
 import { installJsErrorHandlers } from './utils/jsErrorLog'
 import { pruneLocalData } from './utils/retention'
+import { applyMotionTier } from './utils/motionTier'
 import './styles/theme.css'
 import './styles/base.css'
 import './styles/senren.css'
+
+// 在挂载前写入动效档位，低端设备直接使用精简动效
+applyMotionTier()
 
 const app = createApp(App)
 const pinia = createPinia()

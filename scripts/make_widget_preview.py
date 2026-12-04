@@ -49,7 +49,7 @@ for r in range(1, 13):
     text = str(r)
     tw = draw.textlength(text, font=f_num)
     draw.text((gutter * 0.5 - tw / 2, header + (r - 0.5) * cell_h - cell_h * 0.30), text,
-              font=f_num, fill="#8A8F98")
+              font=f_num, fill="#6A7078")
 
 # (weekday, start, end, name, color)
 blocks = [

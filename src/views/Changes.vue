@@ -14,7 +14,9 @@
       </button>
     </div>
 
-    <div v-if="!changes.loaded" class="card loading">正在加载变更记录…</div>
+    <div v-if="!changes.loaded" class="card loading">
+      <SkeletonList :rows="3" label="正在加载变更记录…" />
+    </div>
     <div v-else-if="changes.error && !changes.entries.length" class="card error-card">
       <p class="error-text">{{ changes.error }}</p>
       <button class="error-retry" @click="retry">重试</button>
@@ -25,7 +27,7 @@
     <template v-else>
       <section v-for="group in groups" :key="group.label" class="group">
         <h2 class="section-title">{{ group.label }}</h2>
-        <div class="card list">
+        <div class="card list stagger">
           <article v-for="entry in group.items" :key="entry.id" class="entry">
             <div class="entry-head">
               <span class="tag" :class="`tag--${metaOf(entry).tone}`">{{
@@ -48,6 +50,7 @@ import { useChangesStore } from '../stores/changes'
 import { changeMeta, changeSummary, dateGroupLabel, detectedText } from '../utils/changeLabels'
 import BackBar from '../components/BackBar.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SkeletonList from '../components/SkeletonList.vue'
 
 const changes = useChangesStore()
 const filter = ref('all')
@@ -117,23 +120,27 @@ onMounted(async () => {
 
 .chip {
   flex: none;
+  min-height: 36px;
   padding: 6px 14px;
-  border-radius: 16px;
+  border-radius: var(--radius-full);
   background: var(--card-muted);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--font-caption-size);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
 }
 
 .chip.is-active {
   background: var(--brand-soft);
   color: var(--brand);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .loading {
-  text-align: center;
+  padding: 16px;
+  text-align: left;
   color: var(--text-secondary);
-  padding: 32px 0;
 }
 
 .error-card {
@@ -145,17 +152,18 @@ onMounted(async () => {
 }
 
 .error-text {
-  font-size: 14px;
+  font-size: var(--font-body-sm-size);
   color: var(--danger);
 }
 
 .error-retry {
+  min-height: 40px;
   padding: 7px 18px;
-  border-radius: 18px;
+  border-radius: var(--radius-full);
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-caption-size);
+  font-weight: var(--weight-semibold);
 }
 
 .group {
@@ -163,10 +171,10 @@ onMounted(async () => {
 }
 
 .section-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-tertiary);
-  margin: 0 0 8px 4px;
+  font-size: var(--font-body-sm-size);
+  font-weight: var(--weight-semibold);
+  color: var(--text-secondary);
+  margin: 16px 0 8px 4px;
 }
 
 .list {
@@ -189,37 +197,38 @@ onMounted(async () => {
 }
 
 .entry-course {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line);
+  font-weight: var(--weight-semibold);
 }
 
 .entry-detail {
   margin-top: 4px;
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: var(--font-caption-size);
   line-height: 1.45;
+  color: var(--text-secondary);
 }
 
 .tag {
   flex: none;
   padding: 2px 7px;
   border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--font-micro-size);
+  font-weight: var(--weight-semibold);
 }
 
 .tag--danger {
-  background: rgba(192, 57, 43, 0.12);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
 .tag--warning {
-  background: rgba(183, 121, 31, 0.14);
+  background: var(--warning-soft);
   color: var(--warning);
 }
 
 .tag--success {
-  background: rgba(30, 142, 90, 0.14);
+  background: var(--success-soft);
   color: var(--success);
 }
 

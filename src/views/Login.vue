@@ -57,12 +57,13 @@ function continueCached() {
 .login-page {
   min-height: 100%;
   padding: calc(env(safe-area-inset-top) + 48px) 24px calc(env(safe-area-inset-bottom) + 24px);
-  background: var(--bg);
+  background: radial-gradient(120% 52% at 50% 0%, var(--brand-soft), transparent 62%), var(--bg);
 }
 
 .brand {
   text-align: center;
   margin-bottom: 28px;
+  animation: login-brand-in var(--dur-slow) var(--ease-enter) both;
 }
 
 .logo {
@@ -71,29 +72,32 @@ function continueCached() {
   margin: 0 auto 14px;
   border-radius: 18px;
   display: block;
+  box-shadow: var(--shadow-2);
 }
 
 .brand-title {
   font-size: 24px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   letter-spacing: 1px;
 }
 
 .brand-sub {
   margin-top: 6px;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
+  line-height: var(--font-caption-line);
   color: var(--text-secondary);
 }
 
 .login-card {
   padding: 20px;
+  animation: login-card-in var(--dur-slow) var(--ease-enter) 40ms both;
 }
 
 .feedback-link {
   display: block;
   margin-top: 20px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   color: var(--text-tertiary);
 }
 
@@ -103,7 +107,7 @@ function continueCached() {
   justify-content: center;
   gap: 6px;
   margin-top: 10px;
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
   color: var(--text-tertiary);
 }
 
@@ -113,12 +117,13 @@ function continueCached() {
 
 .sso {
   width: 100%;
-  height: 48px;
-  border-radius: 12px;
-  background: #1f7a5a;
+  min-height: 48px;
+  border-radius: var(--radius);
+  background: var(--brand);
   color: #fff;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--font-h3-size);
+  font-weight: var(--weight-semibold);
+  box-shadow: 0 6px 16px var(--brand-ring);
 }
 
 .sso:disabled {
@@ -128,28 +133,73 @@ function continueCached() {
 .ghost {
   display: block;
   width: 100%;
+  min-height: 44px;
   margin-top: 12px;
   padding: 10px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--brand);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--font-body-sm-size);
+  font-weight: var(--weight-medium);
 }
 
 .hint {
   margin-top: 16px;
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
+  line-height: 1.6;
   color: var(--text-tertiary);
   text-align: center;
-  line-height: 1.6;
 }
 
 .error {
   margin-top: 12px;
   color: var(--danger);
-  font-size: 13px;
+  font-size: var(--font-caption-size);
+  line-height: var(--font-caption-line);
   text-align: center;
+  animation: login-error-in var(--dur-base) var(--ease-standard) both;
+}
+
+@keyframes login-brand-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes login-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes login-error-in {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  25% {
+    opacity: 0.7;
+    transform: translateX(-3px);
+  }
+
+  75% {
+    opacity: 0.85;
+    transform: translateX(3px);
+  }
 }
 </style>

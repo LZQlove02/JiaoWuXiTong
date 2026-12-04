@@ -17,9 +17,12 @@ body {
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: var(--font-body-size);
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  transition:
+    background-color var(--dur-base) var(--ease-standard),
+    color var(--dur-base) var(--ease-standard);
 }
 
 button {
@@ -28,15 +31,33 @@ button {
   background: none;
   border: none;
   cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease-standard),
+    opacity var(--dur-fast) var(--ease-standard);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+button:disabled {
+  cursor: default;
 }
 
 a {
   color: inherit;
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 /* 外壳固定满屏，内容区独立滚动，底部导航不参与页面滚动 */
 .app-shell {
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -46,48 +67,62 @@ a {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 }
 
 .page {
   min-height: 100%;
-  padding: calc(env(safe-area-inset-top) + 16px) 16px
-    calc(env(safe-area-inset-bottom) + 16px);
+  padding: calc(env(safe-area-inset-top) + var(--space-4)) var(--page-gutter)
+    calc(env(safe-area-inset-bottom) + var(--space-4));
 }
 
 .page--plain {
-  padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--space-4));
+}
+
+/* Tab 页底部为悬浮 TabBar 预留空间；TabBar 不再参与 flex 布局高度 */
+.page.page--tab {
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--tab-height) + var(--space-4));
 }
 
 .card {
   background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: var(--card-padding);
   box-shadow: var(--shadow);
+  transition:
+    background-color var(--dur-base) var(--ease-standard),
+    border-color var(--dur-base) var(--ease-standard);
 }
 
 .page-title {
-  font-size: 22px;
-  font-weight: 600;
+  font-size: var(--font-h1-size);
+  line-height: var(--font-h1-line);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.2px;
 }
 
 .section-title {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--font-h3-size);
+  line-height: var(--font-h3-line);
+  font-weight: var(--weight-semibold);
   color: var(--text-secondary);
-  margin: 20px 0 10px;
+  margin: var(--space-5) 0 10px;
 }
 
 .tiny {
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-footnote-line);
   color: var(--text-tertiary);
 }
 
 /* 公开内容页共用的加载、错误与缓存提示 */
 .cache-tip {
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-footnote-line);
   color: var(--warning);
   margin-bottom: 10px;
   text-align: center;
@@ -96,21 +131,24 @@ a {
 .state {
   text-align: center;
   color: var(--text-secondary);
-  padding: 32px 16px;
+  padding: var(--space-8) var(--space-4);
 }
 
 .error-text {
   color: var(--danger);
-  font-size: 14px;
-  margin-bottom: 12px;
+  font-size: var(--font-caption-size);
+  line-height: var(--font-caption-line);
+  margin-bottom: var(--space-3);
 }
 
 .retry {
+  min-height: 40px;
   padding: 8px 18px;
-  border-radius: 20px;
+  border-radius: var(--radius-full);
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 14px;
+  font-size: var(--font-caption-size);
+  font-weight: var(--weight-medium);
 }
 
 .footnote {
@@ -122,9 +160,10 @@ a {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 500;
+  border-radius: var(--radius-full);
+  font-size: var(--font-micro-size);
+  line-height: var(--font-micro-line);
+  font-weight: var(--weight-medium);
   color: var(--text-secondary);
   background: var(--card-muted);
 }
@@ -135,8 +174,9 @@ a {
 
 .card-title {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--font-h3-size);
+  line-height: var(--font-h3-line);
+  font-weight: var(--weight-semibold);
   color: var(--text-secondary);
 }
 
@@ -144,6 +184,291 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+/* 设置行统一最小高度，各页面仍可覆写内边距 */
+.setting-row {
+  min-height: 54px;
+}
+
+/* 表单控件统一焦点反馈；颜色选择器等特殊输入不受影响 */
+input:not([type='color']):not([type='checkbox']):not([type='radio']),
+textarea,
+select {
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
+}
+
+input:not([type='color']):not([type='checkbox']):not([type='radio']):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+  outline: none;
+}
+
+::placeholder {
+  color: var(--text-tertiary);
+}
+
+/* ============================================================
+   路由与组件动效
+   ============================================================ */
+
+/* 前进：新页从右侧进入，旧页向左让位 */
+.page-forward-enter-active {
+  transition:
+    opacity var(--dur-base) var(--ease-enter),
+    transform var(--dur-slow) var(--ease-enter);
+  will-change: transform, opacity;
+}
+
+.page-forward-leave-active {
+  transition:
+    opacity var(--dur-fast) var(--ease-exit),
+    transform var(--dur-fast) var(--ease-exit);
+  will-change: transform, opacity;
+}
+
+.page-forward-enter-from {
+  opacity: 0;
+  transform: translate3d(26px, 0, 0);
+}
+
+.page-forward-leave-to {
+  opacity: 0;
+  transform: translate3d(-12px, 0, 0);
+}
+
+/* 返回：方向反转 */
+.page-back-enter-active {
+  transition:
+    opacity var(--dur-base) var(--ease-enter),
+    transform 260ms var(--ease-enter);
+  will-change: transform, opacity;
+}
+
+.page-back-leave-active {
+  transition:
+    opacity var(--dur-fast) var(--ease-exit),
+    transform var(--dur-fast) var(--ease-exit);
+  will-change: transform, opacity;
+}
+
+.page-back-enter-from {
+  opacity: 0;
+  transform: translate3d(-26px, 0, 0);
+}
+
+.page-back-leave-to {
+  opacity: 0;
+  transform: translate3d(12px, 0, 0);
+}
+
+/* Tab 切换：淡入 + 轻微上浮，不使用左右位移 */
+.tab-enter-active {
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    transform var(--dur-base) var(--ease-standard);
+  will-change: transform, opacity;
+}
+
+.tab-leave-active {
+  transition: opacity var(--dur-fast) var(--ease-exit);
+}
+
+.tab-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+
+.tab-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+}
+
+/* 登录等无方向场景：纯淡入 */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+
+.page-fade-enter-from,
+.page-fade-leave-to {
+  opacity: 0;
+}
+
+/* 课表周次切换 */
+.week-enter-active {
+  transition:
+    opacity var(--dur-exit) var(--ease-enter),
+    transform var(--dur-exit) var(--ease-enter);
+}
+
+.week-leave-active {
+  transition:
+    opacity var(--dur-fast) var(--ease-exit),
+    transform var(--dur-fast) var(--ease-exit);
+}
+
+.week-enter-from {
+  opacity: 0;
+  transform: translate3d(10px, 0, 0);
+}
+
+.week-leave-to {
+  opacity: 0;
+  transform: translate3d(-6px, 0, 0);
+}
+
+/* 弹窗：遮罩淡入，卡片缩放进入；关闭更快 */
+.modal-enter-active,
+.modal-leave-active {
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+
+.modal-enter-from,
+.modal-leave-to {
+  opacity: 0;
+}
+
+.modal-enter-active .modal-card,
+.modal-leave-active .modal-card {
+  transition:
+    transform var(--dur-base) var(--ease-pop),
+    opacity var(--dur-exit) var(--ease-standard);
+}
+
+.modal-enter-from .modal-card,
+.modal-leave-to .modal-card {
+  opacity: 0.6;
+  transform: scale(0.96) translateY(6px);
+}
+
+/* 底部面板：遮罩淡入，面板从 24px 处上浮 */
+.sheet-enter-active {
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+
+/* 离场与内部面板位移保持同一时长，确保 after-leave 时面板已完全消失 */
+.sheet-leave-active {
+  transition: opacity var(--dur-slow) var(--ease-standard);
+}
+
+.sheet-enter-from,
+.sheet-leave-to {
+  opacity: 0;
+}
+
+.sheet-enter-active .sheet,
+.sheet-leave-active .sheet {
+  transition: transform var(--dur-slow) var(--ease-enter);
+}
+
+.sheet-enter-from .sheet,
+.sheet-leave-to .sheet {
+  transform: translate3d(0, 24px, 0);
+}
+
+/* 顶部提示条 */
+.banner-enter-active,
+.banner-leave-active {
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    transform var(--dur-base) var(--ease-standard);
+}
+
+.banner-enter-from,
+.banner-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+}
+
+/* 底部导航：绝对定位悬浮，显隐不改变主内容区高度 */
+.tabbar-enter-active,
+.tabbar-leave-active {
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    transform var(--dur-base) var(--ease-standard);
+}
+
+.tabbar-enter-from,
+.tabbar-leave-to {
+  opacity: 0;
+  transform: translate3d(0, 100%, 0);
+}
+
+/* 列表入场：只动透明度与位移，按 30ms 递增，最多 4 档 */
+.stagger > * {
+  animation: stagger-in var(--dur-base) var(--ease-enter) both;
+}
+
+.stagger > *:nth-child(2) {
+  animation-delay: 30ms;
+}
+
+.stagger > *:nth-child(3) {
+  animation-delay: 60ms;
+}
+
+.stagger > *:nth-child(4) {
+  animation-delay: 90ms;
+}
+
+.stagger > *:nth-child(n + 5) {
+  animation-delay: 90ms;
+}
+
+@keyframes stagger-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 低端设备：关闭 stagger 与环境动效 */
+html[data-motion='lite'] .stagger > * {
+  animation: none;
+}
+
+html[data-motion='lite'] .page-forward-enter-active,
+html[data-motion='lite'] .page-back-enter-active {
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    transform var(--dur-base) var(--ease-standard);
+}
+
+html[data-motion='lite'] .senren-petals {
+  display: none;
+}
+
+html[data-motion='lite'] .senren-lantern,
+html[data-motion='lite'] .senren-furin {
+  animation: none;
+}
+
+/* 关闭动效：保留颜色变化，去掉位移、缩放与循环动画 */
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-motion='off'] button:active,
+html[data-motion='off'] .tab-item:active .tab-icon {
+  transform: none;
 }
 
 /* 平板与横屏：内容居中限宽，避免元素被拉得过宽 */
@@ -165,3 +490,20 @@ a {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  button:active,
+  .tab-item:active .tab-icon {
+    transform: none;
+  }
+}

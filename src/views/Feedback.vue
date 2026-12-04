@@ -206,13 +206,13 @@ onBeforeUnmount(() => {
 .input {
   width: 100%;
   margin-bottom: 16px;
-  padding: 10px 12px;
+  padding: 11px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--card-muted);
   color: var(--text);
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--font-body-sm-size);
   line-height: 1.6;
 }
 
@@ -222,7 +222,7 @@ onBeforeUnmount(() => {
 }
 
 .input {
-  height: 42px;
+  height: 44px;
 }
 
 .row {
@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
   padding: 2px;
   border-radius: 14px;
   background: var(--card-muted);
-  transition: background 0.18s ease;
+  transition: background var(--dur-base) var(--ease-standard);
 }
 
 .switch.is-on {
@@ -257,7 +257,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: #fff;
   transform: translateX(0);
-  transition: transform 0.18s ease;
+  transition: transform var(--dur-base) var(--ease-pop);
 }
 
 .switch.is-on .switch-dot {
@@ -308,10 +308,10 @@ onBeforeUnmount(() => {
 .primary,
 .ghost {
   flex: 1;
-  height: 46px;
-  border-radius: 12px;
-  font-size: 15px;
-  font-weight: 500;
+  min-height: 48px;
+  border-radius: var(--radius);
+  font-size: var(--font-h3-size);
+  font-weight: var(--weight-medium);
 }
 
 .primary {
@@ -337,10 +337,10 @@ onBeforeUnmount(() => {
   bottom: calc(env(safe-area-inset-bottom) + 72px);
   transform: translateX(-50%);
   padding: 8px 16px;
-  border-radius: 18px;
-  background: rgba(0, 0, 0, 0.72);
+  border-radius: var(--radius-full);
+  background: rgba(20, 22, 26, 0.9);
   color: #fff;
-  font-size: 13px;
-  z-index: 108;
+  font-size: var(--font-caption-size);
+  z-index: var(--z-toast);
 }
 </style>

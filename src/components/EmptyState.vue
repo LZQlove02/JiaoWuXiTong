@@ -27,27 +27,46 @@ defineEmits(['action'])
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 48px 16px;
+  gap: var(--space-2);
+  padding: var(--space-12) var(--space-4);
   color: var(--text-tertiary);
+  animation: empty-in var(--dur-slow) var(--ease-enter) both;
 }
 
 .empty-title {
-  font-size: 15px;
+  font-size: var(--font-h3-size);
+  line-height: var(--font-h3-line);
+  font-weight: var(--weight-medium);
   color: var(--text-secondary);
 }
 
 .empty-desc {
-  font-size: 13px;
+  max-width: 280px;
+  font-size: var(--font-footnote-size);
+  line-height: 1.7;
+  text-align: center;
 }
 
 .empty-action {
+  min-height: 40px;
   margin-top: 10px;
   padding: 8px 18px;
-  border-radius: 20px;
+  border-radius: var(--radius-full);
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-caption-size);
+  font-weight: var(--weight-semibold);
+}
+
+@keyframes empty-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 </style>

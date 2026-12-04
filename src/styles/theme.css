@@ -1,35 +1,130 @@
+/* 全局设计令牌。
+   现有语义变量名保持不变，避免影响页面、状态栏取色与桌面组件；
+   新增字阶、间距、圆角、阴影、层级与动效令牌供组件统一引用。 */
 :root {
-  --brand: #1B5FAA;
+  /* 品牌色阶：500 与现有品牌色一致，其余为派生阶 */
+  --brand-50: #eff5fc;
+  --brand-100: #dceaf8;
+  --brand-200: #b9d4f0;
+  --brand-300: #8ab6e4;
+  --brand-400: #4e8fd0;
+  --brand-500: #1b5faa;
+  --brand-600: #17508e;
+  --brand-700: #123e70;
+  --brand-800: #0e2e52;
+
+  --brand: #1b5faa;
   --brand-soft: rgba(27, 95, 170, 0.1);
+  --brand-ring: rgba(27, 95, 170, 0.24);
+
   --bg: #f5f6f8;
   --card: #ffffff;
   --card-muted: #f0f2f5;
   --text: #1a1c1f;
   --text-secondary: #5f6368;
-  --text-tertiary: #8a8f98;
+  /* 辅助文字对比度校准：白卡 5.0:1、页面底 4.6:1，满足小字号 AA */
+  --text-tertiary: #6a7078;
   --border: #e6e8eb;
   --success: #1e8e5a;
+  --success-soft: rgba(30, 142, 90, 0.1);
   --danger: #c0392b;
+  --danger-soft: rgba(192, 57, 43, 0.1);
   --danger-fill: #a63a2e;
   --warning: #b7791f;
-  --shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
+  --warning-soft: rgba(183, 121, 31, 0.12);
+
+  /* 高度层级：卡片 / 浮层 / 弹窗 */
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 2px 8px rgba(16, 24, 40, 0.05);
+  --shadow-2: 0 4px 14px rgba(16, 24, 40, 0.08), 0 12px 28px rgba(16, 24, 40, 0.1);
+  --shadow-3: 0 12px 36px rgba(16, 24, 40, 0.18);
+
+  /* 圆角 */
+  --radius-sm: 8px;
   --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+
+  /* 间距：4px 基准 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --page-gutter: 16px;
+  --card-padding: 16px;
+
+  /* 字体层级 */
+  --font-display-size: 28px;
+  --font-display-line: 36px;
+  --font-h1-size: 22px;
+  --font-h1-line: 30px;
+  --font-h2-size: 17px;
+  --font-h2-line: 24px;
+  --font-h3-size: 15px;
+  --font-h3-line: 22px;
+  --font-body-size: 15px;
+  --font-body-line: 23px;
+  --font-body-sm-size: 14px;
+  --font-body-sm-line: 21px;
+  --font-caption-size: 13px;
+  --font-caption-line: 19px;
+  --font-footnote-size: 12px;
+  --font-footnote-line: 17px;
+  --font-micro-size: 11px;
+  --font-micro-line: 15px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* 动效 */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 280ms;
+  --dur-page: 300ms;
+  --dur-exit: 160ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-pop: cubic-bezier(0.34, 1.36, 0.64, 1);
+
+  /* 层级：沿用现有运行时顺序，底部面板高于提示条 */
+  --z-tab: 20;
+  --z-sheet: 100;
+  --z-toast: 105;
+  --z-banner: 60;
+  --z-modal: 110;
+  --z-welcome: 112;
+  --z-gate: 120;
+  --z-confirm: 130;
+
   --tab-height: 58px;
 }
 
 [data-theme='dark'] {
   --brand: #4a9be8;
   --brand-soft: rgba(74, 155, 232, 0.16);
+  --brand-ring: rgba(74, 155, 232, 0.3);
   --bg: #0f1216;
   --card: #171b20;
   --card-muted: #1e2329;
   --text: #ecedee;
   --text-secondary: #a0a6ad;
-  --text-tertiary: #6e757d;
+  --text-tertiary: #858d96;
   --border: #262b31;
   --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.12);
   --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.12);
   --danger-fill: #a63a2e;
   --warning: #fbbf24;
-  --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.24);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-3: 0 16px 44px rgba(0, 0, 0, 0.55);
 }

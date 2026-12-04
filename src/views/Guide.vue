@@ -14,7 +14,7 @@
       @retry="load"
     />
 
-    <section v-if="!error && !(loading && !items.length)" class="card list">
+    <section v-if="!error && !(loading && !items.length)" class="card list stagger">
       <button v-for="item in items" :key="item.id" class="guide-row" @click="open(item.id)">
         <div class="guide-main">
           <p class="guide-title">{{ item.title }}</p>
@@ -57,13 +57,20 @@ onMounted(() => {
 
 .guide-row {
   width: 100%;
+  min-height: 56px;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 14px 0;
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   text-align: left;
   color: var(--text-tertiary);
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.guide-row:active {
+  background: var(--card-muted);
 }
 
 .guide-row:last-of-type {
@@ -76,7 +83,7 @@ onMounted(() => {
 }
 
 .guide-title {
-  font-size: 15px;
+  font-size: var(--font-body-size);
   line-height: 1.45;
   color: var(--text);
   margin-bottom: 4px;

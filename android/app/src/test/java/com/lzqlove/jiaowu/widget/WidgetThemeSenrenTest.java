@@ -22,6 +22,7 @@ public class WidgetThemeSenrenTest {
         assertFalse(theme.isDark());
         assertEquals(0xFFFFFDF7, theme.background);
         assertEquals(0xFF2B2622, theme.text);
+        assertEquals(0xFF776D5F, theme.tertiary);
         assertEquals(0xFFA63A2E, theme.accent);
         assertEquals(R.drawable.widget_senren_bg, theme.rootBackgroundRes());
     }

@@ -23,7 +23,7 @@
       @retry="reload"
     />
 
-    <section v-if="items.length" class="card list">
+    <section v-if="items.length" class="card list stagger">
       <button v-for="item in items" :key="item.id" class="notice-row" @click="open(item.id)">
         <div class="notice-main">
           <p class="notice-title">
@@ -95,13 +95,20 @@ onMounted(() => {
 
 .notice-row {
   width: 100%;
+  min-height: 56px;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 14px 0;
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   text-align: left;
   color: var(--text-tertiary);
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.notice-row:active {
+  background: var(--card-muted);
 }
 
 .notice-row:last-of-type {
@@ -114,7 +121,7 @@ onMounted(() => {
 }
 
 .notice-title {
-  font-size: 15px;
+  font-size: var(--font-body-size);
   line-height: 1.45;
   color: var(--text);
   margin-bottom: 4px;

@@ -30,9 +30,11 @@
             <AppIcon name="chevron-right" />
           </span>
         </button>
-        <ul v-show="open[section.id]" :id="`${section.id}-body`" class="topic-body">
-          <li v-for="(line, index) in section.items" :key="index">{{ line }}</li>
-        </ul>
+        <div class="topic-expand" :class="{ 'is-open': open[section.id] }">
+          <ul :id="`${section.id}-body`" class="topic-body" :aria-hidden="!open[section.id]">
+            <li v-for="(line, index) in section.items" :key="index">{{ line }}</li>
+          </ul>
+        </div>
       </div>
     </section>
 
@@ -54,9 +56,11 @@
             <AppIcon name="chevron-right" />
           </span>
         </button>
-        <ul v-show="open[faq.id]" :id="`${faq.id}-body`" class="topic-body">
-          <li v-for="(line, index) in faq.items" :key="index">{{ line }}</li>
-        </ul>
+        <div class="topic-expand" :class="{ 'is-open': open[faq.id] }">
+          <ul :id="`${faq.id}-body`" class="topic-body" :aria-hidden="!open[faq.id]">
+            <li v-for="(line, index) in faq.items" :key="index">{{ line }}</li>
+          </ul>
+        </div>
       </div>
     </section>
 
@@ -90,14 +94,15 @@ function toggle(id) {
 }
 
 .intro-title {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--font-h2-size);
+  line-height: var(--font-h2-line);
+  font-weight: var(--weight-semibold);
   margin-bottom: 10px;
 }
 
 .intro-list {
   padding-left: 18px;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   line-height: 1.8;
   color: var(--text-secondary);
 }
@@ -121,7 +126,13 @@ function toggle(id) {
   width: 100%;
   min-height: 60px;
   padding: 10px 0;
+  border-radius: var(--radius-sm);
   text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.topic-head:active {
+  background: var(--card-muted);
 }
 
 .topic-icon,
@@ -138,8 +149,8 @@ function toggle(id) {
 }
 
 .faq-mark {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--font-h3-size);
+  font-weight: var(--weight-semibold);
 }
 
 .topic-text {
@@ -151,25 +162,39 @@ function toggle(id) {
 }
 
 .topic-title {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--font-body-sm-size);
+  line-height: var(--font-body-sm-line);
+  font-weight: var(--weight-medium);
 }
 
 .arrow {
   flex: none;
   display: inline-flex;
   color: var(--text-tertiary);
-  transition: transform 0.18s ease;
+  transition: transform var(--dur-base) var(--ease-standard);
 }
 
 .arrow.is-open {
   transform: rotate(90deg);
 }
 
+.topic-expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  padding-left: 46px;
+  transition: grid-template-rows var(--dur-base) var(--ease-standard);
+}
+
+.topic-expand.is-open {
+  grid-template-rows: 1fr;
+}
+
 .topic-body {
-  margin: -2px 0 14px 46px;
-  padding-left: 16px;
-  font-size: 13px;
+  min-height: 0;
+  overflow: hidden;
+  margin: 0;
+  padding: 0 0 14px 16px;
+  font-size: var(--font-caption-size);
   line-height: 1.8;
   color: var(--text-secondary);
 }
@@ -179,10 +204,13 @@ function toggle(id) {
 }
 
 .feedback-entry {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   margin: 22px 0 8px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   color: var(--brand);
 }
 </style>

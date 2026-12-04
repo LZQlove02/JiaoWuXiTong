@@ -128,7 +128,7 @@ public final class WidgetTheme {
             Color.parseColor("#FFFFFF"),
             Color.parseColor("#1A1C1F"),
             Color.parseColor(deep ? "#1A1C1F" : "#5F6368"),
-            Color.parseColor(deep ? "#23272D" : "#8A8F98"),
+            Color.parseColor(deep ? "#23272D" : "#6A7078"),
             Color.parseColor("#E6E8EB"),
             Color.parseColor("#1B5FAA")
         );
@@ -143,7 +143,7 @@ public final class WidgetTheme {
             Color.parseColor("#171B20"),
             Color.parseColor("#ECEDEE"),
             Color.parseColor(deep ? "#ECEDEE" : "#A0A6AD"),
-            Color.parseColor(deep ? "#C6CCD4" : "#6E757D"),
+            Color.parseColor(deep ? "#C6CCD4" : "#858D96"),
             Color.parseColor("#262B31"),
             Color.parseColor("#4A9BE8")
         );
@@ -160,7 +160,7 @@ public final class WidgetTheme {
             0xFFFFFDF7,
             0xFF2B2622,
             deep ? 0xFF3A342E : 0xFF6B6259,
-            deep ? 0xFF514A42 : 0xFF948A7C,
+            deep ? 0xFF514A42 : 0xFF776D5F,
             0xFFDED3C2,
             0xFFA63A2E
         );

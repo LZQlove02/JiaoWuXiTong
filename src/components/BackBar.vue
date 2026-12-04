@@ -27,30 +27,36 @@ function goBack() {
 .back-bar {
   display: flex;
   align-items: center;
-  height: 52px;
+  height: 48px;
   margin: 0 -16px 8px;
-  padding: 0 8px;
+  padding: 0 4px;
 }
 
 .back-bar::after {
   content: '';
-  width: 40px;
+  width: 44px;
   flex: none;
 }
 
 .back-btn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 10px;
   color: var(--text);
+}
+
+.back-btn:active {
+  background: var(--card-muted);
 }
 
 .bar-title {
   flex: 1;
   text-align: center;
-  font-size: 17px;
-  font-weight: 600;
+  font-size: var(--font-h2-size);
+  line-height: var(--font-h2-line);
+  font-weight: var(--weight-semibold);
 }
 </style>

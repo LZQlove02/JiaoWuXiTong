@@ -1,5 +1,5 @@
 <template>
-  <div class="page schedule-page">
+  <div class="page page--tab schedule-page">
     <header class="row">
       <div>
         <h1 class="page-title">课表</h1>
@@ -49,85 +49,89 @@
       </button>
     </div>
 
-    <div v-if="scheduleLoading && !schedule" class="card loading">正在加载课表…</div>
-
-    <div v-else-if="!hasSchedule" class="card empty-card">
-      <EmptyState
-        icon="calendar"
-        :title="emptyTitle"
-        :description="emptyDescription"
-        :action-label="emptyActionLabel"
-        @action="emptyAction"
-      />
-    </div>
-
-    <div v-else class="timetable-wrap card">
-      <div class="timetable" :style="{ gridTemplateRows: `44px repeat(${totalSections}, 56px)` }">
-        <div class="corner"></div>
-        <div
-          v-for="(label, index) in weekdayLabels"
-          :key="label"
-          class="day-head"
-          :class="{ 'is-today': index + 1 === todayWeekday && selectedWeek === currentWeek }"
-        >
-          <span class="day-name">{{ label }}</span>
-          <span class="day-date">{{ dayDates[index] }}</span>
-        </div>
-
-        <template v-for="section in totalSections" :key="`t${section}`">
-          <div class="time-cell" :style="{ gridRow: section + 1 }">
-            <span class="section-num">{{ section }}</span>
-            <span class="section-time">{{ sectionStart(section) }}</span>
-          </div>
-        </template>
-
-        <button
-          v-for="item in visibleSessions"
-          :key="
-            [
-              item.courseId,
-              item.weekday,
-              item.startSection,
-              item.endSection,
-              (item.weeks || []).join('-'),
-              item.room || ''
-            ].join('|')
-          "
-          class="course-block"
-          :style="{
-            gridColumn: item.weekday + 1,
-            gridRow: `${item.startSection + 1} / span ${item.endSection - item.startSection + 1}`,
-            backgroundColor: courseColor(item.courseId),
-            color: courseTextColor(item.courseId)
-          }"
-          @click="openCourse(item.courseId)"
-        >
-          <span
-            v-if="changeMarkOf(item)"
-            class="change-badge"
-            :class="`change-badge--${changeMarkOf(item)}`"
-            >{{ changeMarkLabel(changeMarkOf(item)) }}</span
-          >
-          <span class="block-name">{{ courseName(item.courseId) }}</span>
-          <span class="block-room">{{ item.room }}</span>
-        </button>
-
-        <button
-          v-for="entry in changeGhosts"
-          :key="'ghost-' + entry.id"
-          class="course-block ghost"
-          :style="{
-            gridColumn: entry.from.weekday + 1,
-            gridRow: `${entry.from.startSection + 1} / span ${entry.from.endSection - entry.from.startSection + 1}`
-          }"
-          @click="openCourse(entry.courseId)"
-        >
-          <span class="change-badge change-badge--cancel">停</span>
-          <span class="block-name">{{ entry.courseName }}</span>
-          <span class="block-room">{{ entry.from.room }}</span>
-        </button>
+    <transition name="week" mode="out-in">
+      <div v-if="scheduleLoading && !schedule" class="card loading">
+        <SkeletonList :rows="5" label="正在加载课表…" />
       </div>
-    </div>
+
+      <div v-else-if="!hasSchedule" class="card empty-card">
+        <EmptyState
+          icon="calendar"
+          :title="emptyTitle"
+          :description="emptyDescription"
+          :action-label="emptyActionLabel"
+          @action="emptyAction"
+        />
+      </div>
+
+      <div v-else :key="selectedWeek" class="timetable-wrap card">
+        <div class="timetable" :style="{ gridTemplateRows: `44px repeat(${totalSections}, 56px)` }">
+          <div class="corner"></div>
+          <div
+            v-for="(label, index) in weekdayLabels"
+            :key="label"
+            class="day-head"
+            :class="{ 'is-today': index + 1 === todayWeekday && selectedWeek === currentWeek }"
+          >
+            <span class="day-name">{{ label }}</span>
+            <span class="day-date">{{ dayDates[index] }}</span>
+          </div>
+
+          <template v-for="section in totalSections" :key="`t${section}`">
+            <div class="time-cell" :style="{ gridRow: section + 1 }">
+              <span class="section-num">{{ section }}</span>
+              <span class="section-time">{{ sectionStart(section) }}</span>
+            </div>
+          </template>
+
+          <button
+            v-for="item in visibleSessions"
+            :key="
+              [
+                item.courseId,
+                item.weekday,
+                item.startSection,
+                item.endSection,
+                (item.weeks || []).join('-'),
+                item.room || ''
+              ].join('|')
+            "
+            class="course-block"
+            :style="{
+              gridColumn: item.weekday + 1,
+              gridRow: `${item.startSection + 1} / span ${item.endSection - item.startSection + 1}`,
+              backgroundColor: courseColor(item.courseId),
+              color: courseTextColor(item.courseId)
+            }"
+            @click="openCourse(item.courseId)"
+          >
+            <span
+              v-if="changeMarkOf(item)"
+              class="change-badge"
+              :class="`change-badge--${changeMarkOf(item)}`"
+              >{{ changeMarkLabel(changeMarkOf(item)) }}</span
+            >
+            <span class="block-name">{{ courseName(item.courseId) }}</span>
+            <span class="block-room">{{ item.room }}</span>
+          </button>
+
+          <button
+            v-for="entry in changeGhosts"
+            :key="'ghost-' + entry.id"
+            class="course-block ghost"
+            :style="{
+              gridColumn: entry.from.weekday + 1,
+              gridRow: `${entry.from.startSection + 1} / span ${entry.from.endSection - entry.from.startSection + 1}`
+            }"
+            @click="openCourse(entry.courseId)"
+          >
+            <span class="change-badge change-badge--cancel">停</span>
+            <span class="block-name">{{ entry.courseName }}</span>
+            <span class="block-room">{{ entry.from.room }}</span>
+          </button>
+        </div>
+      </div>
+    </transition>
 
     <p v-if="errors.schedule && hasSchedule" class="load-error">
       {{ errors.schedule }}
@@ -139,27 +143,30 @@
       本周变化已标出：停课 · 调课 · 新增
     </p>
 
-    <div v-if="weekPickerOpen" class="sheet-mask" @click.self="closeWeekPicker">
-      <div class="sheet" role="dialog" aria-modal="true" aria-label="选择周次">
-        <p class="sheet-title">选择周次</p>
-        <div class="week-grid">
-          <button
-            v-for="week in weekOptions"
-            :key="week"
-            type="button"
-            class="week-cell"
-            :class="{ 'is-current': week === currentWeek, 'is-selected': week === selectedWeek }"
-            @click="selectWeek(week)"
-          >
-            <span class="week-cell-num">{{ week }}</span>
-            <span class="week-cell-label">{{ week === currentWeek ? '本周' : '周' }}</span>
+    <transition name="sheet" @after-leave="onSheetAfterLeave">
+      <div v-if="weekPickerOpen" class="sheet-mask" @click.self="closeWeekPicker">
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="选择周次">
+          <span class="sheet-grabber" aria-hidden="true"></span>
+          <p class="sheet-title">选择周次</p>
+          <div class="week-grid">
+            <button
+              v-for="week in weekOptions"
+              :key="week"
+              type="button"
+              class="week-cell"
+              :class="{ 'is-current': week === currentWeek, 'is-selected': week === selectedWeek }"
+              @click="selectWeek(week)"
+            >
+              <span class="week-cell-num">{{ week }}</span>
+              <span class="week-cell-label">{{ week === currentWeek ? '本周' : '周' }}</span>
+            </button>
+          </div>
+          <button type="button" class="sheet-action" @click="selectWeek(currentWeek)">
+            回到本周
           </button>
         </div>
-        <button type="button" class="sheet-action" @click="selectWeek(currentWeek)">
-          回到本周
-        </button>
       </div>
-    </div>
+    </transition>
   </div>
 </template>
 
@@ -180,6 +187,7 @@ import { useChangeMarks } from '../composables/useChangeMarks'
 import { useScheduleGrid } from '../composables/useScheduleGrid'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SkeletonList from '../components/SkeletonList.vue'
 
 const academic = useAcademicStore()
 const changes = useChangesStore()
@@ -325,13 +333,21 @@ function selectWeek(week) {
   closeWeekPicker()
 }
 
+let overlayRegistered = false
+
 watch(weekPickerOpen, (open) => {
   if (open) {
+    overlayRegistered = true
     ui.setOverlayCloser(closeWeekPicker)
-  } else {
-    ui.clearOverlayCloser()
   }
 })
+
+// 关闭动画结束后才释放返回键拦截，避免面板仍可见时返回键直接离开页面
+function onSheetAfterLeave() {
+  if (weekPickerOpen.value || !overlayRegistered) return
+  overlayRegistered = false
+  ui.clearOverlayCloser(closeWeekPicker)
+}
 
 function openCourse(id) {
   router.push(`/course/${id}?week=${selectedWeek.value}`)
@@ -351,7 +367,10 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (clockTimer) clearInterval(clockTimer)
-  if (weekPickerOpen.value) ui.clearOverlayCloser()
+  if (overlayRegistered) {
+    overlayRegistered = false
+    ui.clearOverlayCloser(closeWeekPicker)
+  }
 })
 </script>
 
@@ -362,11 +381,12 @@ onUnmounted(() => {
 }
 
 .back-week {
-  font-size: 13px;
-  color: var(--brand);
-  padding: 6px 10px;
-  border-radius: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
   background: var(--brand-soft);
+  color: var(--brand);
+  font-size: var(--font-footnote-size);
 }
 
 .week-bar {
@@ -378,12 +398,17 @@ onUnmounted(() => {
 }
 
 .week-btn {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
+}
+
+.week-btn:active {
+  background: var(--card-muted);
 }
 
 .week-center {
@@ -413,8 +438,9 @@ onUnmounted(() => {
 
 .loading {
   margin-top: 12px;
-  text-align: center;
+  padding: 16px;
   color: var(--text-secondary);
+  text-align: left;
 }
 
 .timetable-wrap {
@@ -612,11 +638,11 @@ onUnmounted(() => {
 .sheet-mask {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: var(--z-sheet);
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.38);
+  background: rgba(10, 12, 16, 0.42);
 }
 
 .sheet {
@@ -624,15 +650,25 @@ onUnmounted(() => {
   max-width: 760px;
   max-height: 70vh;
   overflow-y: auto;
-  padding: 18px 16px calc(env(safe-area-inset-bottom) + 20px);
-  border-radius: 16px 16px 0 0;
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 20px);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--card);
+}
+
+.sheet-grabber {
+  display: block;
+  width: 34px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 2px;
+  background: var(--border);
 }
 
 .sheet-title {
   margin-bottom: 12px;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--font-h2-size);
+  line-height: var(--font-h2-line);
+  font-weight: var(--weight-semibold);
   text-align: center;
 }
 
@@ -646,11 +682,16 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 1px;
-  padding: 9px 4px;
-  border-radius: 10px;
+  min-height: 44px;
+  padding: 8px 4px;
+  border-radius: var(--radius-sm);
   background: var(--card-muted);
   color: var(--text-secondary);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
 }
 
 .week-cell.is-current {
@@ -663,24 +704,26 @@ onUnmounted(() => {
 }
 
 .week-cell-num {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--font-h3-size);
+  line-height: var(--font-h3-line);
+  font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
 .week-cell-label {
-  font-size: 10px;
+  font-size: var(--font-micro-size);
+  line-height: var(--font-micro-line);
   opacity: 0.8;
 }
 
 .sheet-action {
   width: 100%;
-  height: 44px;
+  min-height: 44px;
   margin-top: 14px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--font-body-sm-size);
+  font-weight: var(--weight-medium);
 }
 </style>

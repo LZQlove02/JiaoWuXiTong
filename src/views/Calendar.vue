@@ -115,9 +115,14 @@ onMounted(() => {
 <style scoped>
 .img-box {
   position: relative;
-  border-radius: 10px;
+  border-radius: var(--radius);
   overflow: hidden;
   background: var(--card-muted);
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.img-box:active {
+  transform: scale(0.995);
 }
 
 .img-box img {
@@ -145,12 +150,23 @@ onMounted(() => {
 .viewer {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: var(--z-sheet);
   /* 必须完全不透明：只读态下顶部横幅的「重新登录」正好在关闭按钮同一位置，
      半透明背景会让两层文字叠在一起 */
   background: #000;
   display: flex;
   flex-direction: column;
+  animation: viewer-in var(--dur-base) var(--ease-standard) both;
+}
+
+@keyframes viewer-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .viewer-bar {
@@ -161,11 +177,12 @@ onMounted(() => {
 }
 
 .viewer-btn {
-  color: #fff;
-  font-size: 15px;
+  min-height: 44px;
   padding: 8px 16px;
-  border-radius: 20px;
+  border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: var(--font-body-sm-size);
 }
 
 .viewer-scroll {

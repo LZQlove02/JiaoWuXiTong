@@ -41,7 +41,7 @@
             android:layout_height="wrap_content"
             android:maxLines="1"
             android:text="更新于 10:20"
-            android:textColor="#8A8F98"
+            android:textColor="#6A7078"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -66,7 +66,7 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="08:00"
-                android:textColor="#8A8F98"
+                android:textColor="#6A7078"
                 android:textSize="13sp" />
 
             <TextView
@@ -87,7 +87,7 @@
                 android:maxLines="1"
                 android:maxWidth="100dp"
                 android:text="T2-A507"
-                android:textColor="#8A8F98"
+                android:textColor="#6A7078"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -103,7 +103,7 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="10:05"
-                android:textColor="#8A8F98"
+                android:textColor="#6A7078"
                 android:textSize="13sp" />
 
             <TextView
@@ -124,7 +124,7 @@
                 android:maxLines="1"
                 android:maxWidth="100dp"
                 android:text="T1-D302"
-                android:textColor="#8A8F98"
+                android:textColor="#6A7078"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -140,7 +140,7 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="14:30"
-                android:textColor="#8A8F98"
+                android:textColor="#6A7078"
                 android:textSize="13sp" />
 
             <TextView
@@ -161,7 +161,7 @@
                 android:maxLines="1"
                 android:maxWidth="100dp"
                 android:text="T1-A203"
-                android:textColor="#8A8F98"
+                android:textColor="#6A7078"
                 android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>

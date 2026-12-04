@@ -24,49 +24,63 @@
   </div>
   <div v-else class="app-shell">
     <!-- 票据确认失效：数据仍在，顶部横幅说明原因并给一键重新登录，而不是直接踢回登录页 -->
-    <SessionExpiredBanner
-      v-if="auth.sessionExpired && auth.isLoggedIn"
-      :reason="auth.expiredReason"
-      @relogin="onReloginExpired"
-    />
+    <transition name="banner">
+      <SessionExpiredBanner
+        v-if="auth.sessionExpired && auth.isLoggedIn"
+        :reason="auth.expiredReason"
+        @relogin="onReloginExpired"
+      />
+    </transition>
     <main ref="mainRef" class="app-main">
-      <router-view :key="$route.fullPath" />
+      <router-view v-slot="{ Component }">
+        <transition :name="navTransition" mode="out-in" @before-enter="onPageBeforeEnter">
+          <component :is="Component" :key="$route.fullPath" />
+        </transition>
+      </router-view>
     </main>
-    <TabBar v-if="showTabBar" />
-    <UpdateDialog v-if="update.dialogOpen" />
+    <transition name="tabbar">
+      <TabBar v-if="showTabBar" />
+    </transition>
+    <transition name="modal">
+      <UpdateDialog v-if="update.dialogOpen" />
+    </transition>
     <!-- 会话暂时不可用：数据仍在，提示用户可以用一次点击重试，而不是被踢回登录页 -->
-    <div
-      v-if="auth.sessionSuspended && auth.isLoggedIn"
-      class="session-bar"
-      role="status"
-      aria-live="polite"
-    >
-      <span class="session-bar-text">网络不稳定，会话暂时不可用，已保留本地数据</span>
-      <button
-        class="session-bar-action"
-        type="button"
-        :disabled="sessionRetrying"
-        @click="onRetrySession"
+    <transition name="banner">
+      <div
+        v-if="auth.sessionSuspended && auth.isLoggedIn"
+        class="session-bar"
+        role="status"
+        aria-live="polite"
       >
-        {{ sessionRetrying ? '重试中…' : '重试' }}
-      </button>
-    </div>
-    <ConsentGate
-      v-if="keepAlivePromptOpen"
-      :clauses="KEEPALIVE_CLAUSES"
-      title="保持登录"
-      subtitle="教务助手 · 后台会话保活说明"
-      :version-text="`说明版本 v${KEEPALIVE_CONSENT_VERSION}`"
-      primary-text="保持开启"
-      decline-text="关闭"
-      @accept="onKeepAliveAccept"
-      @decline="onKeepAliveDecline"
-    />
+        <span class="session-bar-text">网络不稳定，会话暂时不可用，已保留本地数据</span>
+        <button
+          class="session-bar-action"
+          type="button"
+          :disabled="sessionRetrying"
+          @click="onRetrySession"
+        >
+          {{ sessionRetrying ? '重试中…' : '重试' }}
+        </button>
+      </div>
+    </transition>
+    <transition name="page-fade">
+      <ConsentGate
+        v-if="keepAlivePromptOpen"
+        :clauses="KEEPALIVE_CLAUSES"
+        title="保持登录"
+        subtitle="教务助手 · 后台会话保活说明"
+        :version-text="`说明版本 v${KEEPALIVE_CONSENT_VERSION}`"
+        primary-text="保持开启"
+        decline-text="关闭"
+        @accept="onKeepAliveAccept"
+        @decline="onKeepAliveDecline"
+      />
+    </transition>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
@@ -115,6 +129,7 @@ import {
   syncWidgetTheme
 } from './widget/sync'
 import { deepLinkPath } from './utils/deepLink'
+import { navTransition } from './utils/navDirection'
 
 const route = useRoute()
 const router = useRouter()
@@ -142,19 +157,23 @@ const declined = ref(false)
 const keepAlivePromptOpen = ref(false)
 let nativeReady = false
 
-// 内容区独立滚动：记下离开页面的位置，返回时恢复；新页面从顶部开始
+// 内容区独立滚动：记下离开页面的位置，返回时恢复；新页面从顶部开始。
+// 路由使用 out-in 转场，滚动位置要等新页面挂载后再恢复，避免在旧页面退场时跳动。
 const scrollPositions = new Map()
+let pendingScrollTop = 0
 watch(
   () => route.fullPath,
   (to, from) => {
     const main = mainRef.value
     if (main && from) scrollPositions.set(from, main.scrollTop)
-    nextTick(() => {
-      if (mainRef.value) mainRef.value.scrollTop = scrollPositions.get(to) || 0
-    })
+    pendingScrollTop = scrollPositions.get(to) || 0
   },
   { flush: 'pre' }
 )
+
+function onPageBeforeEnter() {
+  if (mainRef.value) mainRef.value.scrollTop = pendingScrollTop
+}
 
 // 系统底部导航栏颜色跟随是否有 TabBar（白色/深色卡片底色）
 watch(
@@ -544,7 +563,7 @@ onMounted(async () => {
   left: 12px;
   right: 12px;
   bottom: calc(env(safe-area-inset-bottom) + var(--tab-height) + 10px);
-  z-index: 60;
+  z-index: var(--z-banner);
   display: flex;
   align-items: center;
   gap: 10px;

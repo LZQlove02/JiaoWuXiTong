@@ -76,12 +76,13 @@ onMounted(() => {
 .gate {
   position: fixed;
   inset: 0;
-  z-index: 120;
+  z-index: var(--z-gate);
   display: flex;
   justify-content: center;
   background: var(--bg);
   padding: calc(env(safe-area-inset-top) + 26px) 22px calc(env(safe-area-inset-bottom) + 16px);
   overflow: hidden;
+  animation: gate-fade var(--dur-base) var(--ease-standard) both;
 }
 
 .gate-card {
@@ -90,6 +91,29 @@ onMounted(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  animation: gate-rise var(--dur-slow) var(--ease-enter) both;
+}
+
+@keyframes gate-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gate-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 .gate-head {
@@ -106,14 +130,16 @@ onMounted(() => {
 }
 
 .gate-title {
-  font-size: 22px;
-  font-weight: 600;
+  font-size: var(--font-h1-size);
+  line-height: var(--font-h1-line);
+  font-weight: var(--weight-semibold);
   letter-spacing: 0.2px;
 }
 
 .gate-sub {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-footnote-line);
   color: var(--text-tertiary);
 }
 
@@ -138,8 +164,9 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--font-body-sm-size);
+  line-height: var(--font-body-sm-line);
+  font-weight: var(--weight-semibold);
   color: var(--text);
 }
 
@@ -153,12 +180,12 @@ onMounted(() => {
   border-radius: 9px;
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--font-micro-size);
+  font-weight: var(--weight-semibold);
 }
 
 .clause-text {
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   line-height: 1.65;
   color: var(--text-secondary);
   text-align: justify;
@@ -171,7 +198,7 @@ onMounted(() => {
 
 .gate-note {
   margin-bottom: 12px;
-  font-size: 11px;
+  font-size: var(--font-micro-size);
   line-height: 1.5;
   color: var(--text-tertiary);
   text-align: center;
@@ -179,13 +206,13 @@ onMounted(() => {
 
 .primary {
   width: 100%;
+  min-height: 48px;
   padding: 13px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--brand);
   color: #fff;
-  font-size: 15px;
-  font-weight: 600;
-  outline: none;
+  font-size: var(--font-h3-size);
+  font-weight: var(--weight-semibold);
 }
 
 .primary:active {
@@ -194,18 +221,18 @@ onMounted(() => {
 
 .ghost {
   width: 100%;
+  min-height: 44px;
   margin-top: 8px;
   padding: 10px;
-  border-radius: 12px;
-  font-size: 13px;
+  border-radius: var(--radius);
+  font-size: var(--font-caption-size);
   color: var(--text-tertiary);
-  outline: none;
 }
 
 .gate-declined {
   padding: 10px 0;
   text-align: center;
-  font-size: 14px;
+  font-size: var(--font-body-sm-size);
   color: var(--text-secondary);
 }
 

@@ -2,7 +2,9 @@
   <div class="page page--plain">
     <BackBar title="课程详情" />
 
-    <div v-if="courseLoading && !course" class="card loading">正在加载课程…</div>
+    <div v-if="courseLoading && !course" class="card loading">
+      <SkeletonList :rows="3" label="正在加载课程…" />
+    </div>
 
     <EmptyState
       v-else-if="courseError"
@@ -29,7 +31,7 @@
         <h2 class="section-title">上课安排</h2>
         <span v-if="selectedWeek" class="week-hint">第 {{ selectedWeek }} 周</span>
       </div>
-      <section class="card">
+      <section class="card stagger">
         <div
           v-for="(item, index) in sessionRows"
           :key="index"
@@ -70,6 +72,7 @@ import { buildCourseTints, senrenCourseColorByTint } from '../senren/courseColor
 import { WEEKDAY_LABELS, sectionRange } from '../utils/date'
 import BackBar from '../components/BackBar.vue'
 import EmptyState from '../components/EmptyState.vue'
+import SkeletonList from '../components/SkeletonList.vue'
 
 const route = useRoute()
 const academic = useAcademicStore()
@@ -126,7 +129,8 @@ onMounted(reload)
 <style scoped>
 .loading {
   margin-top: 12px;
-  text-align: center;
+  padding: 16px;
+  text-align: left;
   color: var(--text-secondary);
 }
 
@@ -140,9 +144,9 @@ onMounted(reload)
 }
 
 .course-name {
-  font-size: 21px;
-  font-weight: 600;
+  font-size: 20px;
   line-height: 1.4;
+  font-weight: var(--weight-semibold);
 }
 
 .chips {
@@ -152,9 +156,9 @@ onMounted(reload)
 }
 
 .chip {
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
   padding: 4px 10px;
-  border-radius: 20px;
+  border-radius: var(--radius-full);
   background: var(--card-muted);
   color: var(--text-secondary);
 }
@@ -173,6 +177,7 @@ onMounted(reload)
 .session-row {
   display: flex;
   gap: 14px;
+  min-height: 56px;
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -180,7 +185,7 @@ onMounted(reload)
 .session-row.is-current {
   padding-left: 8px;
   padding-right: 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--brand-soft);
 }
 
@@ -194,7 +199,7 @@ onMounted(reload)
   border-radius: 10px;
   background: var(--brand);
   color: #fff;
-  font-size: 10px;
+  font-size: var(--font-micro-size);
   white-space: nowrap;
 }
 
@@ -205,8 +210,8 @@ onMounted(reload)
 .session-day {
   flex: none;
   width: 44px;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--font-body-sm-size);
+  font-weight: var(--weight-semibold);
   color: var(--brand);
 }
 
@@ -215,6 +220,7 @@ onMounted(reload)
 }
 
 .session-time {
-  font-size: 14px;
+  font-size: var(--font-body-sm-size);
+  line-height: var(--font-body-sm-line);
 }
 </style>

@@ -134,15 +134,17 @@
       :version-text="`声明版本 v${DISCLAIMER_VERSION} · ${DISCLAIMER_DATE}`"
       @close="closeDisclaimer"
     />
-    <ConfirmDialog
-      v-if="confirm"
-      :title="confirm.title"
-      :message="confirm.message"
-      :confirm-text="confirm.confirmText"
-      :danger="confirm.danger"
-      @confirm="runConfirm"
-      @cancel="confirm = null"
-    />
+    <transition name="modal">
+      <ConfirmDialog
+        v-if="confirm"
+        :title="confirm.title"
+        :message="confirm.message"
+        :confirm-text="confirm.confirmText"
+        :danger="confirm.danger"
+        @confirm="runConfirm"
+        @cancel="confirm = null"
+      />
+    </transition>
   </div>
 </template>
 
@@ -333,17 +335,21 @@ onMounted(async () => {
 
 .theme-btn {
   flex: 1;
+  min-height: 40px;
   padding: 10px 0;
   border-radius: 10px;
   background: var(--card-muted);
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--font-body-sm-size);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
 }
 
 .theme-btn.is-active {
   background: var(--brand-soft);
   color: var(--brand);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .skin-block {
@@ -378,17 +384,21 @@ onMounted(async () => {
 
 .skin-btn {
   flex: 1;
+  min-height: 40px;
   padding: 9px 0;
   border-radius: 10px;
   background: var(--card-muted);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--font-caption-size);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
 }
 
 .skin-btn.is-active {
   background: var(--brand-soft);
   color: var(--brand);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .skin-sound {
@@ -421,9 +431,16 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 54px;
   padding: 14px 0;
+  border-radius: var(--radius-sm);
   border-bottom: 1px solid var(--border);
   color: var(--text-tertiary);
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.setting-row:active {
+  background: var(--card-muted);
 }
 
 .setting-row:last-child {
@@ -458,17 +475,17 @@ onMounted(async () => {
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom) + 32px);
   transform: translateX(-50%);
-  background: rgba(20, 20, 20, 0.86);
+  background: rgba(20, 22, 26, 0.9);
   color: #fff;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   padding: 9px 16px;
-  border-radius: 20px;
-  z-index: 50;
+  border-radius: var(--radius-full);
+  z-index: var(--z-toast);
 }
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.2s;
+  transition: opacity var(--dur-base) var(--ease-standard);
 }
 
 .fade-enter-from,

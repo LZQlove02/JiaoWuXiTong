@@ -1,6 +1,6 @@
 <template>
   <div class="welcome-mask" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
-    <div class="welcome-card">
+    <div class="welcome-card modal-card">
       <img class="welcome-logo" src="../assets/app-icon.png" alt="" />
       <h2 id="welcome-title" class="welcome-title">欢迎使用教务助手</h2>
       <p class="welcome-sub">第一次使用，先看看这几条</p>
@@ -48,21 +48,21 @@ onBeforeUnmount(() => {
 .welcome-mask {
   position: fixed;
   inset: 0;
-  z-index: 112;
+  z-index: var(--z-welcome);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(10, 12, 15, 0.45);
+  background: rgba(10, 12, 16, 0.42);
 }
 
 .welcome-card {
   width: 100%;
   max-width: 360px;
   padding: 22px 20px 18px;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: var(--card);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-3);
 }
 
 .welcome-logo {
@@ -74,14 +74,16 @@ onBeforeUnmount(() => {
 }
 
 .welcome-title {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--font-h2-size);
+  line-height: var(--font-h2-line);
+  font-weight: var(--weight-semibold);
   text-align: center;
 }
 
 .welcome-sub {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-footnote-line);
   color: var(--text-tertiary);
   text-align: center;
 }
@@ -98,7 +100,7 @@ onBeforeUnmount(() => {
 .welcome-list li {
   position: relative;
   padding-left: 16px;
-  font-size: 13px;
+  font-size: var(--font-caption-size);
   line-height: 1.6;
   color: var(--text-secondary);
 }
@@ -122,10 +124,10 @@ onBeforeUnmount(() => {
 .primary,
 .ghost {
   flex: 1;
-  height: 44px;
-  border-radius: 12px;
-  font-size: 15px;
-  font-weight: 500;
+  min-height: 48px;
+  border-radius: var(--radius);
+  font-size: var(--font-h3-size);
+  font-weight: var(--weight-medium);
 }
 
 .primary {

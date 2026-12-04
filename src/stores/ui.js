@@ -34,7 +34,10 @@ export const useUiStore = defineStore('ui', () => {
     overlayCloser.value = closer
   }
 
-  function clearOverlayCloser() {
+  // 可选传入 closer：只有当前浮层仍是这个 closer 时才清空，
+  // 避免关闭动画结束时误清新打开的浮层（如更新弹窗）
+  function clearOverlayCloser(closer) {
+    if (closer && overlayCloser.value !== closer) return
     overlayCloser.value = null
   }
 

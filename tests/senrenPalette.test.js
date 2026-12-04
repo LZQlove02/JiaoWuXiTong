@@ -87,7 +87,7 @@ describe('千恋万花配色一致性', () => {
       '0xfffffdf7',
       '0xff2b2622',
       '0xff6b6259',
-      '0xff948a7c',
+      '0xff776d5f',
       '0xffded3c2',
       '0xffa63a2e'
     ]) {
