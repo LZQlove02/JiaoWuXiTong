@@ -75,7 +75,10 @@
           </p>
           <p class="tiny term-date">{{ dateWeekdayLabel }}</p>
         </template>
-        <p v-else class="tiny">{{ currentTerm?.label }} · {{ weekLabel }}</p>
+        <template v-else>
+          <p v-if="currentTerm?.label" class="tiny header-term">{{ currentTerm.label }}</p>
+          <p class="tiny header-date">{{ weekLabel }}</p>
+        </template>
       </div>
 
       <router-link v-if="!isSenren" to="/profile" class="avatar" aria-label="个人中心">{{
@@ -904,6 +907,14 @@ onUnmounted(() => {
 
 .header {
   margin-bottom: 16px;
+}
+
+/* 学期与日期分行排版：避免日期（12 月 5 日）在窄屏被拆成两行 */
+.header-term,
+.header-date {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .greeting-line.is-interactive {
