@@ -210,8 +210,11 @@ async function loadBatteryState() {
 
 async function allowBackground() {
   try {
-    await requestBatteryOptimizationExemption()
-    showToast('请在系统弹窗中允许后台运行')
+    const result = await requestBatteryOptimizationExemption()
+    // 原生返回 manual：打开的是电池优化列表页，用户需要自己找到本应用
+    showToast(
+      result?.manual ? '请在列表中找到「教务助手」，设为「不限制」' : '请在系统弹窗中允许后台运行'
+    )
   } catch (error) {
     showToast(error?.message || '无法打开系统设置')
   }

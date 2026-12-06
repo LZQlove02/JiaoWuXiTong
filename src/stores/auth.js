@@ -16,6 +16,8 @@ import { notifySessionExpired, setSessionExpiredHandler } from '../utils/session
 import { setSessionBlockCheck } from '../utils/sessionState'
 import { clearDataCaches } from '../utils/dataCache'
 import { clearPortalCache } from '../utils/portalCache'
+import { ensureSecureCache } from '../utils/secureCache'
+import { apiError } from '../utils/apiError'
 
 const RESTORE_TIMEOUT_MS = 15000
 // 本机存有会话但解密暂时失败时，给 Keystore 一次重试机会
@@ -106,8 +108,7 @@ function restoreWithTimeout(api, onLateSuccess) {
     let timedOut = false
     const timer = setTimeout(() => {
       timedOut = true
-      const failure = new Error('恢复登录超时')
-      failure.network = true
+      const failure = apiError('恢复登录超时', { network: true })
       reject(failure)
     }, RESTORE_TIMEOUT_MS)
     api.restoreSession().then(
@@ -326,6 +327,8 @@ export const useAuthStore = defineStore('auth', () => {
   setSessionExpiredHandler(expireSession)
 
   async function restoreSession() {
+    // 个人数据缓存在加密存储里，读快照前必须先完成解密；失败也会 resolve，不影响后续判断
+    await ensureSecureCache()
     try {
       let state = await loadAuthCookies()
       // 上次已确认票据失效：用快照续上只读界面（最多保留 7 天），

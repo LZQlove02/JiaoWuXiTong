@@ -39,8 +39,13 @@ public final class AuthCookieStore {
     private AuthCookieStore() {
     }
 
-    static synchronized void save(Context context, String value) {
-        if (value == null) return;
+    /**
+     * 加密保存登录 Cookie。
+     * 返回 false 表示加密或落盘失败（多为 Keystore 不可用）：调用方必须把失败上报给界面，
+     * 否则前端会以为登录成功，下次冷启动却直接掉回登录页，用户完全无从判断。
+     */
+    static synchronized boolean save(Context context, String value) {
+        if (value == null) return false;
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, getKey());
@@ -55,9 +60,11 @@ public final class AuthCookieStore {
             cached = value;
             loaded = true;
             Log.i(TAG, "save ok, length=" + value.length());
+            return true;
         } catch (Exception error) {
             Log.e(TAG, "save failed: " + error.getClass().getSimpleName()
                     + " " + error.getMessage());
+            return false;
         }
     }
 

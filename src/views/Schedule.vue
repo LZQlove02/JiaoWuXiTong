@@ -65,7 +65,11 @@
       </div>
 
       <div v-else :key="selectedWeek" class="timetable-wrap card">
-        <div class="timetable" :style="{ gridTemplateRows: `44px repeat(${totalSections}, 56px)` }">
+        <div
+          ref="gridRef"
+          class="timetable"
+          :style="{ gridTemplateRows: `44px repeat(${totalSections}, 56px)` }"
+        >
           <div class="corner"></div>
           <div
             v-for="(label, index) in weekdayLabels"
@@ -101,9 +105,16 @@
               gridColumn: item.weekday + 1,
               gridRow: `${item.startSection + 1} / span ${item.endSection - item.startSection + 1}`,
               backgroundColor: courseColor(item.courseId),
-              color: courseTextColor(item.courseId)
+              color: courseTextColor(item.courseId),
+              '--name-lines': nameLines(item)
             }"
-            @click="openCourse(item.courseId)"
+            :aria-label="`${courseName(item.courseId)} ${item.room || ''}`.trim()"
+            @pointerdown="onBlockPressStart($event, item)"
+            @pointermove="onBlockPressMove"
+            @pointerup="cancelBlockPress"
+            @pointercancel="cancelBlockPress"
+            @pointerleave="cancelBlockPress"
+            @click="onBlockClick(item.courseId)"
           >
             <span
               v-if="changeMarkOf(item)"
@@ -138,10 +149,29 @@
       <button class="retry" @click="reloadSchedule">重试</button>
     </p>
 
-    <p v-if="hasSchedule" class="tiny legend">左右滑动查看周末 · 点击课程查看详情</p>
+    <p v-if="hasSchedule" class="tiny legend">
+      左右滑动查看周末 · 点击课程查看详情 · 长按课程看完整名称
+    </p>
     <p v-if="hasChangeMarks" class="tiny legend change-legend">
       本周变化已标出：停课 · 调课 · 新增
     </p>
+
+    <Teleport to="body">
+      <div
+        v-if="namePeek"
+        class="name-peek"
+        role="dialog"
+        aria-modal="true"
+        aria-label="完整课程名称"
+        @click="closeNamePeek"
+      >
+        <div class="name-peek-card" @click.stop>
+          <p class="name-peek-title">{{ namePeek.name }}</p>
+          <p v-if="namePeek.room" class="name-peek-sub">{{ namePeek.room }}</p>
+          <button class="name-peek-close" type="button" @click="closeNamePeek">关闭</button>
+        </div>
+      </div>
+    </Teleport>
 
     <transition name="sheet" @after-leave="onSheetAfterLeave">
       <div v-if="weekPickerOpen" class="sheet-mask" @click.self="closeWeekPicker">
@@ -171,7 +201,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { useAcademicStore } from '../stores/academic'
@@ -185,6 +215,7 @@ import { readableTextColor } from '../utils/color'
 import { changeMeta } from '../utils/changeLabels'
 import { useChangeMarks } from '../composables/useChangeMarks'
 import { useScheduleGrid } from '../composables/useScheduleGrid'
+import { decideNameFit } from '../utils/courseNameFit'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 import SkeletonList from '../components/SkeletonList.vue'
@@ -309,6 +340,84 @@ function courseName(courseId) {
   return courseMap.value.get(courseId)?.name || '课程'
 }
 
+// 课程名可见行数：按节次跨度给不同上限，避免长课程名在大字体下被格子硬裁。
+// 取值是真机实测的安全上限（系统字体 1.5 倍、11px 字号 ≈ 20.6px/行）：
+// 1-2 节 115px 高，4 行 + 单行教室刚好贴底；5 行会把课程名本身压缩变形。
+// 超出上限的部分由 CSS 省略号提示，完整名称在课程详情页。
+// 这里只是首帧初值，挂载后由 fitCourseNames() 按实际剩余空间精修。
+function nameLines(item) {
+  const start = Number(item?.startSection) || 1
+  const end = Number(item?.endSection) || start
+  const span = Math.max(1, end - start + 1)
+  if (span <= 2) return 4
+  if (span <= 4) return 6
+  return 8
+}
+
+const gridRef = ref(null)
+let fitFrame = 0
+let fitRetryTimer = null
+
+// 按格子实际剩余空间决定课程名行数：系统字体放大后行高变大，固定行数会裁掉半行。
+// 优先级：课程名完整（含教室）→ 隐藏教室换一行 → 仍放不下才截断并显示省略号。
+// 决策逻辑在 utils/courseNameFit.js（纯函数，有单测），这里只负责测量 DOM。
+function fitCourseNames() {
+  const grid = gridRef.value
+  if (!grid) return
+  const blocks = [...grid.querySelectorAll('.course-block:not(.ghost)')]
+  if (!blocks.length) return
+
+  // 阶段 1（只写）：先解除截断、恢复教室，准备量自然高度
+  const items = []
+  for (const block of blocks) {
+    const name = block.querySelector('.block-name')
+    if (!name) continue
+    block.classList.remove('compact')
+    name.style.setProperty('--name-lines', '99')
+    items.push({ block, name })
+  }
+  // 阶段 2（只读）：一次性布局后读取每块所需的行数与可用高度
+  const metrics = items.map(({ block, name }) => {
+    const nameStyle = getComputedStyle(name)
+    const lineHeight = parseFloat(nameStyle.lineHeight) || 0
+    const blockStyle = getComputedStyle(block)
+    const padding =
+      (parseFloat(blockStyle.paddingTop) || 0) + (parseFloat(blockStyle.paddingBottom) || 0)
+    const room = block.querySelector('.block-room')
+    const gap = parseFloat(blockStyle.rowGap || blockStyle.gap) || 0
+    const roomHeight = room ? room.getBoundingClientRect().height + gap : 0
+    return {
+      block,
+      name,
+      lineHeight,
+      innerHeight: block.clientHeight - padding,
+      roomHeight,
+      naturalLines: lineHeight > 0 ? Math.ceil(name.scrollHeight / lineHeight) : 1
+    }
+  })
+  // 阶段 3（只写）：按决策结果落回样式
+  for (const item of metrics) {
+    const fit = decideNameFit(item)
+    if (fit.compact) item.block.classList.add('compact')
+    item.name.style.setProperty('--name-lines', String(fit.lines))
+  }
+}
+
+function scheduleFit() {
+  if (fitFrame) cancelAnimationFrame(fitFrame)
+  fitFrame = requestAnimationFrame(() => {
+    fitFrame = 0
+    fitCourseNames()
+  })
+  // 原生侧的文字缩放（系统字号）可能晚于首帧才生效：本次度量会按旧行高算完，
+  // 多补一次重算，避免「字号已放大、行数却还是按小字号算」的错位。
+  if (fitRetryTimer) clearTimeout(fitRetryTimer)
+  fitRetryTimer = setTimeout(() => {
+    fitRetryTimer = null
+    fitCourseNames()
+  }, 400)
+}
+
 function courseColor(courseId) {
   const course = courseMap.value.get(courseId)
   if (isSenren.value) return senrenCourseColorByTint(courseTints.value.get(courseId) ?? 0)
@@ -353,6 +462,58 @@ function openCourse(id) {
   router.push(`/course/${id}?week=${selectedWeek.value}`)
 }
 
+// 长按查看完整课程名：1.5 倍系统字号下，1-2 节的格子物理上只放得下 5 行（约 15 字），
+// 20 字的课名必然带省略号。这里不改用户设定的字号，改为让完整名称随手可取。
+const namePeek = ref(null)
+let pressTimer = null
+let pressSuppressed = false
+let pressOrigin = null
+
+function onBlockPressStart(event, item) {
+  cancelBlockPress()
+  // 每次按下都重置抑制标记：长按后若浏览器不派发 click（部分 WebView 会这样），
+  // 残留的 true 会把下一次正常点击吞掉
+  pressSuppressed = false
+  pressOrigin = { x: event.clientX || 0, y: event.clientY || 0 }
+  pressTimer = setTimeout(() => {
+    pressTimer = null
+    pressSuppressed = true
+    namePeek.value = { name: courseName(item.courseId), room: item.room || '' }
+    ui.setOverlayCloser(closeNamePeek)
+  }, 450)
+}
+
+// 手指微动或页面滚动都应取消长按，否则「按住滚动课表」会误弹卡片
+function onBlockPressMove(event) {
+  if (!pressTimer || !pressOrigin) return
+  const dx = Math.abs((event.clientX || 0) - pressOrigin.x)
+  const dy = Math.abs((event.clientY || 0) - pressOrigin.y)
+  if (dx > 8 || dy > 8) cancelBlockPress()
+}
+
+function cancelBlockPress() {
+  pressOrigin = null
+  if (pressTimer) {
+    clearTimeout(pressTimer)
+    pressTimer = null
+  }
+}
+
+function closeNamePeek() {
+  if (!namePeek.value) return
+  namePeek.value = null
+  ui.clearOverlayCloser(closeNamePeek)
+}
+
+function onBlockClick(id) {
+  // 长按已弹出完整名称时，松手不要再跳课程详情
+  if (pressSuppressed) {
+    pressSuppressed = false
+    return
+  }
+  openCourse(id)
+}
+
 function reloadSchedule() {
   academic.loadSchedule(currentTerm.value, { force: true })
 }
@@ -361,12 +522,25 @@ onMounted(async () => {
   clockTimer = setInterval(() => {
     now.value = new Date()
   }, 60 * 1000)
+  window.addEventListener('resize', scheduleFit)
+  window.addEventListener('orientationchange', scheduleFit)
   await Promise.all([academic.initTerms(), changes.init()])
   if (!schedule.value) await academic.loadSchedule(currentTerm.value)
 })
 
+// 换周/课表刷新/节次数变化都会重排格子，重新量一次课程名可用行数
+watch([visibleSessions, selectedWeek, totalSections], () => nextTick().then(scheduleFit), {
+  flush: 'post'
+})
+
 onUnmounted(() => {
   if (clockTimer) clearInterval(clockTimer)
+  window.removeEventListener('resize', scheduleFit)
+  window.removeEventListener('orientationchange', scheduleFit)
+  if (fitFrame) cancelAnimationFrame(fitFrame)
+  if (fitRetryTimer) clearTimeout(fitRetryTimer)
+  cancelBlockPress()
+  closeNamePeek()
   if (overlayRegistered) {
     overlayRegistered = false
     ui.clearOverlayCloser(closeWeekPicker)
@@ -553,10 +727,27 @@ onUnmounted(() => {
   font-size: 11px;
   line-height: 1.25;
   font-weight: 600;
+  /* 课程名可能长达 20 字，系统字体调到 1.5 倍后 1-2 节的格子放不下：
+     不设上限会被 overflow:hidden 硬裁成半行，用户看不出还有内容。
+     按节次跨度限制行数并显示省略号，完整名称走课程详情页。 */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--name-lines, 3);
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .block-room {
   font-size: 9px;
+  /* 教室是次要信息：单行省略，保证课程名优先占用高度 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 极端场景（超大字体 + 超长课程名）：隐藏教室，把整格高度让给课程名 */
+.course-block.compact .block-room {
+  display: none;
 }
 
 .change-badge {
@@ -725,5 +916,53 @@ onUnmounted(() => {
   color: var(--brand);
   font-size: var(--font-body-sm-size);
   font-weight: var(--weight-medium);
+}
+
+/* 长按课程块弹出的完整名称：不改变用户设定的系统字号，只提供完整文本出口 */
+.name-peek {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(10, 12, 16, 0.42);
+}
+
+.name-peek-card {
+  width: 100%;
+  max-width: 320px;
+  padding: 18px 16px 14px;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.name-peek-title {
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.name-peek-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.name-peek-close {
+  margin-top: 14px;
+  width: 100%;
+  padding: 9px 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 600;
 }
 </style>

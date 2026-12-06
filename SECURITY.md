@@ -22,12 +22,19 @@
 ## 认证 Cookie 处理
 
 - `zfjw.lzzy.net` 的会话 Cookie 只以 Android Keystore AES-GCM 加密保存在应用私有目录，退出登录时删除。
-- 桌面组件 payload、课表变更基线、成绩基线与通知提醒的账号标识同样使用 Keystore AES-GCM 加密；其余个人缓存位于应用私有目录，不参与系统备份，个人数据最长保留 30 天。
+- 桌面组件 payload、课表变更基线、成绩基线与通知提醒的账号标识同样使用 Keystore AES-GCM 加密；课表快照、成绩/消息/通知/评教缓存也通过 `SecureCache` 插件加密落盘（WebView 侧不再持有明文个人数据），旧版本遗留的明文缓存在升级后首次启动时迁移并删除，个人数据最长保留 30 天。
 - 学校统一认证的 `CASTGC` 保留服务端原始属性，应用不重写、不延长有效期。学校登录页没有「记住登录」选项，教务会话空闲约 2–3 小时会失效，需要重新登录并完成短信验证。
 - `JSESSIONID`、`XSRF-TOKEN`、`challenge_cookie`、`_shmas`、`_upstream_id` 等一次性挑战与会话 Cookie 每次登录后清除，避免“设备请求校验失败”。
 - 约一年有效期的设备信任 Cookie `_shmat` 保留服务端原始属性，不由 App 重写或延长有效期。
 - 设备信任 Cookie 不写入应用自有存储，只存在 WebView Cookie 库；清除应用数据或卸载即删除。应用不保存账号密码。
 - 「保持登录」默认关闭。开启后，应用约每 30 分钟在后台以本机会话访问 `zfjw.lzzy.net` 的轻量接口，仅维持会话，不解析或保存响应内容；退出登录、清除本机数据或撤回隐私同意后停止。
+
+## 证书固定与轮换
+
+- `authserver.lzzy.net` 同时受 `network_security_config.xml` 的 SPKI pin 与 `SsoPin` 的运行时校验保护，两处指纹必须一致（单测校验）。
+- `pin-set` 配置了 `expiration`：到期后 Android 自动回退到系统 CA 校验，避免学校更换证书后仅因「手里只有一个旧 pin」导致全体用户无法登录。到期前必须完成新指纹核对与发版，不能依赖它长期运行。
+- 更换证书时的操作顺序：把新公钥 SPKI 的 Base64 写入 `pin-set`（作为第二条 pin）、把十六进制指纹写入 `SsoPin.SPKI_SHA256_BACKUP`，两者都保留旧值一个版本后再删除。
+- 不申请 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（Google Play 受限权限），后台保活引导改为打开系统电池优化列表页，由用户手动选择本应用。
 
 ## 处理约定
 

@@ -6,9 +6,10 @@ import {
   setAuthCookies,
   silentRelogin
 } from './nativeHttp'
-import { probeZfjwEndpoints } from './probe'
 import { debugLog } from '../native/supportBridge'
+import { readSecure, removeSecure, writeSecure } from '../utils/secureCache'
 import { buildTerm, termCandidatesFor, termParamsFor } from '../utils/term'
+import { apiError } from '../utils/apiError'
 
 // 课表调色板：所有颜色与白字对比度均 ≥ 4.5:1，保证课程块统一使用白字
 export const COURSE_COLORS = ['#1B5FAA', '#2F855A', '#A16207', '#805AD5', '#C05621', '#2C7A7B']
@@ -31,13 +32,13 @@ const QUARTER_RANK = { 3: 0, 12: 1, 16: 2 }
 
 function readSnapshot() {
   try {
-    const raw = localStorage.getItem(SNAPSHOT_KEY)
+    const raw = readSecure(SNAPSHOT_KEY)
     if (!raw) return null
     const data = JSON.parse(raw)
     if (!data || !data.profile || !data.term || !data.schedule) return null
     const fetchedTime = Date.parse(data.fetchedAt)
     if (!Number.isFinite(fetchedTime) || Date.now() - fetchedTime > SNAPSHOT_RETENTION_MS) {
-      localStorage.removeItem(SNAPSHOT_KEY)
+      removeSecure(SNAPSHOT_KEY)
       return null
     }
     return data
@@ -48,7 +49,7 @@ function readSnapshot() {
 
 function writeSnapshot(api) {
   try {
-    localStorage.setItem(
+    writeSecure(
       SNAPSHOT_KEY,
       JSON.stringify({
         // 只保留离线展示必需的字段，不落头像等无关信息
@@ -71,15 +72,16 @@ function writeSnapshot(api) {
 }
 
 export function clearScheduleSnapshot() {
-  localStorage.removeItem(SNAPSHOT_KEY)
+  removeSecure(SNAPSHOT_KEY)
 }
 
 // 仅 debug 包：会话可用时探测成绩/选课的真实入口，结果只进 logcat。
-// 探测失败不影响正常流程。
+// 探测模块按需动态加载，release 包里不出现端点清单，也不占启动解析时间。
 function probeInDebugBuild(term) {
   isDebugBuild()
     .then((debug) => {
-      if (debug) probeZfjwEndpoints(term).catch(() => {})
+      if (!debug) return
+      import('./probe').then((module) => module.probeZfjwEndpoints(term)).catch(() => {})
     })
     .catch(() => {})
 }
@@ -159,13 +161,19 @@ export function mapSchedule(payload, term) {
   const seen = new Set()
 
   for (const item of list) {
-    const id = String(item.kch || item.kcmc || '')
-    if (!id || !item.kcmc) continue
+    const code = String(item.kch || '').trim()
+    // 课程名可能缺失或只有空白（排课占位、字段缺失）：此时回退课程代码，而不是整节丢弃。
+    // 整节丢弃的表现是「课表少一节课」，比显示课程代码更难被发现。
+    const name = String(item.kcmc || '')
+      .replace(/\u3000/g, ' ')
+      .trim()
+    const id = code || name
+    if (!id) continue
     if (!courses.has(id)) {
       courses.set(id, {
         id,
-        code: String(item.kch || ''),
-        name: item.kcmc,
+        code,
+        name: name || code,
         teacher: item.xm || '',
         credits: Number(item.xf) || 0,
         type: item.kclbmc || item.kcxz || '',
@@ -435,7 +443,7 @@ function cleanNoticeTitle(text) {
 }
 
 function parseFailure(message) {
-  const failure = new Error(message)
+  const failure = apiError(message)
   failure.parseError = true
   return failure
 }
@@ -454,12 +462,13 @@ export function parsePortalNoticeIndex(html) {
   const seen = new Set()
   const items = []
   for (const match of text.matchAll(
-    /<a[^>]+href=["']([^"']*xwck_ckXw\.html\?xwbh=([^"'&]+)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi
+    // 参数顺序无关：xwbh 只要出现在该链接的查询串里即可，避免页面把参数重排后整块解析失败
+    /<a[^>]+href=["'][^"']*xwck_ckXw\.html\?(?:[^"']*?[?&])?xwbh=([^"'&#]+)[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi
   )) {
-    const id = match[2]
+    const id = match[1]
     if (!id || seen.has(id)) continue
     seen.add(id)
-    const raw = htmlToText(match[3])
+    const raw = htmlToText(match[2])
     const dateMatch = raw.match(/\d{4}-\d{2}-\d{2}/)
     const title = cleanNoticeTitle(raw)
     if (!title) continue
@@ -750,22 +759,22 @@ export class ZfAcademicApi {
       // 本机会话解密暂时失败（Keystore 未就绪）不是会话失效，按临时故障处理，
       // 由调用方回退快照保持登录态，绝不在这里清空本地 Cookie
       if (message.includes('SESSION_STORE_UNAVAILABLE')) {
-        const failure = new Error('会话读取暂时失败')
+        const failure = apiError('会话读取暂时失败')
         failure.network = true
         throw failure
       }
       // 未登录时教务系统会 302 到 http 登录页，被网络策略拦截，应判定为会话失效
       if (message.includes('仅允许 HTTPS 请求')) {
-        const failure = new Error('登录会话已失效')
+        const failure = apiError('登录会话已失效')
         failure.sessionExpired = true
         throw failure
       }
-      const failure = new Error('无法连接教务系统')
+      const failure = apiError('无法连接教务系统')
       failure.network = true
       throw failure
     }
     if (response?.status !== 200) {
-      const failure = new Error(`${label}接口返回 ${response?.status ?? '未知状态'}`)
+      const failure = apiError(`${label}接口返回 ${response?.status ?? '未知状态'}`)
       failure.status = response?.status
       // 只有 401 才是真的掉登录态；403 多为「该功能未开放 / WAF 拦截 / 权限不足」，
       // 误判成会话失效会清空本机全部数据（Cookie、快照、附件），代价远大于收益。
@@ -779,12 +788,12 @@ export class ZfAcademicApi {
       // 或 authserver 链接时被误判为会话失效并清空本地会话；
       // 成绩页的隐藏学号字段（type="hidden" name="yhm"）不算登录框。
       if (looksLikeLoginPage(raw)) {
-        const failure = new Error('登录会话已失效')
+        const failure = apiError('登录会话已失效')
         failure.sessionExpired = true
         throw failure
       }
       if (!allowHtml) {
-        const failure = new Error(`${label}数据解析失败`)
+        const failure = apiError(`${label}数据解析失败`)
         failure.parseError = true
         throw failure
       }
@@ -796,7 +805,7 @@ export class ZfAcademicApi {
     try {
       return JSON.parse(raw)
     } catch (error) {
-      const failure = new Error(`${label}数据解析失败`)
+      const failure = apiError(`${label}数据解析失败`)
       failure.parseError = true
       throw failure
     }
@@ -804,7 +813,7 @@ export class ZfAcademicApi {
 
   async loginWithSso() {
     const result = await nativeSsoLogin()
-    if (!result?.cookieHeader) throw new Error('未获取到登录会话')
+    if (!result?.cookieHeader) throw apiError('未获取到登录会话')
     await setAuthCookies(result.cookieHeader)
     // 刚登录必须现场校验会话，不能回退到旧快照，否则会把登录失败伪装成成功
     return this.restoreSession({ allowSnapshot: false })
@@ -845,7 +854,7 @@ export class ZfAcademicApi {
         }
       }
       if (!payload?.xsxx) {
-        const failure = new Error('课表数据缺少必要字段')
+        const failure = apiError('课表数据缺少必要字段')
         failure.parseError = true
         throw failure
       }
@@ -881,12 +890,12 @@ export class ZfAcademicApi {
   }
 
   async getProfile() {
-    if (!this.profile) throw new Error('尚未登录')
+    if (!this.profile) throw apiError('尚未登录')
     return { ...this.profile }
   }
 
   async getTerms() {
-    if (!this.term) throw new Error('尚未登录')
+    if (!this.term) throw apiError('尚未登录')
     if (this.terms?.length) return this.terms.map((term) => ({ ...term }))
     const fromPage = await this.fetchTerms()
     const terms = fromPage.length ? fromPage : this.buildFallbackTerms()
@@ -953,7 +962,7 @@ export class ZfAcademicApi {
   }
 
   async getSchedule(term, options = {}) {
-    if (!this.term) throw new Error('尚未登录')
+    if (!this.term) throw apiError('尚未登录')
     const force = Boolean(options.force)
     const target = term || this.term
     const sameTerm = `${target.xnm}_${target.xqm}` === `${this.term.xnm}_${this.term.xqm}`
@@ -962,7 +971,7 @@ export class ZfAcademicApi {
         const payload = await this.fetchSchedule(target)
         // 接口异常返回空对象时不能静默变成「本周没课」，必须按解析失败处理
         if (!payload?.xsxx) {
-          const failure = new Error('课表数据缺少必要字段')
+          const failure = apiError('课表数据缺少必要字段')
           failure.parseError = true
           throw failure
         }
@@ -1002,7 +1011,7 @@ export class ZfAcademicApi {
     })
     const payload = this.parseJson(body, '成绩')
     if (!payload || !Array.isArray(payload.items)) {
-      const failure = new Error('成绩数据解析失败')
+      const failure = apiError('成绩数据解析失败')
       failure.parseError = true
       throw failure
     }
@@ -1011,7 +1020,7 @@ export class ZfAcademicApi {
 
   // 正方成绩接口默认只返回 10 条，必须带 queryModel.showCount/currentPage 翻页
   async getGrades(term) {
-    if (!this.term) throw new Error('尚未登录')
+    if (!this.term) throw apiError('尚未登录')
     const params = term || this.term
     const pageSize = 100
     const first = await this.fetchGradesPage(params, 1)
@@ -1050,9 +1059,16 @@ export class ZfAcademicApi {
   // 全部学期：有限并发查询后汇总；单个学期失败时保留其余学期，并记录失败项。
   // options.onProgress(done, total) 用于页面进度；options.isCancelled 在切换页面/学期后停止派发新请求。
   async getAllGrades(terms, options = {}) {
-    if (!this.term) throw new Error('尚未登录')
+    if (!this.term) throw apiError('尚未登录')
     const list = Array.isArray(terms) && terms.length ? terms : await this.getTerms()
     const total = list.length
+    // 学期列表为空时不能安静地返回一份空成绩：那会被页面渲染成「该账号还没有任何学期成绩」，
+    // 把接口异常伪装成业务结论。显式报错，让用户看到可重试的失败态。
+    if (!total) {
+      const failure = apiError('未获取到学期列表，无法汇总全部成绩')
+      failure.network = true
+      throw failure
+    }
     const concurrency = Math.min(3, total)
     const results = new Array(total)
     const partial = []
@@ -1101,7 +1117,7 @@ export class ZfAcademicApi {
     const successful = results.filter(Boolean)
     if (!successful.length && partial.length) {
       partial.sort((left, right) => left.index - right.index)
-      const failure = new Error(partial[0].message || '成绩加载失败')
+      const failure = apiError(partial[0].message || '成绩加载失败')
       failure.network = true
       throw failure
     }
@@ -1120,7 +1136,7 @@ export class ZfAcademicApi {
     })
     const payload = this.parseJson(body, '评教')
     if (!payload || !Array.isArray(payload.items)) {
-      const failure = new Error('评教数据解析失败')
+      const failure = apiError('评教数据解析失败')
       failure.parseError = true
       throw failure
     }
@@ -1129,7 +1145,7 @@ export class ZfAcademicApi {
 
   // 评教接口默认分页；按 totalPage 拉全，避免只显示前 10 条
   async getEvaluations() {
-    if (!this.term) throw new Error('尚未登录')
+    if (!this.term) throw apiError('尚未登录')
     const first = await this.fetchEvaluationsPage(1)
     const items = [...first.items]
     const total = Number(first.totalResult)
@@ -1149,7 +1165,7 @@ export class ZfAcademicApi {
   }
 
   async getCourseSelectionStatus() {
-    if (!this.term) throw new Error('尚未登录')
+    if (!this.term) throw apiError('尚未登录')
     const body = await this.requestText(COURSE_SELECTION_PAGE, {
       label: '选课状态',
       allowHtml: true
@@ -1173,7 +1189,7 @@ export class ZfAcademicApi {
       return parser(raw)
     } catch (error) {
       if (error?.parseError || error?.sessionExpired) throw error
-      const failure = new Error('数据解析失败')
+      const failure = apiError('数据解析失败')
       failure.parseError = true
       throw failure
     }

@@ -448,7 +448,11 @@ public class JwxtHttpPlugin extends Plugin {
         String cookie = call.getString("cookie");
         String value = cookie == null ? "" : cookie;
         if (!value.isEmpty()) {
-            AuthCookieStore.save(getContext(), value);
+            if (!AuthCookieStore.save(getContext(), value)) {
+                // 不能假装成功：会话没落盘时，前端会认为已登录，冷启动却又掉回登录页
+                call.reject("无法保存登录会话（系统密钥库不可用），请重试");
+                return;
+            }
             SessionKeepAliveScheduler.resumeIfEnabled(getContext());
         } else {
             Log.w(DEBUG_TAG, "setAuthCookies: empty cookie, not saving");

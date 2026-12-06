@@ -17,8 +17,12 @@ final class SsoPin {
                     + "1D:84:0A:65:E3:DE:66:D6:45:21:D3:7F:0D:E5:D5:A0";
     /**
      * 备用公钥指纹（SPKI SHA-256，十六进制，冒号分隔）。
-     * 证书轮换时填入新公钥，并在 network_security_config.xml 的 pin-set 中加入对应 Base64 pin；
+     * 证书轮换前填入新公钥，并在 network_security_config.xml 的 pin-set 中加入对应 Base64 pin；
      * 留空表示未配置备用密钥。
+     *
+     * 注意：WebView 一侧的 pin-set 带 expiration 兜底，到期回退系统 CA 校验；
+     * 这里的 Java 校验没有到期机制，因此更换证书时必须同步本文件，否则 SsoSilentRenewer
+     * 仍按旧指纹判定，会把有效会话误判为不可恢复。
      */
     static final String SPKI_SHA256_BACKUP = "";
     /**

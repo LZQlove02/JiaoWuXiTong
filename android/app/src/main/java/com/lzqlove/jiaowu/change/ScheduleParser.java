@@ -46,10 +46,14 @@ public final class ScheduleParser {
             JSONObject item = list.optJSONObject(i);
             if (item == null) continue;
             String code = text(item, "kch");
-            String name = text(item, "kcmc");
+            // 课程名可能缺失或只有空白（排课占位、字段缺失）。此时回退课程代码，
+            // 而不是整节丢弃：丢一节的表现是「课表少一节课」，比显示课程代码更难发现。
+            // 规则与 src/api/zf.js 的 mapSchedule 保持一致，否则两端课表会对不上。
+            String name = text(item, "kcmc").replace('\u3000', ' ').trim();
             String courseId = !code.isEmpty() ? code : name;
-            if (courseId.isEmpty() || name.isEmpty()) continue;
-            if (!names.containsKey(courseId)) names.put(courseId, name);
+            if (courseId.isEmpty()) continue;
+            String displayName = name.isEmpty() ? code : name;
+            if (!names.containsKey(courseId)) names.put(courseId, displayName);
 
             int weekday = intValue(text(item, "xqj"), 1);
             if (weekday < 1) weekday = 1;
@@ -60,7 +64,7 @@ public final class ScheduleParser {
             String room = cleanRoom(text(item, "cdmc"));
 
             ScheduleSession session = new ScheduleSession(
-                    courseId, name, weekday, sections[0], sections[1], weeks, room);
+                    courseId, displayName, weekday, sections[0], sections[1], weeks, room);
             if (!seen.add(session.dedupeKey())) continue;
             sessions.add(session);
         }

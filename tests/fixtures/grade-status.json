@@ -1,0 +1,27 @@
+{
+  "cases": [
+    { "score": "59", "status": "fail" },
+    { "score": "60", "status": "pass" },
+    { "score": "100", "status": "pass" },
+    { "score": "59.5", "status": "fail" },
+    { "score": "0", "status": "fail" },
+    { "score": "优秀", "status": "pass" },
+    { "score": "良好", "status": "pass" },
+    { "score": "中等", "status": "pass" },
+    { "score": "及格", "status": "pass" },
+    { "score": "合格", "status": "pass" },
+    { "score": "通过", "status": "pass" },
+    { "score": "免修", "status": "pass" },
+    { "score": "不合格", "status": "fail" },
+    { "score": "不及格", "status": "fail" },
+    { "score": "不通过", "status": "fail" },
+    { "score": "未通过", "status": "fail" },
+    { "score": "未合格", "status": "fail" },
+    { "score": "缺考", "status": "fail" },
+    { "score": "旷考", "status": "fail" },
+    { "score": "待公布", "status": "pending" },
+    { "score": "—", "status": "pending" },
+    { "score": "", "status": "pending" },
+    { "score": "N/A", "status": "pending" }
+  ]
+}

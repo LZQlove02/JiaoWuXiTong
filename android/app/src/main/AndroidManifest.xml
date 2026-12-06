@@ -17,8 +17,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 课表变更提醒（Android 13+ 运行时申请） -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- 「后台稳定运行」：用户主动确认后加入电池优化白名单，保证保持登录的闹钟不被深睡冻结 -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 「后台稳定运行」不申请 REQUEST_IGNORE_BATTERY_OPTIMIZATIONS：
+         该权限在 Google Play 属受限权限。改为打开系统电池优化列表页由用户手动选择。 -->
 
     <application
         android:name=".JiaowuApplication"

@@ -8,7 +8,7 @@
     "noEmit": true,
     "noImplicitAny": false,
     "skipLibCheck": true,
-    "lib": ["ES2022", "DOM"]
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["src/utils/**/*.js"]
+  "include": ["src/**/*.js", "src/**/*.d.ts"]
 }

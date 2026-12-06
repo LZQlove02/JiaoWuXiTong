@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f5f6f8" />
+    <!-- 内容安全策略：脚本只允许本站与内联（Capacitor 注入桥接脚本 + 下方主题预置脚本），
+         连接只允许本站与更新检查用的 GitHub API。图片额外放行学校官网与教务系统：
+         正文/校历图片下载失败时会回退到远程地址，否则会被 CSP 直接拦成「加载失败」。 -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.lzpu.edu.cn https://zfjw.lzzy.net; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://api.github.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
     <script>
       // 在样式与 Vue 挂载前先应用主题，避免深色模式冷启动闪白
       ;(function () {

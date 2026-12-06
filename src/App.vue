@@ -121,6 +121,7 @@ import {
   isPrivacyAccepted
 } from './utils/privacy'
 import { pruneLocalData } from './utils/retention'
+import { ensureSecureCache } from './utils/secureCache'
 import {
   clearWidgetNow,
   resyncWidget,
@@ -184,6 +185,8 @@ watch(
 
 // 两份文本都同意后才恢复会话：未同意前不读 Cookie、不发请求
 async function startApp() {
+  // 首启同意路径也要等加密缓存就绪：否则清理与快照读取都会落在未解密状态上
+  await ensureSecureCache()
   pruneLocalData()
   const booting = auth.bootstrap()
   // 首启同意路径同样要先完成子同意停用，不能绕过 onMounted 的前置检查
@@ -321,7 +324,9 @@ function installWidgetSync() {
   )
 }
 
-// 后台校验发现会话失效时会清空登录态，这里统一退回登录页
+// 后台校验发现会话失效时会清空登录态，这里统一退回登录页。
+// 反向也必须处理：会话恢复完成得比首屏导航晚时，用户会停在登录页，
+// 而登录态其实是好的——只要还在登录页就补一次跳转，避免「明明已登录却要再点一次」。
 watch(
   () => auth.isLoggedIn,
   (loggedIn) => {
@@ -329,7 +334,9 @@ watch(
       // 退出登录后不把上一个账号查看的周次带到下一次登录
       scheduleSettings.setViewWeek(0)
       router.replace('/login')
+      return
     }
+    if (router.currentRoute.value.name === 'login') router.replace('/')
   }
 )
 

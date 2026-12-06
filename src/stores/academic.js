@@ -369,196 +369,155 @@ export const useAcademicStore = defineStore('academic', () => {
     }
   }
 
-  async function loadEvaluations() {
+  // 五个「缓存优先 → 网络覆盖 → 失败降级」的板块共用同一条流程。
+  // 之前是五段复制的代码（每段 30~40 行），漏改一处就会出现「某板块忘了标 offline」这类问题；
+  // 这里收敛成一份实现，各板块只提供自己的 state 与 fetcher。
+  async function loadCachedResource({
+    key,
+    ttl,
+    reader = readDataCache,
+    writer = writeDataCache,
+    target,
+    loading,
+    offline,
+    cachedAt,
+    expired,
+    errorKey,
+    fetcher,
+    force = false,
+    freshMs = 0,
+    readFetchedAt = () => 0,
+    writeFetchedAt = (/** @type {number} */ _timestamp) => {}
+  }) {
     const epoch = dataEpoch
-    const cached = readDataCache('evaluations', EVALUATIONS_TTL)
-    if (cached?.data) {
-      evaluations.value = cached.data
-      evaluationsCachedAt.value = cached.cachedAt
-      evaluationsExpired.value = cached.expired
-    }
-    evaluationsLoading.value = true
-    setError('evaluations', '')
-    try {
-      const data = await api.getEvaluations()
-      if (epoch !== dataEpoch) return
-      evaluations.value = data
-      evaluationsOffline.value = false
-      evaluationsExpired.value = false
-      const cacheTime = writeDataCache('evaluations', data)
-      evaluationsCachedAt.value = data.fetchedAt || cacheTime
-    } catch (err) {
-      if (epoch !== dataEpoch) return
-      if (evaluations.value) {
-        evaluationsOffline.value = true
-        evaluationsExpired.value = Boolean(readDataCache('evaluations', EVALUATIONS_TTL)?.expired)
-      } else {
-        setError('evaluations', err.message || '评教记录加载失败')
-      }
-    } finally {
-      if (epoch === dataEpoch) evaluationsLoading.value = false
-    }
-  }
-
-  async function loadCourseSelection() {
-    const epoch = dataEpoch
-    const cached = readDataCache('courseSelection', COURSE_SELECTION_TTL)
-    if (cached?.data) {
-      courseSelection.value = cached.data
-      courseSelectionCachedAt.value = cached.cachedAt
-      courseSelectionExpired.value = cached.expired
-    }
-    courseSelectionLoading.value = true
-    setError('courseSelection', '')
-    try {
-      const data = await api.getCourseSelectionStatus()
-      if (epoch !== dataEpoch) return
-      courseSelection.value = data
-      courseSelectionOffline.value = false
-      courseSelectionExpired.value = false
-      const cacheTime = writeDataCache('courseSelection', data)
-      courseSelectionCachedAt.value = data.fetchedAt || cacheTime
-    } catch (err) {
-      if (epoch !== dataEpoch) return
-      if (courseSelection.value) {
-        courseSelectionOffline.value = true
-        courseSelectionExpired.value = Boolean(
-          readDataCache('courseSelection', COURSE_SELECTION_TTL)?.expired
-        )
-      } else {
-        setError('courseSelection', err.message || '选课状态加载失败')
-      }
-    } finally {
-      if (epoch === dataEpoch) courseSelectionLoading.value = false
-    }
-  }
-
-  async function loadPortalNotices(options = {}) {
-    const force = options.force === true
-    if (!force && portalNotices.value && Date.now() - noticesFetchedAt < PORTAL_FRESH_MS) {
-      return
-    }
-    const epoch = dataEpoch
-    const cached = readPortalCache('notices.index', PORTAL_NOTICE_TTL)
+    if (!force && freshMs > 0 && target.value && Date.now() - readFetchedAt() < freshMs) return
+    const cached = reader(key, ttl)
     const cachedExpired = Boolean(cached?.expired)
-    if (cached?.data) {
-      portalNotices.value = cached.data
-      portalNoticesCachedAt.value = cached.cachedAt
-      portalNoticesExpired.value = cachedExpired
-    }
-    portalNoticesLoading.value = true
-    setError('portalNotices', '')
-    try {
-      const data = await api.getPortalNotices()
-      if (epoch !== dataEpoch) return
-      noticesFetchedAt = Date.now()
-      portalNotices.value = data
-      portalNoticesOffline.value = false
-      portalNoticesExpired.value = false
-      portalNoticesCachedAt.value = data.fetchedAt || new Date().toISOString()
-      writePortalCache('notices.index', data)
-    } catch (err) {
-      if (epoch !== dataEpoch) return
-      noticesFetchedAt = 0
-      if (portalNotices.value) {
-        portalNoticesOffline.value = true
-        portalNoticesExpired.value = cachedExpired
-      } else {
-        setError('portalNotices', err.message || '教务通知加载失败')
-      }
-    } finally {
-      if (epoch === dataEpoch) portalNoticesLoading.value = false
-    }
-  }
-
-  async function loadPortalNoticeList(options = {}) {
-    const force = options.force === true
-    if (!force && portalNoticeList.value && Date.now() - noticeListFetchedAt < PORTAL_FRESH_MS) {
-      return
-    }
-    const epoch = dataEpoch
-    const cached = readPortalCache('notices.list', PORTAL_NOTICE_TTL)
-    const cachedExpired = Boolean(cached?.expired)
-    if (cached?.data) {
-      portalNoticeList.value = cached.data
-      portalNoticeListCachedAt.value = cached.cachedAt
-      portalNoticeListExpired.value = cachedExpired
-    }
-    portalNoticeListLoading.value = true
-    setError('portalNoticeList', '')
-    try {
-      const data = await api.getPortalNoticeList()
-      if (epoch !== dataEpoch) return
-      noticeListFetchedAt = Date.now()
-      portalNoticeList.value = data
-      portalNoticeListOffline.value = false
-      portalNoticeListExpired.value = false
-      portalNoticeListCachedAt.value = data.fetchedAt || new Date().toISOString()
-      writePortalCache('notices.list', data)
-    } catch (err) {
-      if (epoch !== dataEpoch) return
-      noticeListFetchedAt = 0
-      if (portalNoticeList.value) {
-        portalNoticeListOffline.value = true
-        portalNoticeListExpired.value = cachedExpired
-      } else {
-        setError('portalNoticeList', err.message || '教务通知加载失败')
-      }
-    } finally {
-      if (epoch === dataEpoch) portalNoticeListLoading.value = false
-    }
-  }
-
-  // 未阅与全部消息使用不同缓存键，避免「全部」覆盖首页未阅数据
-  async function loadMessages(mode = 'unread', options = {}) {
-    const epoch = dataEpoch
-    const force = options.force === true
-    const all = mode === 'all'
-    const cacheKey = all ? 'messages.all' : 'messages'
-    const target = all ? messagesAll : messages
-    const loading = all ? messagesAllLoading : messagesLoading
-    const offline = all ? messagesAllOffline : messagesOffline
-    const cachedAt = all ? messagesAllCachedAt : messagesCachedAt
-    const expired = all ? messagesAllExpired : messagesExpired
-    const errorKey = all ? 'messagesAll' : 'messages'
-    const lastFetchedAt = all ? messagesAllFetchedAt : messagesFetchedAt
-    if (!force && target.value && Date.now() - lastFetchedAt < MESSAGES_FRESH_MS) {
-      return
-    }
-
-    const cached = readDataCache(cacheKey, MESSAGES_TTL)
     if (cached?.data) {
       target.value = cached.data
       cachedAt.value = cached.cachedAt
-      expired.value = cached.expired
+      expired.value = cachedExpired
     }
     loading.value = true
     setError(errorKey, '')
     try {
-      const data = await api.getMessages(mode)
+      const data = await fetcher()
       if (epoch !== dataEpoch) return
-      if (all) messagesAllFetchedAt = Date.now()
-      else messagesFetchedAt = Date.now()
+      writeFetchedAt(Date.now())
       target.value = data
       offline.value = false
       expired.value = false
-      const cacheTime = writeDataCache(cacheKey, data)
+      const cacheTime = writer(key, data)
       cachedAt.value = data.fetchedAt || cacheTime
     } catch (err) {
       if (epoch !== dataEpoch) return
-      if (all) messagesAllFetchedAt = 0
-      else messagesFetchedAt = 0
+      writeFetchedAt(0)
       if (target.value) {
+        // 断网时保留缓存并标注来源，不把「有数据」误报成「暂无数据」
         offline.value = true
-        expired.value = Boolean(readDataCache(cacheKey, MESSAGES_TTL)?.expired)
+        expired.value = Boolean(reader(key, ttl)?.expired)
       } else {
-        setError(errorKey, err.message || '消息加载失败')
+        setError(errorKey, err.message || '数据加载失败')
       }
     } finally {
       if (epoch === dataEpoch) loading.value = false
     }
   }
 
+  async function loadEvaluations() {
+    return loadCachedResource({
+      key: 'evaluations',
+      ttl: EVALUATIONS_TTL,
+      target: evaluations,
+      loading: evaluationsLoading,
+      offline: evaluationsOffline,
+      cachedAt: evaluationsCachedAt,
+      expired: evaluationsExpired,
+      errorKey: 'evaluations',
+      fetcher: () => api.getEvaluations()
+    })
+  }
+
+  async function loadCourseSelection() {
+    return loadCachedResource({
+      key: 'courseSelection',
+      ttl: COURSE_SELECTION_TTL,
+      target: courseSelection,
+      loading: courseSelectionLoading,
+      offline: courseSelectionOffline,
+      cachedAt: courseSelectionCachedAt,
+      expired: courseSelectionExpired,
+      errorKey: 'courseSelection',
+      fetcher: () => api.getCourseSelectionStatus()
+    })
+  }
+
+  async function loadPortalNotices(options = {}) {
+    return loadCachedResource({
+      key: 'notices.index',
+      ttl: PORTAL_NOTICE_TTL,
+      reader: readPortalCache,
+      writer: writePortalCache,
+      target: portalNotices,
+      loading: portalNoticesLoading,
+      offline: portalNoticesOffline,
+      cachedAt: portalNoticesCachedAt,
+      expired: portalNoticesExpired,
+      errorKey: 'portalNotices',
+      fetcher: () => api.getPortalNotices(),
+      force: options.force === true,
+      freshMs: PORTAL_FRESH_MS,
+      readFetchedAt: () => noticesFetchedAt,
+      writeFetchedAt: (value) => {
+        noticesFetchedAt = value
+      }
+    })
+  }
+
+  async function loadPortalNoticeList(options = {}) {
+    return loadCachedResource({
+      key: 'notices.list',
+      ttl: PORTAL_NOTICE_TTL,
+      reader: readPortalCache,
+      writer: writePortalCache,
+      target: portalNoticeList,
+      loading: portalNoticeListLoading,
+      offline: portalNoticeListOffline,
+      cachedAt: portalNoticeListCachedAt,
+      expired: portalNoticeListExpired,
+      errorKey: 'portalNoticeList',
+      fetcher: () => api.getPortalNoticeList(),
+      force: options.force === true,
+      freshMs: PORTAL_FRESH_MS,
+      readFetchedAt: () => noticeListFetchedAt,
+      writeFetchedAt: (value) => {
+        noticeListFetchedAt = value
+      }
+    })
+  }
+
+  // 未阅与全部消息使用不同缓存键，避免「全部」覆盖首页未阅数据
+  async function loadMessages(mode = 'unread', options = {}) {
+    const all = mode === 'all'
+    return loadCachedResource({
+      key: all ? 'messages.all' : 'messages',
+      ttl: MESSAGES_TTL,
+      target: all ? messagesAll : messages,
+      loading: all ? messagesAllLoading : messagesLoading,
+      offline: all ? messagesAllOffline : messagesOffline,
+      cachedAt: all ? messagesAllCachedAt : messagesCachedAt,
+      expired: all ? messagesAllExpired : messagesExpired,
+      errorKey: all ? 'messagesAll' : 'messages',
+      fetcher: () => api.getMessages(mode),
+      force: options.force === true,
+      freshMs: MESSAGES_FRESH_MS,
+      readFetchedAt: () => (all ? messagesAllFetchedAt : messagesFetchedAt),
+      writeFetchedAt: (value) => {
+        if (all) messagesAllFetchedAt = value
+        else messagesFetchedAt = value
+      }
+    })
+  }
   function reset() {
     terms.value = []
     currentTerm.value = null

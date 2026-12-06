@@ -196,15 +196,17 @@ function noticeView(notices) {
 }
 
 /**
- * @param {object} input  store 快照
- * @param {object|null} input.user  auth.user
- * @param {object|null} input.currentTerm  academic.currentTerm
- * @param {object|null} input.schedule  academic.schedule
- * @param {object|null} input.grades  academic.grades
- * @param {object|null} input.messages  academic.messages
- * @param {object|null} input.portalNotices  academic.portalNotices
+ * @param {object} [input]  store 快照
+ * @param {object|null} [input.user]  auth.user
+ * @param {object|null} [input.currentTerm]  academic.currentTerm
+ * @param {object|null} [input.schedule]  academic.schedule
+ * @param {object|null} [input.grades]  academic.grades
+ * @param {object|null} [input.messages]  academic.messages
+ * @param {object|null} [input.portalNotices]  academic.portalNotices
  * @param {number} [input.changeUnread]  课表变更未读数
  * @param {boolean} [input.changeEnabled] 课表变更提醒开关
+ * @param {boolean} [input.changeKnown] 变更状态是否已加载（未加载时不写角标）
+ * @param {string} [input.senrenCharacter] 彩蛋皮肤当前角色
  * @param {object} [input.sectionTimes] 自定义节次时间，缺省用内置 SECTION_TIMES
  * @param {Date} [input.now]
  */

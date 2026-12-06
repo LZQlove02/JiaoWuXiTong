@@ -205,7 +205,12 @@ public class SsoLoginPlugin extends Plugin {
         call.resolve(result);
     }
 
-    /** 打开系统的电池优化白名单申请页；是否真正放行由用户在系统弹窗中确认。 */
+    /**
+     * 打开系统的「电池优化」列表页，由用户自己选中本应用并设为不优化。
+     * 不申请 REQUEST_IGNORE_BATTERY_OPTIMIZATIONS：该权限在 Google Play 属受限权限，
+     * 未声明豁免用途会被拒审；ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS 无需任何权限，
+     * 只是少了一步直达弹窗，用户需在列表里手动选择本应用。
+     */
     @PluginMethod
     public void requestBatteryOptimizationExemption(PluginCall call) {
         if (isIgnoringBatteryOptimizations()) {
@@ -217,14 +222,23 @@ public class SsoLoginPlugin extends Plugin {
             call.reject("当前没有可用的界面");
             return;
         }
-        Intent intent = new Intent(
-                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.parse("package:" + getContext().getPackageName()));
+        JSObject result = batteryState(false);
+        // 告诉前端这次是「列表页」，提示文案要改成让用户在列表里选中本应用
+        result.put("manual", true);
         try {
-            activity.startActivity(intent);
-            call.resolve(batteryState(false));
+            activity.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            call.resolve(result);
         } catch (RuntimeException error) {
-            call.reject("系统不支持直接申请，请在设置中手动允许后台运行");
+            try {
+                // 部分 ROM 没有该列表页：退回应用详情页，用户再从「电池」入口进入
+                Intent detail = new Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getContext().getPackageName()));
+                activity.startActivity(detail);
+                call.resolve(result);
+            } catch (RuntimeException fallbackError) {
+                call.reject("系统不支持该设置页，请在系统设置中手动允许后台运行");
+            }
         }
     }
 

@@ -3,6 +3,9 @@
   "private": true,
   "version": "2.2.5",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -10,6 +13,7 @@
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run version:check && npm run format:check && npm run lint && npm run typecheck && npm test && npm run build",
     "version:check": "node scripts/check-version.mjs",
     "release:mapping": "node scripts/archive-mapping.mjs",
     "format": "prettier --write \"src/**/*.{js,vue}\" \"tests/**/*.js\" \"*.{js,json}\"",

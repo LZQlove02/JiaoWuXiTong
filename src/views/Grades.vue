@@ -125,6 +125,7 @@ import { useAcademicStore } from '../stores/academic'
 import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
 import { useUiStore } from '../stores/ui'
 import { formatDateTime } from '../utils/date'
+import { isFailedGrade } from '../utils/gradeStatus'
 import EmptyState from '../components/EmptyState.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 
@@ -209,8 +210,8 @@ function metaLine(item) {
 }
 
 function isFailed(item) {
-  const score = Number(item.score)
-  return Number.isFinite(score) && score < 60
+  // 用与后台提醒同一套判定：数值 < 60，或「不合格 / 缺考」这类等级词
+  return isFailedGrade(item.score)
 }
 
 function sameTerm(a, b) {

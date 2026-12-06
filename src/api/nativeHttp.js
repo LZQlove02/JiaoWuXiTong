@@ -117,7 +117,7 @@ export async function getBatteryOptimizationState() {
   return SsoLogin.getBatteryOptimizationState()
 }
 
-// 打开系统电池优化白名单申请页；部分 ROM 深睡时会冻结后台闹钟
+// 打开系统「电池优化」列表页（无需受限权限）；manual=true 表示需要用户在列表里手动选中本应用
 export async function requestBatteryOptimizationExemption() {
   if (!Capacitor.isNativePlatform()) return { ignoring: true }
   return SsoLogin.requestBatteryOptimizationExemption()

@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
-    <!-- 统一认证证书固定：与 SsoLoginActivity 内置指纹一致；证书轮换时需随 App 更新 -->
+    <!-- 统一认证证书固定：与 SsoPin.SPKI_SHA256 同源，改一处必须同步另一处（单测会校验）。
+         expiration 是故障兜底：到期后系统自动回退到标准 CA 校验，学校更换证书时
+         不会因为「手里只有一个旧 pin」而让全员都登不上；到期前必须完成新 pin 的核对与发版。 -->
     <domain-config>
         <domain includeSubdomains="false">authserver.lzzy.net</domain>
-        <pin-set>
+        <pin-set expiration="2027-06-30">
             <pin digest="SHA-256">mVtgakG94EeWQ9qFNHrYRx2ECmXj3mbWRSHTfw3l1aA=</pin>
-            <!-- 备用 pin：证书轮换时把新公钥 SPKI 的 Base64 填在这里，
-                 并同步 SsoPin.SPKI_SHA256_BACKUP。留空时不要放占位值。 -->
+            <!-- 备用 pin：证书轮换前把新公钥 SPKI 的 Base64 填在这里，
+                 并同步 SsoPin.SPKI_SHA256_BACKUP。两处都填才生效，不要放占位值。 -->
         </pin-set>
     </domain-config>
 </network-security-config>

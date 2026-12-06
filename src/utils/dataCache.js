@@ -1,5 +1,8 @@
 // 个人教务数据的本地缓存：断网时回退展示，并在页面上标注更新时间与过期状态。
 // 退出登录或会话失效时由 auth store 统一清空，避免下一个账号看到上一个人的数据。
+// 落盘走 secureCache：App 内是 Keystore 加密存储，Web 预览仍是 localStorage。
+import { clearSecure, readSecure, writeSecure } from './secureCache'
+
 const PREFIX = 'jiaowu.data.v1.'
 
 export const GRADES_TTL = 6 * 60 * 60 * 1000
@@ -13,7 +16,7 @@ function keyOf(key) {
 
 export function readDataCache(key, ttlMs) {
   try {
-    const raw = localStorage.getItem(keyOf(key))
+    const raw = readSecure(keyOf(key))
     if (!raw) return null
     const entry = JSON.parse(raw)
     if (!entry || typeof entry !== 'object' || !entry.data || !entry.cachedAt) return null
@@ -32,7 +35,7 @@ export function readDataCache(key, ttlMs) {
 export function writeDataCache(key, data) {
   const cachedAt = new Date().toISOString()
   try {
-    localStorage.setItem(keyOf(key), JSON.stringify({ data, cachedAt }))
+    writeSecure(keyOf(key), JSON.stringify({ data, cachedAt }))
   } catch (error) {
     // 存储空间不足时放弃缓存，不影响本次展示
   }
@@ -40,11 +43,5 @@ export function writeDataCache(key, data) {
 }
 
 export function clearDataCaches() {
-  try {
-    Object.keys(localStorage)
-      .filter((key) => key.startsWith(PREFIX))
-      .forEach((key) => localStorage.removeItem(key))
-  } catch (error) {
-    // 存储不可用时无需处理
-  }
+  clearSecure([PREFIX])
 }

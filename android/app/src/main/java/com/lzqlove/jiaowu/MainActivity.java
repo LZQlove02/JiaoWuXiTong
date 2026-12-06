@@ -23,6 +23,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WidgetBridgePlugin.class);
         registerPlugin(ScheduleChangeBridge.class);
         registerPlugin(SupportBridgePlugin.class);
+        registerPlugin(SecureCachePlugin.class);
         super.onCreate(savedInstanceState);
         // 用户强停 App 会清掉闹钟，每次打开 App 补排一次
         ScheduleChangeNotifier.ensureChannel(this);
@@ -57,6 +58,9 @@ public class MainActivity extends BridgeActivity {
         AppVisibility.setForeground(true);
         // 每次回到前台补排一次：退出登录会取消闹钟，弱网重新登录时也能恢复检查
         ScheduleCheckScheduler.scheduleAll(this);
+        // onCreate 时 WebView 可能还没就绪，文字缩放会静默失败；
+        // 这里再应用一次（幂等），保证前端首帧量到的行高就是放大后的值
+        applySystemFontScale();
     }
 
     @Override

@@ -44,9 +44,10 @@ npm run dev     # Vite 开发服务器
 npm test        # Vitest 单测
 npm run lint    # ESLint
 npm run format:check  # Prettier 格式校验（npm run format 自动修复）
-npm run typecheck  # 工具层 JavaScript 类型检查（tsc checkJs）
+npm run typecheck  # JavaScript 类型检查（tsc checkJs，覆盖 src/**/*.js）
 npm run build   # 构建 dist/
 npm run sync    # 把 dist/ 同步到 Android 工程
+npm run check   # 一次跑完版本/格式/lint/类型/单测/构建（提交前用）
 ```
 
 ## Android 构建
@@ -69,9 +70,9 @@ release 已开启 R8 混淆与资源裁剪；Capacitor 插件通过反射调用�
 ## 关键约束
 
 - 网络请求强制 HTTPS，公开内容与教务认证使用独立主机白名单，重定向逐跳校验。
-- 统一认证 WebView 登录完成后立即销毁；统一认证公钥使用内置 SHA-256（SPKI）指纹固定，并与 network_security_config 的 SPKI pin 保持一致（单测校验），指纹不一致或不在有效期直接阻止登录。为降低升级窗口自锁风险，当前版本在 SPKI 不匹配时仍接受旧版证书 DER 指纹；完成线上验证后应移除该过渡回退。证书轮换时需同步更新两处并重新发版。后台换票对 `zfjw` 优先走系统证书链校验，仅当系统信任库过旧、链校验失败时退回「指纹 + 有效期」。
+- 统一认证 WebView 登录完成后立即销毁；统一认证公钥使用内置 SHA-256（SPKI）指纹固定，并与 network_security_config 的 SPKI pin 保持一致（单测校验），指纹不一致或不在有效期直接阻止登录。`pin-set` 带 `expiration` 兜底：到期回退系统 CA 校验，避免学校换证后全员登录被锁死；轮换流程见 `SECURITY.md`。为降低升级窗口自锁风险，当前版本在 SPKI 不匹配时仍接受旧版证书 DER 指纹；完成线上验证后应移除该过渡回退。后台换票对 `zfjw` 优先走系统证书链校验，仅当系统信任库过旧、链校验失败时退回「指纹 + 有效期」。
 - 登录 Cookie 只回传 `zfjw.lzzy.net` 域；不保存密码，不向 WebView 暴露 JS 接口。
-- 个人数据缓存写入应用私有 localStorage，退出登录或会话失效时统一清空；锁屏通知只展示脱敏文案。
+- 个人数据（课表快照、成绩/消息/通知/评教缓存）通过 `SecureCache` 插件以 Android Keystore AES-GCM 加密落盘，WebView 侧不保留明文；旧版明文缓存在升级后首次启动迁移并删除。退出登录或会话失效时统一清空；锁屏通知只展示脱敏文案。
 - 桌面组件 payload、课表变更基线、成绩基线与通知提醒账号标识使用 Android Keystore AES-GCM 加密；个人数据缓存最长保留 30 天，公开内容缓存 6 小时 / 7 天。
 - 后台提醒默认关闭；首次开启前展示检查内容、检查时间与数据存放位置，用户同意后才启用。
 - 「保持登录」默认开启，首次登录时展示说明并单独确认；开启后约每 30 分钟访问 `zfjw` 轻量接口维持会话，判定失效时用 Keystore 加密的票据副本向统一认证（`authserver`）换票一次、不带账号密码，换票不成才退避 3 小时；关闭开关、退出登录、清除数据或撤回隐私同意后停止并删除票据副本。

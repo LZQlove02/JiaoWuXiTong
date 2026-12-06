@@ -2,6 +2,34 @@
 
 遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号对应 `android/app/build.gradle` 的 `versionName`。
 
+## [Unreleased]
+
+### 安全
+
+- 个人数据改为加密落盘：新增 `SecureCache` 原生插件（Android Keystore AES-GCM），课表快照、成绩/消息/通知/评教缓存不再以明文写入 WebView localStorage；旧版本明文缓存在升级后首次启动自动迁移并删除，加密失败时保留明文待下次重试，绝不降级写入
+- 证书固定增加 `expiration` 兜底：到期自动回退系统 CA 校验，避免学校更换证书后全员无法登录；轮换流程写入 `SECURITY.md`
+- 移除 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（Google Play 受限权限），改为打开系统电池优化列表页，由用户手动选择本应用
+- 会话 Cookie 保存失败不再静默成功：加密或落盘失败时直接向上报错，避免「看着登录成功、重启后掉线」
+- 新增 CSP：脚本/连接限制在自身与 GitHub API，杜绝注入后直接外发数据
+- debug 专用端点探测改为动态导入，release 包不再携带端点清单
+
+### 修复
+
+- 冷启动后明明会话有效却停在登录页：`bootstrap()` 曾被放进加密缓存初始化的 `finally` 回调，首次路由导航时 `restoring` 仍为 false，守卫直接判未登录；恢复同步启动，并补「已登录仍在登录页 → 回首页」的反向兜底
+- 系统字体放大到 1.5 倍时，1-2 节格子里的长课程名被硬裁且无省略号：课程名改为按格子实际剩余空间自适应行数（完整优先 → 隐藏教室换一行 → 才截断并显示省略号）；`setTextZoom` 在 WebView 未就绪时静默失败也已修正（`onStart` 补应用 + 前端延迟重算）
+- 格子物理放不下完整课程名时（1.5 倍字号 + 20 字课名），新增长按课程块弹出完整名称与教室的卡片，并给每个课程块补 `aria-label`（完整课程名 + 教室），读屏可完整朗读；点击进详情的原有路径不变
+- 课程名为空（`kcmc` 缺失或只有空白）时整节课被丢弃，表现为「课表少一节课」：JS 与 Java 两端统一回退课程代码，仅代码与名称都为空才跳过；名称同时做全角空格清理
+- 通知列表解析容忍查询参数换序，页面把 `xwbh` 排到其他参数之后不再整块解析失败
+- 「全部学期」成绩在学期列表为空时显式报错，不再渲染成「该账号还没有任何学期成绩」
+
+### 工程
+
+- 新增 `ScheduleParser` 共享 fixture 的空名样本（`B004`），两端对拍覆盖「名称缺失」分支
+- 新增 `tests/scheduleCourseName.test.js`、`tests/scheduleNameClamp.test.js`、`tests/courseNameFit.test.js`，锁定课程名容错、截断规则与自适应行数决策
+- `typecheck` 覆盖全部 `src/**/*.js`（原仅 `src/utils`），新增 `src/types/shims.d.ts` 与统一错误类型 `utils/apiError`，存量 55 个类型错误清零
+- 课表变更外的五个「缓存优先」加载流程收敛为 `loadCachedResource`，去掉约 150 行重复代码
+- 新增 `secureCache`、`apiError` 测试，覆盖加密迁移、写穿、按前缀清理与错误标记
+
 ## [2.2.5] - 2026-12-03
 
 ### 修复

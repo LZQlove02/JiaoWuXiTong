@@ -58,7 +58,9 @@ public class ScheduleParserTest {
     @Test
     public void parsesAndDedupesKbList() throws Exception {
         List<ScheduleSession> sessions = ScheduleParser.parse(fixture());
-        assertEquals(4, sessions.size());
+        // kbList 6 条：B003 重复一条被去重，剩 5 条；其中 B004 的 kcmc 为空，
+        // 回退课程代码保留（整节丢弃会让课表少一节课）
+        assertEquals(5, sessions.size());
 
         ScheduleSession math = sessions.get(0);
         assertEquals("B001", math.courseId);
@@ -68,6 +70,10 @@ public class ScheduleParserTest {
         assertEquals(4, math.endSection);
         assertEquals("官塘校区A101", math.room);
         assertEquals("1-16周", math.weeksLabel());
+
+        ScheduleSession unnamed = sessions.get(3);
+        assertEquals("B004", unnamed.courseId);
+        assertEquals("B004", unnamed.courseName);
     }
 
     @Test
@@ -84,7 +90,7 @@ public class ScheduleParserTest {
     @Test
     public void missingWeekdayFallsBackToOneAndEmptyWeeksToTwenty() throws Exception {
         List<ScheduleSession> sessions = ScheduleParser.parse(fixture());
-        ScheduleSession physics = sessions.get(3);
+        ScheduleSession physics = sessions.get(4);
         assertEquals("B005", physics.courseId);
         assertEquals(1, physics.weekday);
         assertEquals(20, physics.weeks.length);
