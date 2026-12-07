@@ -131,6 +131,7 @@ import {
 } from './widget/sync'
 import { deepLinkPath } from './utils/deepLink'
 import { navTransition } from './utils/navDirection'
+import { playStartupVoice } from './senren/audio'
 
 const route = useRoute()
 const router = useRouter()
@@ -533,6 +534,8 @@ watch([() => auth.isLoggedIn, () => auth.restoring, stage], () => syncKeepAliveD
 
 onMounted(async () => {
   ui.initTheme()
+  // 隐藏主题已开启时，启动即尝试播放；失败静默，不阻断后续流程
+  if (ui.effectiveSkin === 'senren') playStartupVoice()
   // 子同意版本不匹配时先停用后台检查与保活，再进入原有启动流程。
   // 必须等待停用完成，否则原生能力可能在用户重新同意前就被初始化。
   await ensureSubConsents()
