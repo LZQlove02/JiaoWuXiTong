@@ -26,11 +26,11 @@
     <section v-if="items.length" class="card list stagger">
       <button v-for="item in items" :key="item.id" class="notice-row" @click="open(item.id)">
         <div class="notice-main">
-          <p class="notice-title">
-            <span v-if="item.pinned" class="pin">置顶</span>{{ item.title }}
-          </p>
-          <p class="tiny">
-            {{ item.date }}<template v-if="item.publisher"> · {{ item.publisher }}</template>
+          <p class="notice-title">{{ item.title }}</p>
+          <p class="tiny notice-meta">
+            <span v-if="item.pinned" class="pin">置顶</span>
+            {{ formatListDate(item.date)
+            }}<template v-if="item.publisher"> · {{ item.publisher }}</template>
           </p>
         </div>
         <AppIcon name="chevron-right" />
@@ -53,7 +53,7 @@ import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useAcademicStore } from '../stores/academic'
 import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
-import { formatDateTime } from '../utils/date'
+import { formatDateTime, formatListDate } from '../utils/date'
 import BackBar from '../components/BackBar.vue'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -122,19 +122,31 @@ onMounted(() => {
 
 .notice-title {
   font-size: var(--font-body-size);
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--text);
   margin-bottom: 4px;
 }
 
+.notice-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+
+/* 置顶标记移到元信息行：标题起点因此全部对齐，
+   标记本身改成中性描边小签，不再用红色抢走「重要通知」的注意力 */
 .pin {
-  display: inline-block;
-  margin-right: 6px;
-  padding: 1px 6px;
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
   border-radius: 4px;
-  font-size: 11px;
-  color: var(--danger);
-  background: rgba(192, 57, 43, 0.1);
+  border: 1px solid var(--border);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-secondary);
+  flex: none;
 }
 
 .error-tip {

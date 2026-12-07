@@ -26,6 +26,24 @@ export function sectionRange(start, end, sectionTimes = SECTION_TIMES) {
   return `${first.start}-${last.end}`
 }
 
+// 列表日期：同年只给「月-日」，跨年才补年份。
+// 原先通知列表是 2026-12-01、首页消息是 11-02 23:25、校历是 12 月 7 日，三种写法并存。
+export function formatListDate(value, reference = new Date()) {
+  const text = String(value || '').trim()
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!match) return text
+  const [, year, month, day] = match
+  return Number(year) === reference.getFullYear() ? `${month}-${day}` : `${year}-${month}-${day}`
+}
+
+// 消息时间：列表只给「月-日 时:分」，秒对浏览没有信息量。
+// 兼容带秒 / 不带秒 / T 分隔三种来源写法，解析不了就原样返回。
+export function formatShortTime(value) {
+  const text = String(value || '').trim()
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/)
+  return match ? `${match[2]}-${match[3]} ${match[4]}` : text
+}
+
 export function toDateOnly(value) {
   const d = new Date(value)
   d.setHours(0, 0, 0, 0)

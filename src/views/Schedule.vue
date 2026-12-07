@@ -81,6 +81,9 @@
             <span class="day-date">{{ dayDates[index] }}</span>
           </div>
 
+          <!-- 节次列按行渲染：不冻结。冻结列在 WebView（sticky + 横向滚动）里会把
+               课程块内的文字绘制到固定列之上，出现「文字从固定列透出来」的残影；
+               保持原结构可确保地点与课程名不被覆盖。 -->
           <template v-for="section in totalSections" :key="`t${section}`">
             <div class="time-cell" :style="{ gridRow: section + 1 }">
               <span class="section-num">{{ section }}</span>
@@ -123,7 +126,7 @@
               >{{ changeMarkLabel(changeMarkOf(item)) }}</span
             >
             <span class="block-name">{{ courseName(item.courseId) }}</span>
-            <span class="block-room">{{ item.room }}</span>
+            <span class="block-room">{{ roomText(item.room) }}</span>
           </button>
 
           <button
@@ -138,7 +141,7 @@
           >
             <span class="change-badge change-badge--cancel">停</span>
             <span class="block-name">{{ entry.courseName }}</span>
-            <span class="block-room">{{ entry.from.room }}</span>
+            <span class="block-room">{{ roomText(entry.from.room) }}</span>
           </button>
         </div>
       </div>
@@ -345,6 +348,16 @@ function courseName(courseId) {
 // 1-2 节 115px 高，4 行 + 单行教室刚好贴底；5 行会把课程名本身压缩变形。
 // 超出上限的部分由 CSS 省略号提示，完整名称在课程详情页。
 // 这里只是首帧初值，挂载后由 fitCourseNames() 按实际剩余空间精修。
+// 地点原文不丢字：多个地点（；/、分隔）各占一行，长串交给 CSS 自动断行。
+// 只做分隔与去空白，不改写任何地点内容。
+function roomText(value) {
+  const parts = String(value || '')
+    .split(/[；;、\n]+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  return parts.join('\n')
+}
+
 function nameLines(item) {
   const start = Number(item?.startSection) || 1
   const end = Number(item?.endSection) || start
@@ -359,47 +372,62 @@ let fitFrame = 0
 let fitRetryTimer = null
 
 // 按格子实际剩余空间决定课程名行数：系统字体放大后行高变大，固定行数会裁掉半行。
-// 优先级：课程名完整（含教室）→ 隐藏教室换一行 → 仍放不下才截断并显示省略号。
+// 优先级（2026-12-07 反转）：地点完整呈现 → 课程名吃剩余空间 → 名字放不下才省略。
+// ghost（停课占位）也参与同一套测量，避免多行地点在它上面溢出。
 // 决策逻辑在 utils/courseNameFit.js（纯函数，有单测），这里只负责测量 DOM。
 function fitCourseNames() {
   const grid = gridRef.value
   if (!grid) return
-  const blocks = [...grid.querySelectorAll('.course-block:not(.ghost)')]
+  const blocks = [...grid.querySelectorAll('.course-block')]
   if (!blocks.length) return
 
-  // 阶段 1（只写）：先解除截断、恢复教室，准备量自然高度
+  const paddingOf = (style) =>
+    (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0)
+
+  // 阶段 1（只写）：解除课程名截断、复位地点字号，准备量自然高度
   const items = []
   for (const block of blocks) {
     const name = block.querySelector('.block-name')
     if (!name) continue
-    block.classList.remove('compact')
+    block.classList.remove('room-tight', 'room-tiny', 'room-only')
     name.style.setProperty('--name-lines', '99')
-    items.push({ block, name })
+    items.push({ block, name, room: block.querySelector('.block-room') })
   }
-  // 阶段 2（只读）：一次性布局后读取每块所需的行数与可用高度
-  const metrics = items.map(({ block, name }) => {
+
+  // 阶段 2：地点优先——预算必须同时容纳「地点 + 课程名至少一行 + 间距」。
+  // 放不下时先把地点降到 9px / 8px；8px 仍放不下才隐藏课程名（完整名称在课程详情与长按浮层），
+  // 保证地点在任何情况下都不被裁切。
+  for (const item of items) {
+    const blockStyle = getComputedStyle(item.block)
+    const innerHeight = item.block.clientHeight - paddingOf(blockStyle)
+    const gap = parseFloat(blockStyle.rowGap || blockStyle.gap) || 0
+    const nameLine = parseFloat(getComputedStyle(item.name).lineHeight) || 0
+    const roomHeight = () => (item.room ? item.room.getBoundingClientRect().height : 0)
+    if (roomHeight() + gap + nameLine <= innerHeight) continue
+    item.block.classList.add('room-tight')
+    if (roomHeight() + gap + nameLine > innerHeight) item.block.classList.add('room-tiny')
+    if (roomHeight() + gap + nameLine > innerHeight) item.block.classList.add('room-only')
+  }
+
+  // 阶段 3（只读）：一次性布局后读取行高、可用高度与地点实际占位（可为多行）
+  const metrics = items.map(({ block, name, room }) => {
     const nameStyle = getComputedStyle(name)
     const lineHeight = parseFloat(nameStyle.lineHeight) || 0
     const blockStyle = getComputedStyle(block)
-    const padding =
-      (parseFloat(blockStyle.paddingTop) || 0) + (parseFloat(blockStyle.paddingBottom) || 0)
-    const room = block.querySelector('.block-room')
     const gap = parseFloat(blockStyle.rowGap || blockStyle.gap) || 0
-    const roomHeight = room ? room.getBoundingClientRect().height + gap : 0
     return {
       block,
       name,
       lineHeight,
-      innerHeight: block.clientHeight - padding,
-      roomHeight,
+      innerHeight: block.clientHeight - paddingOf(blockStyle),
+      roomHeight: room ? room.getBoundingClientRect().height + gap : 0,
       naturalLines: lineHeight > 0 ? Math.ceil(name.scrollHeight / lineHeight) : 1
     }
   })
-  // 阶段 3（只写）：按决策结果落回样式
+
+  // 阶段 4（只写）：课程名只吃「整格高度 − 地点高度」，按整行落回
   for (const item of metrics) {
-    const fit = decideNameFit(item)
-    if (fit.compact) item.block.classList.add('compact')
-    item.name.style.setProperty('--name-lines', String(fit.lines))
+    item.name.style.setProperty('--name-lines', String(decideNameFit(item).lines))
   }
 }
 
@@ -528,8 +556,11 @@ onMounted(async () => {
   if (!schedule.value) await academic.loadSchedule(currentTerm.value)
 })
 
-// 换周/课表刷新/节次数变化都会重排格子，重新量一次课程名可用行数
+// 换周/课表刷新/节次数变化都会重排格子，重新量一次课程名可用行数。
+// immediate 必须开：课表已在缓存时首次进入不会触发数据变化，
+// 没有首帧重算就只剩模板里的默认行数，地点换行后可能超出格子。
 watch([visibleSessions, selectedWeek, totalSections], () => nextTick().then(scheduleFit), {
+  immediate: true,
   flush: 'post'
 })
 
@@ -626,9 +657,9 @@ onUnmounted(() => {
 
 .timetable {
   display: grid;
-  grid-template-columns: 40px repeat(7, 72px);
+  grid-template-columns: 40px repeat(7, 68px);
   gap: 3px;
-  min-width: 564px;
+  min-width: 540px;
   position: relative;
 }
 
@@ -646,9 +677,11 @@ onUnmounted(() => {
   border-radius: 8px;
 }
 
+/* 今天：浅品牌底 + 品牌描边 + 日期加粗，不再只靠一块淡色底 */
 .day-head.is-today {
   background: var(--brand-soft);
   color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand-ring);
 }
 
 .day-name {
@@ -659,10 +692,24 @@ onUnmounted(() => {
 .day-date {
   font-size: 10px;
   color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .day-head.is-today .day-date {
   color: var(--brand);
+  font-weight: 600;
+}
+
+/* 彩蛋深色：朱红底压朱红字只有约 4.1:1，改用中性前景 + 金色描边表达「今天」 */
+[data-skin='senren'][data-theme='dark'] .day-head.is-today {
+  background: var(--senren-gold-soft);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--senren-gold-line);
+}
+
+[data-skin='senren'][data-theme='dark'] .day-head.is-today .day-date {
+  color: var(--senren-gold);
 }
 
 .time-cell {
@@ -677,13 +724,13 @@ onUnmounted(() => {
 }
 
 .section-num {
-  font-size: 12px;
+  font-size: var(--font-footnote-size);
   font-weight: 600;
   color: var(--text-secondary);
 }
 
 .section-time {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
 }
@@ -724,29 +771,49 @@ onUnmounted(() => {
 }
 
 .block-name {
-  font-size: 11px;
-  line-height: 1.25;
+  font-size: 12px;
+  line-height: 1.28;
   font-weight: 600;
-  /* 课程名可能长达 20 字，系统字体调到 1.5 倍后 1-2 节的格子放不下：
-     不设上限会被 overflow:hidden 硬裁成半行，用户看不出还有内容。
-     按节次跨度限制行数并显示省略号，完整名称走课程详情页。 */
+  /* 课程名吃掉「整格高度 − 地点高度」的剩余部分：
+     可收缩，放不下时由 JS 给出整行上限并显示省略号，完整名称在课程详情页。 */
+  flex: 0 1 auto;
+  min-height: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--name-lines, 3);
   overflow: hidden;
   overflow-wrap: anywhere;
+  /* 均衡换行：窄格里 6 字课名不再被挤成「5 字 + 1 字」的孤字行；
+     不支持的 WebView 会忽略该属性，退回普通换行。 */
+  text-wrap: balance;
 }
 
+/* 地点必须完整：允许换行、不做省略；多地点由 roomText() 用换行分隔，
+   长串用 anywhere 断行。格子实在放不下时降字号（.room-tight / .room-tiny），
+   任何情况下都不裁切、不隐藏。 */
 .block-room {
-  font-size: 9px;
-  /* 教室是次要信息：单行省略，保证课程名优先占用高度 */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex: none;
+  font-size: var(--room-size, 10px);
+  line-height: 1.3;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  opacity: 0.94;
 }
 
-/* 极端场景（超大字体 + 超长课程名）：隐藏教室，把整格高度让给课程名 */
-.course-block.compact .block-room {
+.course-block.room-tight .block-room {
+  --room-size: 9px;
+  line-height: 1.22;
+}
+
+.course-block.room-tiny .block-room {
+  --room-size: 8px;
+  line-height: 1.2;
+}
+
+/* 极端场景（8px 地点 + 一行课名仍超格）：让课程名彻底让位，保证地点完整；
+   完整课程名仍可通过长按浮层与课程详情查看。 */
+.course-block.room-only .block-name {
   display: none;
 }
 

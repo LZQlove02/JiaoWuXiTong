@@ -5,7 +5,7 @@
     <h2 class="section-title">课表变更提醒</h2>
     <section class="card settings">
       <div class="setting-row">
-        <span class="setting-left"><AppIcon name="notice" />课表变更提醒</span>
+        <span class="setting-left"><AppIcon name="calendar-alert" />课表变更提醒</span>
         <button
           class="switch"
           :class="{ 'is-on': changes.enabled }"
@@ -25,7 +25,10 @@
       </p>
       <button class="setting-row" @click="openNotificationSettings">
         <span class="setting-left">通知权限</span>
-        <span class="tiny">{{ changes.notificationsEnabled ? '已开启' : '系统已关闭' }}</span>
+        <span class="setting-right">
+          <span class="tiny">{{ changes.notificationsEnabled ? '已开启' : '系统已关闭' }}</span>
+          <AppIcon name="chevron-right" />
+        </span>
       </button>
       <router-link class="setting-row" to="/changes">
         <span class="setting-left">查看变更记录</span>
@@ -36,7 +39,7 @@
     <h2 class="section-title">成绩提醒</h2>
     <section class="card settings">
       <div class="setting-row">
-        <span class="setting-left"><AppIcon name="book" />成绩发布提醒</span>
+        <span class="setting-left"><AppIcon name="chart" />成绩发布提醒</span>
         <button
           class="switch"
           :class="{ 'is-on': gradeAlert.enabled }"
@@ -290,6 +293,13 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.setting-right {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .settings {
   padding: 4px 16px;
 }
@@ -318,11 +328,13 @@ onMounted(() => {
 }
 
 .setting-note {
-  padding: 0 0 12px;
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-tertiary);
+  margin: 8px 0 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--card-muted);
+  font-size: var(--font-footnote-size);
+  line-height: 1.7;
+  color: var(--text-secondary);
 }
 
 .time-row {
@@ -388,7 +400,8 @@ onMounted(() => {
   width: 46px;
   height: 26px;
   border-radius: 13px;
-  background: var(--card-muted);
+  background: var(--switch-off);
+  box-shadow: inset 0 0 0 1px rgba(16, 24, 40, 0.08);
   transition: background var(--dur-base) var(--ease-standard);
 }
 

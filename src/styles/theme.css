@@ -93,6 +93,28 @@
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --ease-pop: cubic-bezier(0.34, 1.36, 0.64, 1);
 
+  /* 控件与分隔：控件最小可点高度、关闭态开关、细分隔线 */
+  --control-h: 44px;
+  --switch-off: #cfd6de;
+  --hairline: rgba(16, 24, 40, 0.07);
+
+  /* 六色强调环：快捷入口与默认皮肤课程块共用同一套色相，
+     在 #fff 上白字/图形对比均 ≥5:1（2026-12-07 复核） */
+  --accent-1: #1b5faa;
+  --accent-2: #2c7a50;
+  --accent-3: #8f5a0a;
+  --accent-4: #6b4a9e;
+  --accent-5: #b24e1c;
+  --accent-6: #157a6f;
+
+  /* 快捷入口图标色：深色下换成提亮档，保证图形对比 ≥3:1 */
+  --entry-notice: var(--accent-1);
+  --entry-evaluate: var(--accent-4);
+  --entry-calendar: var(--accent-6);
+  --entry-message: var(--accent-2);
+  --entry-select: var(--accent-3);
+  --entry-guide: var(--accent-5);
+
   /* 层级：沿用现有运行时顺序，底部面板高于提示条 */
   --z-tab: 20;
   --z-sheet: 100;
@@ -124,6 +146,14 @@
   --danger-fill: #a63a2e;
   --warning: #fbbf24;
   --warning-soft: rgba(251, 191, 36, 0.12);
+  --switch-off: #46505c;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --entry-notice: #7fb2ea;
+  --entry-evaluate: #b49ce4;
+  --entry-calendar: #5fc0b0;
+  --entry-message: #7fc89c;
+  --entry-select: #d8a961;
+  --entry-guide: #e09579;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.24);
   --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
   --shadow-3: 0 16px 44px rgba(0, 0, 0, 0.55);

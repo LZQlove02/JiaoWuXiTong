@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { COURSE_COLORS } from '../src/api/zf'
 import { readableTextColor } from '../src/utils/color'
+
+const themeCss = readFileSync('src/styles/theme.css', 'utf8')
 
 describe('readableTextColor', () => {
   it('深色背景保持白字', () => {
@@ -13,6 +16,15 @@ describe('readableTextColor', () => {
   it('课表调色板所有颜色都使用白字，避免块内文字黑白混用', () => {
     for (const color of COURSE_COLORS) {
       expect(readableTextColor(color), color).toBe('#FFFFFF')
+    }
+  })
+
+  it('快捷入口令牌 --accent-1…6 与课表调色板保持同一组色值', () => {
+    for (const [index, color] of COURSE_COLORS.entries()) {
+      const name = `--accent-${index + 1}`
+      const match = themeCss.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`))
+      expect(match, name).not.toBeNull()
+      expect(match[1].toLowerCase(), name).toBe(color.toLowerCase())
     }
   })
 

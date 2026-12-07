@@ -4,9 +4,9 @@
       <div class="avatar">{{ avatarText }}</div>
       <div class="user-main">
         <p class="user-name">{{ auth.user?.name }}</p>
-        <p class="tiny">{{ auth.user?.id }} · {{ auth.user?.className }}</p>
-        <p v-if="auth.user?.major" class="tiny">{{ auth.user.major }}</p>
-        <p v-if="auth.user?.college" class="tiny">{{ auth.user.college }}</p>
+        <p class="user-meta">{{ auth.user?.id }}</p>
+        <p v-if="auth.user?.className" class="user-class">{{ auth.user.className }}</p>
+        <p v-for="(line, index) in extraMeta" :key="index" class="user-meta">{{ line }}</p>
       </div>
     </section>
 
@@ -23,7 +23,7 @@
       </router-link>
       <router-link class="setting-row" to="/settings/account">
         <span class="setting-left">
-          <span class="setting-icon"><AppIcon name="logout" /></span>
+          <span class="setting-icon"><AppIcon name="device" /></span>
           <span class="setting-text">
             <span class="setting-title">账号与设备</span>
             <span class="tiny">登录会话与桌面组件</span>
@@ -77,6 +77,15 @@ const confirmOpen = ref(false)
 
 const avatarText = computed(() => (auth.user?.name || '我').slice(-1))
 
+// 专业/学院经常已经包含在班级名里（如「2025计算机应用技术2班」），
+// 重复展示只会让信息块变成三行同款小字；这里只补充班级名里没有的字段。
+const extraMeta = computed(() => {
+  const className = auth.user?.className || ''
+  return [auth.user?.major, auth.user?.college].filter(
+    (value) => value && !className.includes(value)
+  )
+})
+
 function onLogout() {
   confirmOpen.value = true
 }
@@ -97,16 +106,17 @@ async function doLogout() {
 }
 
 .avatar {
-  width: 56px;
-  height: 56px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: inset 0 0 0 1px var(--brand-ring);
 }
 
 .user-main {
@@ -115,9 +125,26 @@ async function doLogout() {
 }
 
 .user-name {
-  font-size: 18px;
+  font-size: 19px;
+  line-height: 26px;
   font-weight: 600;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
+}
+
+/* 学号独立一行：等宽数字 + 字距，避免和班级名挤在一起换行断在词中间 */
+.user-meta {
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-footnote-line);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.user-class {
+  margin-top: 2px;
+  font-size: var(--font-caption-size);
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 /* 设置入口单独一张卡，与用户卡留出层级间距 */

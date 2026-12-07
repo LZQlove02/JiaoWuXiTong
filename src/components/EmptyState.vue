@@ -1,5 +1,5 @@
 <template>
-  <div class="empty">
+  <div class="empty" :class="{ 'empty--compact': compact }">
     <AppIcon :name="icon" />
     <p class="empty-title">{{ title }}</p>
     <p v-if="description" class="empty-desc">{{ description }}</p>
@@ -16,7 +16,9 @@ defineProps({
   icon: { type: String, default: 'info' },
   title: { type: String, default: '暂无数据' },
   description: { type: String, default: '' },
-  actionLabel: { type: String, default: '' }
+  actionLabel: { type: String, default: '' },
+  /* 首页首屏等「空态只占一条卡位」的场景用紧凑版，避免空态吃掉首屏 */
+  compact: { type: Boolean, default: false }
 })
 
 defineEmits(['action'])
@@ -45,6 +47,20 @@ defineEmits(['action'])
   font-size: var(--font-footnote-size);
   line-height: 1.7;
   text-align: center;
+}
+
+/* 紧凑空态：卡片内留白收到 28px，图标略缩小，整体高度约 132px */
+.empty--compact {
+  gap: var(--space-1);
+  padding: 28px var(--space-4);
+}
+
+.empty--compact :deep(.icon) {
+  transform: scale(0.86);
+}
+
+.empty--compact .empty-desc {
+  line-height: 1.6;
 }
 
 .empty-action {

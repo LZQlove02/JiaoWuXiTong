@@ -361,17 +361,26 @@ onBeforeUnmount(() => {
   color: var(--text);
 }
 
+/* 说明块用「注」的形态（淡底 + 圆角），与可操作设置行的细线节奏分开 */
 .setting-note {
-  padding: 12px 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-tertiary);
+  margin: 8px 0 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--card-muted);
+  font-size: var(--font-footnote-size);
+  line-height: 1.7;
+  color: var(--text-secondary);
 }
 
-/* 上次/下次保活时间：比说明文字更「实时」，用次要前景色区分 */
+/* 上次/下次保活时间是状态读数，不是说明文字：回到无底色的小号等宽数字 */
 .setting-note--status {
-  padding-top: 0;
-  color: var(--text-secondary);
+  margin: 2px 0 8px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: var(--font-footnote-size);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
 }
 
 .switch {
@@ -380,7 +389,8 @@ onBeforeUnmount(() => {
   width: 46px;
   height: 26px;
   border-radius: 13px;
-  background: var(--card-muted);
+  background: var(--switch-off);
+  box-shadow: inset 0 0 0 1px rgba(16, 24, 40, 0.08);
   transition: background var(--dur-base) var(--ease-standard);
 }
 
@@ -406,10 +416,12 @@ onBeforeUnmount(() => {
 
 .widget-style {
   flex: none;
-  padding: 6px 10px;
-  border-radius: 8px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
   background: var(--brand-soft);
   color: var(--brand);
+  font-weight: var(--weight-medium);
   font-size: 12px;
 }
 
@@ -433,13 +445,17 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
+/* 两个芯片必须一眼分得清：左边是「取色」（胶囊 + 描边 + 色点），
+   右边是「样式状态」（圆角方块 + 品牌淡底），形状不同、语义不同 */
 .widget-color {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--card-muted);
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border);
   color: var(--text-secondary);
   font-size: 12px;
 }

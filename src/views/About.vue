@@ -72,33 +72,39 @@ onBeforeUnmount(() => {
 <style scoped>
 .brand {
   text-align: center;
-  padding: 18px 0 24px;
+  padding: 28px 0 28px;
 }
 
 .logo {
-  width: 72px;
-  height: 72px;
-  margin: 0 auto 12px;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 14px;
   border-radius: 20px;
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-2);
   display: block;
 }
 
 .app-name {
-  font-size: 20px;
-  line-height: 28px;
+  font-size: 22px;
+  line-height: 30px;
   font-weight: var(--weight-semibold);
+  letter-spacing: 0.5px;
 }
 
+/* 版本号做成胶囊标签：既是一枚可点的彩蛋开关，也不像正文小字 */
 .app-version {
   min-height: 40px;
-  margin-top: 4px;
-  padding: 8px 12px;
+  margin-top: 8px;
+  padding: 7px 14px;
   border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
+  border-radius: var(--radius-full);
+  background: var(--card-muted);
+  box-shadow: inset 0 0 0 1px var(--hairline);
   font: inherit;
   font-size: var(--font-caption-size);
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 
@@ -129,9 +135,10 @@ onBeforeUnmount(() => {
 }
 
 .app-sub {
-  margin-top: 4px;
-  font-size: var(--font-footnote-size);
-  line-height: var(--font-footnote-line);
+  margin-top: 10px;
+  font-size: var(--font-caption-size);
+  line-height: var(--font-caption-line);
   color: var(--text-tertiary);
+  letter-spacing: 0.02em;
 }
 </style>

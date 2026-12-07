@@ -24,12 +24,19 @@ function goBack() {
 </script>
 
 <style scoped>
+/* 吸顶导航：长列表（如 34 条消息、20 条通知）滚下去后仍能返回，
+   不再需要滑回顶部找返回键。底色用页面底色，滚动内容从它下方通过。 */
 .back-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   height: 48px;
   margin: 0 -16px 8px;
   padding: 0 4px;
+  background: var(--bg);
+  box-shadow: 0 1px 0 var(--hairline);
 }
 
 .back-bar::after {

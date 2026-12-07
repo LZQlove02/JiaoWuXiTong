@@ -298,7 +298,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   max-width: 62vw;
-  min-height: 40px;
+  min-height: var(--control-h);
   padding: 7px 12px;
   border-radius: var(--radius-full);
   border: 1px solid var(--border);
@@ -344,10 +344,11 @@ onUnmounted(() => {
 }
 
 .stat-value {
-  font-size: var(--font-h1-size);
-  line-height: 26px;
+  font-size: 24px;
+  line-height: 30px;
   font-weight: var(--weight-bold);
   color: var(--brand);
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -371,8 +372,10 @@ onUnmounted(() => {
 }
 
 .section-head h2 {
-  font-size: 15px;
+  font-size: var(--font-caption-size);
+  line-height: var(--font-caption-line);
   font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--text-secondary);
 }
 
@@ -422,11 +425,14 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
+/* 分数不再一律用成功绿：60 分和 95 分同色等于没有信号。
+   及格回到正文前景色，只有不及格才用危险色，颜色重新获得信息量。 */
 .grade-score {
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.1;
-  color: var(--success);
+  color: var(--text);
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 

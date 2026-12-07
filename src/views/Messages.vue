@@ -63,7 +63,7 @@
           >
             <div class="msg-main">
               <p class="msg-title">{{ msg.title }}</p>
-              <p class="tiny">{{ msg.time }}</p>
+              <p class="tiny msg-time">{{ formatShortTime(msg.time) }}</p>
             </div>
             <AppIcon name="chevron-right" class="chev" :class="{ open: expandedId === msg.id }" />
           </button>
@@ -96,7 +96,7 @@ import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
 import { useAcademicStore } from '../stores/academic'
 import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
-import { formatDateTime } from '../utils/date'
+import { formatDateTime, formatShortTime } from '../utils/date'
 import BackBar from '../components/BackBar.vue'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -190,7 +190,7 @@ onMounted(reload)
   position: relative;
   z-index: 1;
   flex: 1;
-  min-height: 38px;
+  min-height: var(--control-h);
   padding: 9px 0;
   border-radius: 9px;
   background: transparent;
@@ -207,8 +207,10 @@ onMounted(reload)
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
   background: var(--card-muted);
   box-shadow: none;
 }
@@ -219,8 +221,9 @@ onMounted(reload)
 }
 
 .read-only-text {
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-footnote-line);
+  color: var(--text-tertiary);
 }
 
 .section-head {
@@ -231,9 +234,11 @@ onMounted(reload)
 }
 
 .section-head h2 {
-  font-size: 15px;
+  font-size: var(--font-caption-size);
+  line-height: var(--font-caption-line);
   font-weight: 600;
-  color: var(--text-secondary);
+  letter-spacing: 0.08em;
+  color: var(--text-tertiary);
 }
 
 .list {
@@ -271,7 +276,7 @@ onMounted(reload)
 }
 
 .msg-title {
-  font-size: var(--font-body-sm-size);
+  font-size: var(--font-body-size);
   line-height: 1.55;
   color: var(--text);
   display: -webkit-box;
@@ -302,6 +307,11 @@ onMounted(reload)
 .msg-expand-inner {
   min-height: 0;
   overflow: hidden;
+}
+
+.msg-time {
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
 }
 
 .msg-content {

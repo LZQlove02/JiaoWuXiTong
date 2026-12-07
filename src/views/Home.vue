@@ -156,6 +156,7 @@
       </div>
       <EmptyState
         v-else-if="!hasSchedule"
+        compact
         icon="calendar"
         :title="errors.schedule ? '课表加载失败' : '课表暂无课程'"
         :description="errors.schedule || '课表同步后会显示在这里。'"
@@ -164,6 +165,7 @@
       />
       <EmptyState
         v-else
+        compact
         icon="calendar"
         title="今天没有课"
         description="好好休息，或者去图书馆看看。"
@@ -227,7 +229,7 @@
             @click="openMessage(msg.id)"
           >
             <span class="notice-title message-title">{{ msg.title }}</span>
-            <span class="tiny">{{ shortTime(msg.time) }}</span>
+            <span class="tiny">{{ formatShortTime(msg.time) }}</span>
           </button>
         </div>
         <p v-if="!latestMessages.length && !messagesError" class="tiny notice-empty">
@@ -264,7 +266,7 @@
             @click="go(`/notices/${notice.id}`)"
           >
             <span class="notice-title">{{ notice.title }}</span>
-            <span class="tiny">{{ notice.date }}</span>
+            <span class="tiny">{{ formatListDate(notice.date) }}</span>
           </button>
         </div>
         <p v-if="!latestNotices.length && !noticesError" class="tiny notice-empty">暂无通知</p>
@@ -302,6 +304,8 @@ import { SENREN_CHARACTERS } from '../senren/characters'
 import {
   formatDate,
   formatDateTime,
+  formatListDate,
+  formatShortTime,
   getWeekNumber,
   getWeekday,
   greeting,
@@ -406,7 +410,7 @@ const baseEntries = [
     desc: '教务公告',
     icon: 'notice',
     senrenIcon: 'entry-furin',
-    color: '#1B5FAA',
+    color: 'var(--entry-notice)',
     senrenColor: '#2e4a6b',
     senrenColorDark: '#8fb3d9'
   },
@@ -416,7 +420,7 @@ const baseEntries = [
     desc: '教务消息',
     icon: 'message',
     senrenIcon: 'entry-letter',
-    color: '#0E7490',
+    color: 'var(--entry-message)',
     senrenColor: '#2f6f6b',
     senrenColorDark: '#6fb8b2'
   },
@@ -426,7 +430,7 @@ const baseEntries = [
     desc: '课程选择',
     icon: 'select',
     senrenIcon: 'entry-book',
-    color: '#B7791F',
+    color: 'var(--entry-select)',
     senrenColor: '#b8912f',
     senrenColorDark: '#e5c15a'
   },
@@ -436,7 +440,7 @@ const baseEntries = [
     desc: '教学评价',
     icon: 'evaluate',
     senrenIcon: 'entry-sakura',
-    color: '#8E44AD',
+    color: 'var(--entry-evaluate)',
     senrenColor: '#7468a8',
     senrenColorDark: '#a99be0'
   },
@@ -446,7 +450,7 @@ const baseEntries = [
     desc: '学期安排',
     icon: 'calendar',
     senrenIcon: 'entry-techo',
-    color: '#0E7490',
+    color: 'var(--entry-calendar)',
     senrenColor: '#5f7f53',
     senrenColorDark: '#8fb08a'
   },
@@ -456,7 +460,7 @@ const baseEntries = [
     desc: '流程说明',
     icon: 'guide',
     senrenIcon: 'entry-fan',
-    color: '#2E8B57',
+    color: 'var(--entry-guide)',
     senrenColor: '#7a4b63',
     senrenColorDark: '#c98aa8'
   }
@@ -651,14 +655,22 @@ function goEntry(entry) {
   go(entry.path)
 }
 
-// 键盘/读屏替代方案：Alt + 方向键调整快捷入口顺序（三列布局，上下移动三位）
+// 键盘/读屏替代方案：Alt + 方向键调整快捷入口顺序。
+// 列数按实际布局读取（手机 3 列、宽屏 6 列），否则宽屏下上下移动会错位。
+function entryColumns() {
+  const grid = document.querySelector('.grid')
+  const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0
+  return columns > 0 ? columns : 3
+}
+
 function onEntryKeydown(event, entry) {
   if (!event.altKey) return
+  const columns = entryColumns()
   const step = {
     ArrowLeft: -1,
     ArrowRight: 1,
-    ArrowUp: -3,
-    ArrowDown: 3
+    ArrowUp: -columns,
+    ArrowDown: columns
   }[event.key]
   if (!step) return
   const list = orderedEntries.value.map((item) => item.path)
@@ -740,11 +752,6 @@ function go(path) {
 
 function openMessage(id) {
   router.push({ path: '/messages', query: { id } })
-}
-
-function shortTime(value) {
-  const text = String(value || '')
-  return text.length >= 16 ? text.slice(5, 16) : text
 }
 
 function retrySchedule() {
@@ -909,12 +916,34 @@ onUnmounted(() => {
   margin-bottom: 16px;
 }
 
-/* 学期与日期分行排版：避免日期（12 月 5 日）在窄屏被拆成两行 */
+/* 学期与日期分行排版：避免日期（12 月 5 日）在窄屏被拆成两行。
+   两行不再同字号同颜色：学期是「上下文」，日期+周次是「此刻」。 */
+/* 系统字体放大到 150% 时不再截断：宁可折两行，也要把「第几周」读完 */
 .header-term,
 .header-date {
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.header-term {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.header-term {
+  font-size: var(--font-caption-size);
+  line-height: var(--font-caption-line);
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+
+.header-date {
+  font-size: var(--font-footnote-size);
+  line-height: var(--font-footnote-line);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
 }
 
 .greeting-line.is-interactive {
@@ -934,19 +963,20 @@ onUnmounted(() => {
 
 [data-skin='senren'] .senren-hero .term-line {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 2px 6px;
   margin-top: 4px;
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 1.45;
 }
 
+/* 学期名不再被「第 N 周」挤成只剩年份：给足基础宽度，必要时换到第二行 */
 [data-skin='senren'] .senren-hero .term-label {
-  flex: 1 1 auto;
+  flex: 1 1 96px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 [data-skin='senren'] .senren-hero .term-week {
@@ -1072,11 +1102,11 @@ onUnmounted(() => {
 
 .senren-character {
   position: absolute;
-  right: 2px;
+  right: 12px;
   bottom: 0;
   z-index: 2;
-  width: 150px;
-  height: 220px;
+  width: 146px;
+  height: 214px;
   object-fit: cover;
   object-position: top center;
   filter: drop-shadow(0 8px 14px rgba(20, 12, 8, 0.24));
@@ -1091,8 +1121,8 @@ onUnmounted(() => {
 
 .senren-ciallo {
   position: absolute;
-  left: 62px;
-  bottom: 10px;
+  left: 68px;
+  bottom: 16px;
   z-index: 3;
   padding: 4px 8px;
   border: 1px solid var(--brand);
@@ -1211,8 +1241,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 46px;
-  margin: 0 4px 8px;
+  height: 34px;
+  margin: 0 4px 6px;
   padding: 0 8px;
 }
 
@@ -1246,13 +1276,13 @@ onUnmounted(() => {
 .senren-lantern {
   position: relative;
   z-index: 1;
-  width: 20px;
-  height: 26px;
+  width: 16px;
+  height: 21px;
   border-top: 2px solid var(--senren-gold);
   border-bottom: 2px solid var(--senren-gold);
-  border-radius: 9px / 6px;
+  border-radius: 8px / 5px;
   background: var(--brand);
-  box-shadow: 0 0 12px var(--brand-soft);
+  box-shadow: 0 0 8px var(--brand-soft);
   transform-origin: top center;
   animation: senren-lantern-sway 4.6s ease-in-out infinite;
 }
@@ -1392,8 +1422,34 @@ onUnmounted(() => {
   color: var(--brand);
 }
 
+/* 今日课程是首页主卡：品牌色细描边 + 标题前 3px 色条，
+   让「今天上什么课」在 6 个区块里第一眼被看见，其余卡片回到中性白。 */
 .today-card {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  border-color: var(--brand-200);
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.05),
+    0 6px 18px var(--brand-soft);
+}
+
+.today-card .card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.today-card .card-title::before {
+  content: '';
+  flex: none;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--brand);
+}
+
+[data-theme='dark'] .today-card {
+  border-color: var(--brand-ring);
+  box-shadow: var(--shadow);
 }
 
 .today-list {
@@ -1418,7 +1474,12 @@ onUnmounted(() => {
 
 .course-time {
   flex: none;
-  width: 88px;
+  /* 时间不折行、宽度随内容走：大字体下「08:20-11:30」不会断成两截，
+     代价是课程名列变窄，可接受（课名本来就会换行） */
+  width: auto;
+  min-width: 88px;
+  padding-right: 10px;
+  white-space: nowrap;
   font-size: 12px;
   color: var(--brand);
   font-variant-numeric: tabular-nums;
@@ -1457,6 +1518,17 @@ onUnmounted(() => {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* 宽屏（平板、横屏、桌面预览）：六个入口排成一行，避免 3 列被拉成 220px 宽的空块 */
+@media (min-width: 600px) {
+  .grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .entry {
+    padding: 12px 10px;
+  }
 }
 
 .grid--dragging {
@@ -1573,8 +1645,9 @@ onUnmounted(() => {
 }
 
 .notice-title {
-  font-size: 14px;
+  font-size: var(--font-body-size);
   line-height: 1.45;
+  color: var(--text);
 }
 
 .message-title {

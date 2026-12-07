@@ -72,20 +72,20 @@
         </span>
       </router-link>
       <router-link class="setting-row" to="/licenses">
-        <span class="setting-left"><AppIcon name="info" />开源许可</span>
+        <span class="setting-left"><AppIcon name="copyright" />开源许可</span>
         <AppIcon name="chevron-right" />
       </router-link>
       <button class="setting-row" @click="openDisclaimer">
-        <span class="setting-left"><AppIcon name="notice" />免责声明</span>
+        <span class="setting-left"><AppIcon name="doc" />免责声明</span>
         <span class="tiny">v{{ disclaimerVersion }}</span>
       </button>
       <button class="setting-row" @click="askClearData">
-        <span class="setting-left"><AppIcon name="trash" />清除本机个人数据</span>
-        <AppIcon name="chevron-right" />
+        <span class="setting-left"><AppIcon name="eraser" />清除本机个人数据</span>
+        <span class="row-action">清除</span>
       </button>
       <button class="setting-row" @click="askWithdrawPrivacy">
-        <span class="setting-left"><AppIcon name="shield" />撤回隐私同意</span>
-        <AppIcon name="chevron-right" />
+        <span class="setting-left"><AppIcon name="undo" />撤回隐私同意</span>
+        <span class="row-action">撤回</span>
       </button>
       <p class="setting-note">
         清除本机个人数据会退出登录并删除本机缓存；撤回隐私同意还会停止处理，下次启动需重新阅读并同意。
@@ -95,12 +95,12 @@
     <h2 class="section-title">通用与帮助</h2>
     <section class="card settings">
       <div class="setting-row">
-        <span class="setting-left"><AppIcon name="info" />本地缓存</span>
+        <span class="setting-left"><AppIcon name="storage" />本地缓存</span>
         <span class="tiny">{{ storageLabel }}</span>
       </div>
       <button class="setting-row" @click="clearCache">
         <span class="setting-left"><AppIcon name="trash" />清除缓存</span>
-        <AppIcon name="chevron-right" />
+        <span class="row-action">清除</span>
       </button>
       <button class="setting-row" :disabled="update.checking" @click="checkUpdate">
         <span class="setting-left"><AppIcon name="refresh" />检查更新</span>
@@ -335,10 +335,12 @@ onMounted(async () => {
 
 .theme-btn {
   flex: 1;
-  min-height: 40px;
-  padding: 10px 0;
+  min-height: var(--control-h);
+  padding: 10px 6px;
   border-radius: 10px;
+  line-height: 1.35;
   background: var(--card-muted);
+  box-shadow: inset 0 0 0 1px var(--hairline);
   color: var(--text-secondary);
   font-size: var(--font-body-sm-size);
   transition:
@@ -348,6 +350,7 @@ onMounted(async () => {
 
 .theme-btn.is-active {
   background: var(--brand-soft);
+  box-shadow: inset 0 0 0 1px var(--brand-ring);
   color: var(--brand);
   font-weight: var(--weight-semibold);
 }
@@ -384,10 +387,12 @@ onMounted(async () => {
 
 .skin-btn {
   flex: 1;
-  min-height: 40px;
-  padding: 9px 0;
+  min-height: var(--control-h);
+  padding: 9px 6px;
   border-radius: 10px;
+  line-height: 1.35;
   background: var(--card-muted);
+  box-shadow: inset 0 0 0 1px var(--hairline);
   color: var(--text-secondary);
   font-size: var(--font-caption-size);
   transition:
@@ -397,6 +402,7 @@ onMounted(async () => {
 
 .skin-btn.is-active {
   background: var(--brand-soft);
+  box-shadow: inset 0 0 0 1px var(--brand-ring);
   color: var(--brand);
   font-weight: var(--weight-semibold);
 }
@@ -405,20 +411,25 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
+  min-height: var(--control-h);
   color: var(--text-secondary);
   font-size: 13px;
 }
 
 .skin-sound input {
+  width: 18px;
+  height: 18px;
   accent-color: var(--brand);
 }
 
+/* 说明文字与控件用细线分隔：读作「注解」，而不是长在控件上的正文 */
 .skin-note {
-  margin-top: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
   color: var(--text-tertiary);
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: var(--font-footnote-size);
+  line-height: 1.7;
 }
 
 .settings {
@@ -455,6 +466,17 @@ onMounted(async () => {
   color: var(--text);
 }
 
+/* 就地执行的破坏性操作：用文字动作代替「>」，避免被误读成跳转 */
+.row-action {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--font-footnote-size);
+  font-weight: var(--weight-medium);
+}
+
 .setting-right {
   flex: none;
   display: inline-flex;
@@ -462,12 +484,21 @@ onMounted(async () => {
   gap: 4px;
 }
 
+/* 说明块用「注」的形态：淡底 + 圆角，与设置行的细线节奏分离，
+   让用户一眼分清「可操作的行」和「解释文字」 */
 .setting-note {
-  padding: 0 0 12px;
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-tertiary);
+  margin: 8px 0 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--card-muted);
+  font-size: var(--font-footnote-size);
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+
+.setting-right .tiny {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 
 .toast {

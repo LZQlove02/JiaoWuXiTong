@@ -24,6 +24,9 @@
           @error="imageError = true"
         />
         <p v-if="imageError" class="img-error">图片加载失败，请联网后重试</p>
+        <span v-if="imageSrc && !imageError" class="zoom-hint">
+          <AppIcon name="expand" />放大查看
+        </span>
       </div>
 
       <p class="tiny center">点击图片可放大查看</p>
@@ -50,6 +53,7 @@ import { Capacitor } from '@capacitor/core'
 import { usePublicCalendar } from '../composables/usePublicContent'
 import { fileExists } from '../api/nativeHttp'
 import { useUiStore } from '../stores/ui'
+import AppIcon from '../components/AppIcon.vue'
 import BackBar from '../components/BackBar.vue'
 import LoadState from '../components/LoadState.vue'
 
@@ -123,6 +127,23 @@ onMounted(() => {
 
 .img-box:active {
   transform: scale(0.995);
+}
+
+/* 缩略图上的「放大查看」角标：让「这张图可以点开」在点之前就成立 */
+.zoom-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: rgba(10, 12, 16, 0.58);
+  color: #fff;
+  font-size: var(--font-micro-size);
+  line-height: 1.5;
+  pointer-events: none;
 }
 
 .img-box img {

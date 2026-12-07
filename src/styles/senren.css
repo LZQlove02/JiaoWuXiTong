@@ -3,6 +3,9 @@
 :root[data-skin='senren'] {
   --brand: #a63a2e;
   --brand-soft: rgba(166, 58, 46, 0.1);
+  /* 品牌描边跟随朱红/金色系，避免沿用默认皮肤的蓝色环 */
+  --brand-ring: rgba(184, 145, 47, 0.32);
+  --brand-200: #e2cf9e;
   --bg: #f7f1e3;
   --card: #fffdf7;
   --card-muted: #f0e8d8;
@@ -32,6 +35,8 @@
 :root[data-skin='senren'][data-theme='dark'] {
   --brand: #e0654f;
   --brand-soft: rgba(224, 101, 79, 0.18);
+  --brand-ring: rgba(229, 193, 90, 0.32);
+  --brand-200: #4a3d24;
   --bg: #0e1626;
   --card: #151f30;
   --card-muted: #1c2940;
@@ -145,3 +150,42 @@ html[data-skin='senren'] .app-sub {
   font-family: var(--senren-serif);
 }
 
+/* 导航标题与页面标题同族：原先只有页面/分区标题用衬线，
+   二级页顶部却是无衬线，同屏两套字族 */
+html[data-skin='senren'] .bar-title {
+  font-family: var(--senren-serif);
+  letter-spacing: 0.4px;
+}
+
+/* 吸顶导航在彩蛋皮肤下也要带和纸底纹，否则横向会出现一条没有纹理的色带 */
+html[data-skin='senren'] .back-bar {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(
+      circle at 100% 150%,
+      transparent 24%,
+      var(--senren-pattern) 25%,
+      var(--senren-pattern) 28%,
+      transparent 29%,
+      transparent 36%,
+      var(--senren-pattern) 37%,
+      var(--senren-pattern) 40%,
+      transparent 41%
+    ),
+    radial-gradient(
+      circle at 0 150%,
+      transparent 24%,
+      var(--senren-pattern) 25%,
+      var(--senren-pattern) 28%,
+      transparent 29%,
+      transparent 36%,
+      var(--senren-pattern) 37%,
+      var(--senren-pattern) 40%,
+      transparent 41%
+    );
+  background-size: 44px 22px;
+  background-position:
+    0 0,
+    22px 11px;
+  box-shadow: 0 1px 0 var(--senren-gold-line);
+}

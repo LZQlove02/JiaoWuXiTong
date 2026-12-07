@@ -41,10 +41,45 @@ describe('课表格子里的课程名截断', () => {
     expect(fn).toContain('return 6')
     expect(fn).toContain('return 8')
   })
+})
 
-  it('教室信息单行省略，不挤占课程名的高度', () => {
+// 2026-12-07 需求变更：地点必须完整呈现，不得省略、截断、覆盖或隐藏。
+// 原先「单行省略 + 极端情况 display:none」的规则被反转，这里锁定新契约。
+describe('课表格子里的地点完整呈现', () => {
+  it('地点允许换行，不再单行省略', () => {
     const block = blockAt('.block-room {')
-    expect(block).toContain('text-overflow: ellipsis')
-    expect(block).toContain('white-space: nowrap')
+    expect(block).not.toContain('text-overflow: ellipsis')
+    expect(block).not.toContain('white-space: nowrap')
+    expect(block).toContain('white-space: pre-line')
+    expect(block).toContain('overflow-wrap: anywhere')
+  })
+
+  it('不再存在隐藏地点的样式', () => {
+    expect(source).not.toContain('.course-block.compact .block-room')
+  })
+
+  it('多地点按分隔符拆成多行渲染', () => {
+    expect(source).toContain('roomText(item.room)')
+    expect(source).toContain('roomText(entry.from.room)')
+    const fn = source.slice(
+      source.indexOf('function roomText'),
+      source.indexOf('function courseColor')
+    )
+    expect(fn).toContain('；')
+    expect(fn).toContain('、')
+    expect(fn).toContain("join('\\n')")
+  })
+
+  it('地点容不下时降字号兜底，而不是裁切', () => {
+    expect(source).toContain('room-tight')
+    expect(source).toContain('room-tiny')
+    const block = blockAt('.block-room {')
+    expect(block).toContain('var(--room-size, 10px)')
+  })
+
+  it('停课占位块也参与拟合，课名让位时保证地点完整', () => {
+    expect(source).not.toContain("querySelectorAll('.course-block:not(.ghost)')")
+    expect(source).toContain("querySelectorAll('.course-block')")
+    expect(source).toContain('room-only')
   })
 })

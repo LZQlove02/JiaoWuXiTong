@@ -12,7 +12,9 @@ import { buildTerm, termCandidatesFor, termParamsFor } from '../utils/term'
 import { apiError } from '../utils/apiError'
 
 // 课表调色板：所有颜色与白字对比度均 ≥ 4.5:1，保证课程块统一使用白字
-export const COURSE_COLORS = ['#1B5FAA', '#2F855A', '#A16207', '#805AD5', '#C05621', '#2C7A7B']
+// 课程块底色：六色相环，白字对比全部 ≥5.2:1（2026-12-07 复核），
+// 与快捷入口的 --accent-1…6 同一套色相，App 内外读起来是一套颜色语言。
+export const COURSE_COLORS = ['#1B5FAA', '#2C7A50', '#8F5A0A', '#6B4A9E', '#B24E1C', '#157A6F']
 const SCHEDULE_ENDPOINT = 'https://zfjw.lzzy.net/kbcx/xskbcx_cxXsKb.html?gnmkdm=N2151'
 const GRADE_PAGE_ENDPOINT = 'https://zfjw.lzzy.net/cjcx/cjcx_cxDgXscj.html?gnmkdm=N305005'
 const GRADES_ENDPOINT = 'https://zfjw.lzzy.net/cjcx/cjcx_cxDgXscj.html?doType=query&gnmkdm=N305005'
