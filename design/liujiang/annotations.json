@@ -1,0 +1,76 @@
+{
+  "annotations": [
+    {
+      "id": "main-01",
+      "page": "index.html",
+      "type": "data",
+      "title": "本地演示快照",
+      "detail": "以 10 月 21 日星期三 09:50 为演示时间。姓名、课程、成绩和消息均为虚构数据，不连接学校系统。"
+    },
+    {
+      "id": "main-02",
+      "page": "index.html",
+      "type": "flow",
+      "title": "固定主导航",
+      "detail": "窄屏底栏单独预留安全区；宽屏改到上方。页面可通过浏览器前进和后退切换。",
+      "selector": ".navlinks",
+      "anchorLabel": "主导航",
+      "fallbackText": "首页"
+    },
+    {
+      "id": "home-01",
+      "page": "index.html",
+      "type": "logic",
+      "title": "下一节课",
+      "detail": "按学校节次排课。已结束的课程降低对比，下一节课保留教室、时间和倒计时；点按可查看完整上课安排。",
+      "selector": ".timeline",
+      "anchorLabel": "课程时间线",
+      "fallbackText": "交互设计基础",
+      "state": "home"
+    },
+    {
+      "id": "home-02",
+      "page": "index.html",
+      "type": "rule",
+      "title": "消息只读",
+      "detail": "通知和个人消息分开显示。展开一条个人消息不会把它标记为已读。",
+      "selector": ".feed",
+      "anchorLabel": "信息列表",
+      "fallbackText": "教务通知",
+      "state": "home"
+    },
+    {
+      "id": "week-01",
+      "page": "index.html",
+      "type": "flow",
+      "title": "周课表与单日列表",
+      "detail": "点周次跳转，点日期查看单日，课程卡可查看完整教室、节次和其他上课安排。第 17 周有晚课，第 18 周为空课表示例。",
+      "selector": ".week-panel",
+      "anchorLabel": "周课表",
+      "fallbackText": "第 8 周",
+      "state": "schedule"
+    },
+    {
+      "id": "grades-01",
+      "page": "index.html",
+      "type": "flow",
+      "title": "学期与筛选",
+      "detail": "学分绩点按所选学期范围汇总，必修和选修筛选仅影响课程明细；选择当前学期可以查看未发布状态。",
+      "selector": ".grade-term",
+      "anchorLabel": "选择学期",
+      "fallbackText": "成绩",
+      "state": "grades"
+    },
+    {
+      "id": "profile-01",
+      "page": "index.html",
+      "type": "flow",
+      "title": "外观与偏好",
+      "detail": "切换昼夜版柳江插画，偏好在本次预览内有效。所有提醒和退出均为模拟。",
+      "selector": ".settings",
+      "anchorLabel": "预览偏好",
+      "fallbackText": "外观",
+      "state": "profile"
+    }
+  ]
+}
