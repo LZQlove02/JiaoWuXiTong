@@ -20,8 +20,8 @@ import java.util.regex.Pattern;
  */
 public final class ScheduleParser {
 
-    private static final Pattern WEEK_RANGE = Pattern.compile("(\\d+)\\s*[-~至]\\s*(\\d+)\\s*周?");
-    private static final Pattern WEEK_SINGLE = Pattern.compile("(\\d+)\\s*周");
+    private static final Pattern WEEK_PART = Pattern.compile("[,，、;；\n]+");
+    private static final Pattern WEEK_RANGE = Pattern.compile("(\\d+)(?:\\s*[-~至－～—–]\\s*(\\d+))?");
     private static final Pattern SECTION_RANGE = Pattern.compile("(\\d+)\\s*[-~至]\\s*(\\d+)");
     private static final Pattern SECTION_SINGLE = Pattern.compile("(\\d+)");
     private static final Pattern ROOM_COUNT = Pattern.compile("\\(\\d+\\s*人\\)");
@@ -116,44 +116,39 @@ public final class ScheduleParser {
     }
 
     static int[] parseWeeks(String text) {
-        if (text == null || text.trim().isEmpty()) return defaultWeeks();
+        String value = text == null ? "" : text;
         TreeSet<Integer> weeks = new TreeSet<>();
-        Matcher range = WEEK_RANGE.matcher(text);
-        while (range.find()) {
-            int start = Integer.parseInt(range.group(1));
-            int end = Integer.parseInt(range.group(2));
-            for (int week = start; week <= end; week += 1) weeks.add(week);
+        // 枚举可共用末尾的「周」，单双周标记只作用于当前片段。
+        boolean hasRange = false;
+        for (String part : WEEK_PART.split(value)) {
+            Matcher range = WEEK_RANGE.matcher(part);
+            while (range.find()) {
+                int start = intValue(range.group(1), 0);
+                int end = range.group(2) == null ? start : intValue(range.group(2), 0);
+                if (start < 1 || end < start || end > 99) continue;
+                hasRange = true;
+                addWeekRange(weeks, start, end, part);
+            }
         }
-        Matcher single = WEEK_SINGLE.matcher(text);
-        while (single.find()) {
-            weeks.add(Integer.parseInt(single.group(1)));
-        }
-        // 与 JS 一致：先把空结果补成 1–20 周，再按单双周过滤；
-        // 过滤后为空就保持为空（例如「2周(单)」这种自相矛盾的写法）。
-        if (weeks.isEmpty()) {
-            for (int week = 1; week <= 20; week += 1) weeks.add(week);
-        }
+        // 缺少周次时补 1–20 周；明确标注后过滤为空的情况不补。
+        if (!hasRange) addWeekRange(weeks, 1, 20, value);
+        int[] array = new int[weeks.size()];
+        int i = 0;
+        for (int week : weeks) array[i++] = week;
+        return array;
+    }
 
-        boolean odd = text.contains("单");
-        boolean even = text.contains("双");
-        List<Integer> result = new ArrayList<>(weeks.size());
-        for (int week : weeks) {
+    private static void addWeekRange(Set<Integer> weeks, int start, int end, String part) {
+        boolean odd = part.contains("单");
+        boolean even = part.contains("双");
+        for (int week = start; week <= end; week += 1) {
             if (odd && !even && week % 2 == 0) continue;
             if (even && !odd && week % 2 == 1) continue;
-            result.add(week);
+            weeks.add(week);
         }
-        int[] array = new int[result.size()];
-        for (int i = 0; i < result.size(); i += 1) array[i] = result.get(i);
-        return array;
     }
 
     static String cleanRoom(String value) {
         return ROOM_COUNT.matcher(value == null ? "" : value).replaceAll("").trim();
-    }
-
-    private static int[] defaultWeeks() {
-        int[] weeks = new int[20];
-        for (int i = 0; i < weeks.length; i += 1) weeks[i] = i + 1;
-        return weeks;
     }
 }

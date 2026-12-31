@@ -482,13 +482,13 @@ export const useAuthStore = defineStore('auth', () => {
     return bootstrap()
   }
 
-  // 会话挂起后由界面或回到前台触发：清掉冷却立刻再换一次票
-  async function retrySession() {
-    if (!user.value) return false
-    silentCooldownUntil = 0
+  // 静默登录 Activity 结束本身就会触发回前台。只有用户点重试才跳过冷却。
+  async function retrySession({ automatic = false } = {}) {
+    if (!user.value || manualLogout || loading.value || sessionExpired.value) return false
+    if (automatic && (!sessionSuspended.value || reloginPromise)) return false
+    if (!automatic) silentCooldownUntil = 0
     const result = await attemptSilentRelogin()
     if (!result.ok) return false
-    sessionSuspended.value = false
     await refreshAfterRecovery()
     return true
   }

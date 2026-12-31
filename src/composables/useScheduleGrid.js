@@ -4,6 +4,29 @@ import { WEEKDAY_LABELS, formatDate, getWeekNumber, termWeekStart } from '../uti
 // 课表至少保留 20 周，避免学期末最后几周无法选择
 const DEFAULT_WEEKS = 20
 
+/** 按当天实际重叠数分栏；时段相邻可复用同一栏，正常的一天仍只占一列。 */
+export function layoutScheduleColumns(sessions) {
+  const blocks = new Map()
+  let column = 2 // 第一列是节次
+  const days = WEEKDAY_LABELS.map((_, index) => {
+    const items = sessions
+      .filter((item) => Number(item.weekday) === index + 1)
+      .sort((a, b) => a.startSection - b.startSection)
+    const ends = []
+    for (const item of items) {
+      const free = ends.findIndex((end) => end < item.startSection)
+      const lane = free < 0 ? ends.length : free
+      ends[lane] = Number(item.endSection)
+      blocks.set(item, column + lane)
+    }
+    const span = Math.max(1, ends.length)
+    const header = `${column} / span ${span}`
+    column += span
+    return header
+  })
+  return { blocks, days, count: column - 2 }
+}
+
 /**
  * 课表周次与网格数据：当前周、可选周上限、周日期标签与当周课程过滤。
  * 页面只保留路由、设置持久化与周次选择器的显隐。

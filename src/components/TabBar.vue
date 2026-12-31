@@ -73,10 +73,7 @@ function onTabClick(item) {
 
 <style scoped>
 .tab-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
   z-index: var(--z-tab);
   flex: none;
   width: 100%;
@@ -156,7 +153,6 @@ function onTabClick(item) {
 }
 
 [data-skin='senren'] .tab-bar {
-  position: relative;
   overflow: hidden;
   background: var(--card);
   border-top-color: var(--senren-gold-line);

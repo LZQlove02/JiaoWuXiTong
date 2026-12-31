@@ -28,7 +28,7 @@
       <SessionExpiredBanner
         v-if="auth.sessionExpired && auth.isLoggedIn"
         :reason="auth.expiredReason"
-        @relogin="onReloginExpired"
+        @relogin="onRelogin"
       />
     </transition>
     <main ref="mainRef" class="app-main">
@@ -47,12 +47,12 @@
     <!-- 会话暂时不可用：数据仍在，提示用户可以用一次点击重试，而不是被踢回登录页 -->
     <transition name="banner">
       <div
-        v-if="auth.sessionSuspended && auth.isLoggedIn"
+        v-if="auth.sessionSuspended && auth.isLoggedIn && route.name !== 'login'"
         class="session-bar"
         role="status"
         aria-live="polite"
       >
-        <span class="session-bar-text">网络不稳定，会话暂时不可用，已保留本地数据</span>
+        <span class="session-bar-text">会话暂时不可用，正显示本机缓存</span>
         <button
           class="session-bar-action"
           type="button"
@@ -60,6 +60,14 @@
           @click="onRetrySession"
         >
           {{ sessionRetrying ? '重试中…' : '重试' }}
+        </button>
+        <button
+          class="session-bar-action"
+          type="button"
+          :disabled="sessionRetrying"
+          @click="onRelogin"
+        >
+          重新登录
         </button>
       </div>
     </transition>
@@ -362,8 +370,8 @@ async function onRetrySession() {
   }
 }
 
-// 票据已确认失效：只读数据仍可浏览，用户主动去登录页重新认证
-function onReloginExpired() {
+// 临时挂起和明确失效都允许用户主动重新认证，不用先退出清空本机数据。
+function onRelogin() {
   router.push('/login')
 }
 
@@ -395,7 +403,7 @@ async function setupNative() {
   installWidgetSync()
   changes.listen()
   CapApp.addListener('appStateChange', async ({ isActive }) => {
-    if (!isActive) return
+    if (!isActive || auth.loading || (auth.isLoggedIn && route.name === 'login')) return
     // 冷启动恢复失败（弱网/超时）后回到前台再试一次，避免一直停在登录页
     if (!auth.isLoggedIn && !auth.restoring) {
       auth
@@ -408,17 +416,17 @@ async function setupNative() {
     // 回前台先补一次保活：后台失效时在这里用票据换票，随后的数据请求才能直接用新会话。
     // 原生按「距上次检查超过 25 分钟」节流，未到点会立刻返回，不会每次切前台都打网络。
     const topUp = await topUpKeepAliveOnResume()
-    if (topUp?.result === 'ALIVE' && auth.sessionExpired) {
-      // 后台已经换票成功：清掉只读标记并把缓存板块补成实时数据
+    if (auth.loading || (auth.isLoggedIn && route.name === 'login')) return
+    const recovered = topUp?.result === 'ALIVE' && (auth.sessionExpired || auth.sessionSuspended)
+    if (recovered) {
       await auth.markSessionRecovered()
     }
-    // 票据已确认失效时是只读浏览，回前台不再自动打网络，避免每页各报一次「会话失效」
     if (auth.sessionExpired) return
     changes.refresh()
-    // 会话暂时不可用时，回到前台立刻再换一次票，弱网恢复后用户无需手动点重试
-    if (auth.sessionSuspended) auth.retrySession().catch(() => {})
-    // 切回 App 也重新对一次账，不能只读原生旧状态
-    if (auth.isLoggedIn) {
+    // 恢复成功会自行补拉数据。等待恢复时不要再用旧会话并发强刷。
+    if (auth.sessionSuspended) {
+      auth.retrySession({ automatic: true }).catch(() => {})
+    } else if (auth.isLoggedIn && !recovered) {
       academic.loadSchedule(academic.currentTerm, { force: true })
       // 上次因断网降级成缓存的板块，回前台补拉一次，否则会一直停在「网络不可用」
       if (academic.portalNoticesOffline) academic.loadPortalNotices({ force: true })

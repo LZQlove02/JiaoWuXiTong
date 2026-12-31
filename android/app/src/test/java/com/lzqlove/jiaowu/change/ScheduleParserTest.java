@@ -144,9 +144,21 @@ public class ScheduleParserTest {
         assertEquals(0, ScheduleParser.parseWeeks("2周(单)").length);
         // 「单周」没有数字：先按 1-20 周兜底，再筛单周
         assertEquals(10, ScheduleParser.parseWeeks("单周").length);
-        // 与 JS 现有行为一致：逗号枚举只识别到最后一个「N周」
-        assertEquals(1, ScheduleParser.parseWeeks("1,3,5周").length);
-        assertEquals(5, ScheduleParser.parseWeeks("1,3,5周")[0]);
+    }
+
+    @Test
+    public void parsesWeekListsAndMixedParity() throws Exception {
+        JSONArray cases = fixture().getJSONArray("weekCases");
+        for (int i = 0; i < cases.length(); i += 1) {
+            JSONObject item = cases.getJSONObject(i);
+            String text = item.getString("zcd");
+            JSONArray expected = item.getJSONArray("weeks");
+            int[] weeks = ScheduleParser.parseWeeks(text);
+            assertEquals(text, expected.length(), weeks.length);
+            for (int w = 0; w < weeks.length; w += 1) {
+                assertEquals(text, expected.getInt(w), weeks[w]);
+            }
+        }
     }
 
     @Test

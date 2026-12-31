@@ -131,6 +131,45 @@ describe('会话暂时不可用时保留登录态', () => {
     expect(academic.reset).not.toHaveBeenCalled()
   })
 
+  it('静默登录超时返回前台不会清掉 30 秒冷却，冷却结束后只恢复一次', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1800000000000)
+    try {
+      state.reloginResults = [{ ok: false, reason: 'timeout' }]
+      const auth = await bootstrapWithSnapshot()
+      await vi.waitFor(() => expect(auth.sessionSuspended).toBe(true))
+      const onResume = () => auth.retrySession({ automatic: true })
+      now.mockReturnValue(1800000000085)
+      await onResume()
+      now.mockReturnValue(1800000029999)
+      await onResume()
+      expect(state.reloginCalls).toBe(1)
+      expect(academic.loadSchedule).not.toHaveBeenCalled()
+      expect(auth.sessionSuspended).toBe(true)
+      now.mockReturnValue(1800000030000)
+      state.reloginResults = [{ ok: true, profile: state.snapshot }]
+      await Promise.all([onResume(), onResume()])
+      expect(state.reloginCalls).toBe(2)
+      expect(auth.sessionSuspended).toBe(false)
+      expect(academic.loadSchedule).toHaveBeenCalledTimes(1)
+      expect(academic.loadSchedule).toHaveBeenCalledWith(academic.currentTerm, { force: true })
+    } finally {
+      now.mockRestore()
+    }
+  })
+
+  it('会话挂起时允许手动重新登录，正常登录态仍会返回首页', async () => {
+    const auth = await bootstrapWithSnapshot()
+    await vi.waitFor(() => expect(auth.sessionSuspended).toBe(true))
+    const { default: router } = await import('../src/router')
+    await router.push('/login')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(auth.user.id).toBe('cached-student')
+    await router.push('/')
+    auth.sessionSuspended = false
+    await router.push('/login')
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
   it('手动重试成功后恢复登录态并刷新实时数据', async () => {
     state.reloginResults = [{ ok: false, reason: 'timeout' }]
     const auth = await bootstrapWithSnapshot()

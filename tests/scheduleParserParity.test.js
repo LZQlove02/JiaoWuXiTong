@@ -22,4 +22,9 @@ describe('课表解析：JS / Java 共享 fixture', () => {
     const expected = fixture.expectedSessions.map(({ courseName: _courseName, ...rest }) => rest)
     expect(sessions).toEqual(expected)
   })
+
+  it.each(fixture.weekCases)('按片段解析周次：$zcd', ({ zcd, weeks }) => {
+    const { sessions } = mapSchedule({ kbList: [{ kch: 'W1', jcs: '1-2', xqj: 1, zcd }] }, term)
+    expect(sessions[0].weeks).toEqual(weeks)
+  })
 })

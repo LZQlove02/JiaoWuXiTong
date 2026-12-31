@@ -89,22 +89,33 @@ function probeInDebugBuild(term) {
 }
 
 function parseWeeks(text) {
-  // 与课表页/桌面组件的 20 周上限保持一致，接口缺周次时不会漏掉第 17-20 周
-  if (!text) return Array.from({ length: 20 }, (_, index) => index + 1)
+  const value = String(text ?? '')
   const weeks = new Set()
-  for (const match of text.matchAll(/(\d+)\s*[-~至]\s*(\d+)\s*周?/g)) {
-    const start = Number(match[1])
-    const end = Number(match[2])
-    for (let week = start; week <= end; week += 1) weeks.add(week)
+  function addRange(start, end, part) {
+    const odd = part.includes('单')
+    const even = part.includes('双')
+    for (let week = start; week <= end; week += 1) {
+      if (odd && !even && week % 2 === 0) continue
+      if (even && !odd && week % 2 === 1) continue
+      weeks.add(week)
+    }
   }
-  for (const match of text.matchAll(/(\d+)\s*周/g)) {
-    weeks.add(Number(match[1]))
+
+  // 周字可省略（1,3,5周），单双周只约束所在片段（1-5周(单),6-8周）。
+  let hasRange = false
+  for (const part of value.split(/[,，、;；\n]+/)) {
+    for (const match of part.matchAll(/(\d+)(?:\s*[-~至－～—–]\s*(\d+))?/g)) {
+      const start = Number(match[1])
+      const end = Number(match[2] ?? match[1])
+      // 学期周次最多按两位数解析，防止异常区间产生超大周次列表。
+      if (start < 1 || end < start || end > 99) continue
+      hasRange = true
+      addRange(start, end, part)
+    }
   }
-  let result = [...weeks].sort((a, b) => a - b)
-  if (!result.length) result = Array.from({ length: 20 }, (_, index) => index + 1)
-  if (/单/.test(text) && !/双/.test(text)) result = result.filter((week) => week % 2 === 1)
-  if (/双/.test(text) && !/单/.test(text)) result = result.filter((week) => week % 2 === 0)
-  return result
+  // 缺少数字时按 20 周兜底；显式写出的「2周(单)」过滤后应为空。
+  if (!hasRange) addRange(1, 20, value)
+  return [...weeks].sort((a, b) => a - b)
 }
 
 function parseSections(text) {
@@ -743,6 +754,7 @@ export class ZfAcademicApi {
     return {
       ...this.schedule,
       offline: false,
+      isSnapshot: true,
       source: '教务系统（本机缓存）',
       fetchedAt: this.fetchedAt,
       rawPayload: '',

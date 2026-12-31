@@ -144,8 +144,8 @@ router.beforeEach(async (to) => {
   if (auth.restoring) await auth.bootstrap()
   if (to.meta.guest) return true
   if (to.meta.public) {
-    // 票据过期后要允许回登录页重新认证；正常登录态下仍把登录页挡回首页
-    return auth.isLoggedIn && !auth.sessionExpired ? '/' : true
+    // 会话挂起时也允许主动重新认证，避免反复超时却只能退出清缓存。
+    return auth.isLoggedIn && !auth.sessionExpired && !auth.sessionSuspended ? '/' : true
   }
   if (!auth.isLoggedIn) {
     return { path: '/login', query: { redirect: to.fullPath } }

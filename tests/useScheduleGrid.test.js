@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
-import { useScheduleGrid } from '../src/composables/useScheduleGrid'
+import { layoutScheduleColumns, useScheduleGrid } from '../src/composables/useScheduleGrid'
 
 function setup({
   term = new Date(2026, 8, 1),
@@ -66,5 +66,33 @@ describe('useScheduleGrid', () => {
     expect(grid.weekRange.value).toBe('')
     expect(grid.dayDates.value).toEqual(['', '', '', '', '', '', ''])
     expect(grid.visibleSessions.value).toEqual([])
+  })
+
+  it('同日相同或部分重叠的课程独占分栏，相邻课程复用空闲栏', () => {
+    const a = { weekday: 1, startSection: 1, endSection: 2 }
+    const b = { ...a }
+    const c = { weekday: 1, startSection: 2, endSection: 3 }
+    const d = { weekday: 1, startSection: 3, endSection: 4 }
+    const tuesday = { ...a, weekday: 2 }
+    const { blocks, days, count } = layoutScheduleColumns([c, a, b, d, tuesday])
+    expect([a, b, c, d, tuesday].map((item) => blocks.get(item))).toEqual([2, 3, 4, 2, 5])
+    expect(days.slice(0, 2)).toEqual(['2 / span 3', '5 / span 1'])
+    expect(count).toBe(9)
+  })
+
+  it('同一时段不同周的课程不挤占列，翻周后按当周数据重新排列', () => {
+    const slot = { weekday: 7, startSection: 1, endSection: 2 }
+    const grid = setup({
+      sessions: [
+        { ...slot, weeks: [1, 2] },
+        { ...slot, weeks: [2] }
+      ]
+    })
+    const layout = () => layoutScheduleColumns(grid.visibleSessions.value)
+    expect(layout().count).toBe(7)
+    expect(layout().days[6]).toBe('8 / span 1')
+    grid.selectWeek(2)
+    expect(layout().count).toBe(8)
+    expect(layout().days[6]).toBe('8 / span 2')
   })
 })

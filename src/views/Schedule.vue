@@ -5,9 +5,9 @@
         <h1 class="page-title">课表</h1>
         <p class="tiny">
           {{ currentTerm?.label }}
-          <span v-if="schedule?.offline" class="pill pill--warning"
-            >课表离线缓存{{ scheduleCachedLabel }}</span
-          >
+          <span v-if="schedule?.offline || schedule?.isSnapshot" class="pill pill--warning">
+            {{ schedule.offline ? '课表离线缓存' : '本机缓存' }}{{ scheduleCachedLabel }}
+          </span>
         </p>
       </div>
       <button v-if="selectedWeek !== currentWeek" class="back-week" @click="backToCurrentWeek">
@@ -68,13 +68,17 @@
         <div
           ref="gridRef"
           class="timetable"
-          :style="{ gridTemplateRows: `44px repeat(${totalSections}, 56px)` }"
+          :style="{
+            gridTemplateColumns: `40px repeat(${columns.count}, 68px)`,
+            gridTemplateRows: `44px repeat(${totalSections}, 56px)`
+          }"
         >
           <div class="corner"></div>
           <div
             v-for="(label, index) in weekdayLabels"
             :key="label"
             class="day-head"
+            :style="{ gridColumn: columns.days[index], gridRow: 1 }"
             :class="{ 'is-today': index + 1 === todayWeekday && selectedWeek === currentWeek }"
           >
             <span class="day-name">{{ label }}</span>
@@ -105,7 +109,7 @@
             "
             class="course-block"
             :style="{
-              gridColumn: item.weekday + 1,
+              gridColumn: columns.blocks.get(item),
               gridRow: `${item.startSection + 1} / span ${item.endSection - item.startSection + 1}`,
               backgroundColor: courseColor(item.courseId),
               color: courseTextColor(item.courseId),
@@ -134,7 +138,7 @@
             :key="'ghost-' + entry.id"
             class="course-block ghost"
             :style="{
-              gridColumn: entry.from.weekday + 1,
+              gridColumn: columns.blocks.get(entry.from),
               gridRow: `${entry.from.startSection + 1} / span ${entry.from.endSection - entry.from.startSection + 1}`
             }"
             @click="openCourse(entry.courseId)"
@@ -217,7 +221,7 @@ import { formatDateTime, getWeekday } from '../utils/date'
 import { readableTextColor } from '../utils/color'
 import { changeMeta } from '../utils/changeLabels'
 import { useChangeMarks } from '../composables/useChangeMarks'
-import { useScheduleGrid } from '../composables/useScheduleGrid'
+import { layoutScheduleColumns, useScheduleGrid } from '../composables/useScheduleGrid'
 import { decideNameFit } from '../utils/courseNameFit'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -232,7 +236,7 @@ const router = useRouter()
 const route = useRoute()
 const { schedule, currentTerm, scheduleLoading, errors } = storeToRefs(academic)
 
-// 与首页同一口径：接口失败后回退旧课表时标注离线，并带上这份缓存的时间
+// 冷启动快照不等于离线；在实时课表到达前保留缓存时间提示。
 const scheduleCachedLabel = computed(() => {
   const at = schedule.value?.fetchedAt
   return at ? ` · ${formatDateTime(at)}` : ''
@@ -307,6 +311,13 @@ const {
   currentWeek,
   visibleSessions
 })
+// 停课占位也参与分栏，避免跨节时盖住仍在上的课。
+const columns = computed(() =>
+  layoutScheduleColumns([
+    ...visibleSessions.value,
+    ...changeGhosts.value.map((entry) => entry.from)
+  ])
+)
 const maxUsedSection = computed(() => {
   const sessionEnds = visibleSessions.value.map((item) => Number(item.endSection) || 0)
   const ghostEnds = changeGhosts.value.map((entry) => Number(entry.from?.endSection) || 0)
@@ -559,7 +570,7 @@ onMounted(async () => {
 // 换周/课表刷新/节次数变化都会重排格子，重新量一次课程名可用行数。
 // immediate 必须开：课表已在缓存时首次进入不会触发数据变化，
 // 没有首帧重算就只剩模板里的默认行数，地点换行后可能超出格子。
-watch([visibleSessions, selectedWeek, totalSections], () => nextTick().then(scheduleFit), {
+watch([columns, selectedWeek, totalSections], () => nextTick().then(scheduleFit), {
   immediate: true,
   flush: 'post'
 })
@@ -657,7 +668,6 @@ onUnmounted(() => {
 
 .timetable {
   display: grid;
-  grid-template-columns: 40px repeat(7, 68px);
   gap: 3px;
   min-width: 540px;
   position: relative;

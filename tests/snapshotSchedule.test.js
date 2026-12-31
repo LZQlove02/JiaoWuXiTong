@@ -18,6 +18,7 @@ describe('会话快照课表视图', () => {
     const view = api.snapshotSchedule()
     expect(view.sessions).toHaveLength(1)
     expect(view.offline).toBe(false)
+    expect(view.isSnapshot).toBe(true)
     expect(view.source).toBe('教务系统（本机缓存）')
     expect(view.fetchedAt).toBe(api.fetchedAt)
     expect(view.rawPayload).toBe('')
