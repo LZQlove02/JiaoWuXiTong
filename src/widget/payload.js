@@ -1,13 +1,19 @@
 // 桌面小组件数据契约：把 store 快照压成组件能直接渲染的精简 JSON。
 // 纯函数，不依赖 pinia / 网络，便于单测；字段与 store 的映射见《小组件执行方案》§6.1。
 import { buildCourseTints } from '../senren/courseColor'
-import { SECTION_TIMES, WEEKDAY_LABELS, getWeekNumber, getWeekday } from '../utils/date'
+import {
+  SECTION_TIMES,
+  WEEKDAY_LABELS,
+  getWeekNumber,
+  getWeekday,
+  sessionsInWeek
+} from '../utils/date'
 import { summarizeGrades } from '../api/zf'
 
 export const WIDGET_SCHEMA = 1
 
 const FALLBACK_COLOR = '#1B5FAA'
-const MAX_TERM_WEEK = 20
+export { sessionsInWeek }
 
 function pad2(value) {
   return String(value).padStart(2, '0')
@@ -53,10 +59,7 @@ export function toMinutes(value) {
 }
 
 export function currentWeekOf(term, now = new Date()) {
-  if (!term?.startDate) return 1
-  const week = Number(getWeekNumber(term.startDate, now))
-  if (!Number.isFinite(week)) return 1
-  return Math.min(Math.max(week, 1), MAX_TERM_WEEK)
+  return getWeekNumber(term?.startDate, now)
 }
 
 /**
@@ -69,17 +72,6 @@ export function weekAnchorOf(date = new Date()) {
   // getDay()：周日 0、周一 1 … 周六 6；换算成「距本周一的天数」
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
   return `${monday.getFullYear()}-${pad2(monday.getMonth() + 1)}-${pad2(monday.getDate())}`
-}
-
-// session.weeks 是周次数组；为空数组表示周次未知，按「每周都有」处理，避免组件空白
-export function sessionsInWeek(sessions, week) {
-  if (!Array.isArray(sessions)) return []
-  return sessions.filter((session) => {
-    if (!session || !(Number(session.weekday) >= 1)) return false
-    const weeks = Array.isArray(session.weeks) ? session.weeks : null
-    if (weeks && weeks.length && !weeks.includes(week)) return false
-    return true
-  })
 }
 
 function courseIndex(courses) {
@@ -128,14 +120,15 @@ function byStart(a, b) {
   return (Number(a.startSection) || 0) - (Number(b.startSection) || 0)
 }
 
-// 下一节课：今天还没开始上课的最近一节；进行中的课不算「下一节」，也不越过它顺延到明天。
-// 今天没有未开始的课，才顺延到本周内最近有课的一天。
+// 下一节课：今天还没开始上课的最近一节；进行中的课不算「下一节」。
+// 今天没有未开始的课，再查未来七天；跨过周日后不能复用本周课程。
 export function pickNextClass(
   weekSessions,
   courses,
   weekday,
   nowMinutes,
-  sectionTimes = SECTION_TIMES
+  sectionTimes = SECTION_TIMES,
+  nextWeekSessions = []
 ) {
   const today = weekSessions.filter((session) => Number(session.weekday) === weekday).sort(byStart)
   for (const session of today) {
@@ -146,7 +139,7 @@ export function pickNextClass(
   }
   for (let offset = 1; offset <= 7; offset += 1) {
     const target = ((weekday - 1 + offset) % 7) + 1
-    const sessions = weekSessions
+    const sessions = (weekday + offset > 7 ? nextWeekSessions : weekSessions)
       .filter((session) => Number(session.weekday) === target)
       .sort(byStart)
     if (!sessions.length) continue
@@ -166,18 +159,24 @@ function toGradeView(summary, termLabel) {
   }
 }
 
-// 单学期成绩直接用 summary；全部学期成绩按当前学期 termLabel 取组再汇总
+// 残缺成绩不能重新汇总。优先匹配学期标识，旧缓存无标识时才匹配标签。
 export function gradeView(grades, term) {
-  if (!grades) return null
+  if (!grades || grades.truncated || grades.partial?.length || !term) return null
+  const key = term.xnm && term.xqm ? `${term.xnm}_${term.xqm}` : null
+  const matches = (otherKey, label) =>
+    key && otherKey ? key === otherKey : Boolean(label && label === term.label)
   if (grades.all) {
     const label = term?.label || ''
-    const group = (Array.isArray(grades.groups) ? grades.groups : []).find(
-      (item) => item?.termLabel === label
+    const group = (Array.isArray(grades.groups) ? grades.groups : []).find((item) =>
+      matches(item?.key, item?.termLabel)
     )
     if (!group || !Array.isArray(group.grades) || !group.grades.length) return null
     return toGradeView(summarizeGrades(group.grades), label)
   }
-  return toGradeView(grades.summary, grades.term?.label || term?.label || '')
+  const other = grades.term
+  const otherKey = other?.xnm && other.xqm ? `${other.xnm}_${other.xqm}` : null
+  if (!matches(otherKey, other?.label)) return null
+  return toGradeView(grades.summary, other?.label || term.label)
 }
 
 function messageView(messages) {
@@ -254,10 +253,10 @@ export function buildWidgetPayload(input = {}) {
     .map((session) => classItem(session, courses, sectionTimes))
     .sort((a, b) => a.weekday - b.weekday || a.start - b.start)
 
-  // 下一周：只给 4x4 的多周切换用。学期末（超过 MAX_TERM_WEEK）或课表里没有该周时为空数组，
-  // 原生侧据此显示「下周暂无课程」，但按钮仍然可以切回本周
+  // 4x4 多周切换和「下一节」共用同一份下周课程，期末不再回绕。
   const nextWeekNo = week + 1
-  const nextWeekGrid = sessionsInWeek(schedule?.sessions, nextWeekNo)
+  const nextWeekSessions = sessionsInWeek(schedule?.sessions, nextWeekNo)
+  const nextWeekGrid = nextWeekSessions
     .map((session) => classItem(session, courses, sectionTimes))
     .sort((a, b) => a.weekday - b.weekday || a.start - b.start)
 
@@ -278,7 +277,7 @@ export function buildWidgetPayload(input = {}) {
     // 区分「课表还没加载」与「本周确实没课」
     scheduleLoaded: Boolean(schedule && Array.isArray(schedule.sessions)),
     today,
-    next: pickNextClass(weekSessions, courses, weekday, nowMinutes, sectionTimes),
+    next: pickNextClass(weekSessions, courses, weekday, nowMinutes, sectionTimes, nextWeekSessions),
     remainingToday,
     week: weekGrid,
     nextWeek: { week: nextWeekNo, items: nextWeekGrid },

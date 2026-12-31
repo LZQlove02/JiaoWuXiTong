@@ -66,7 +66,9 @@
           <h1 class="page-title">
             教务助手<span v-if="isSenren" class="senren-title-seal">千</span>
           </h1>
-          <span v-if="isOffline" class="pill pill--warning">课表离线缓存</span>
+          <span v-if="scheduleCacheLabel" class="pill pill--warning">
+            {{ scheduleCacheLabel }}
+          </span>
         </div>
         <template v-if="isSenren">
           <p class="tiny term-line">
@@ -309,13 +311,13 @@ import {
   getWeekNumber,
   getWeekday,
   greeting,
-  sectionRange
+  sectionRange,
+  sessionsInWeek
 } from '../utils/date'
 import { mergeEntryOrder, movePath } from '../utils/entryOrder'
 import { isWelcomeTipSeen, markWelcomeTipSeen } from '../utils/welcomeTip'
 import { usePullRefresh } from '../composables/usePullRefresh'
 import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
-import { withTimeout } from '../utils/timeout'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ChangeBanner from '../components/ChangeBanner.vue'
@@ -358,6 +360,12 @@ const {
   messagesExpired
 } = storeToRefs(academic)
 const isOffline = computed(() => Boolean(schedule.value?.offline))
+const scheduleCacheLabel = computed(() => {
+  if (!isOffline.value && !schedule.value?.isSnapshot) return ''
+  const source = isOffline.value ? '课表离线缓存' : '本机缓存'
+  const at = schedule.value?.fetchedAt
+  return at ? `${source} · ${formatDateTime(at)}` : source
+})
 // 顶部「登录已到期」横幅占位时，下拉提示要下移，避免压住横幅文字
 const showExpiredBanner = computed(() => auth.sessionExpired && auth.isLoggedIn)
 const offlineLabel = useCacheOfflineLabel()
@@ -712,9 +720,7 @@ function onSenrenCharacter() {
   playCharacterVoice()
 }
 
-const week = computed(() =>
-  currentTerm.value ? getWeekNumber(currentTerm.value.startDate, now.value) : 1
-)
+const week = computed(() => getWeekNumber(currentTerm.value?.startDate, now.value))
 
 const weekLabel = computed(() => {
   const date = formatDate(now.value)
@@ -727,9 +733,8 @@ const dateWeekdayLabel = computed(
 )
 
 const todayCourses = computed(() => {
-  const sessions = schedule.value?.sessions || []
-  return sessions
-    .filter((item) => item.weekday === weekday.value && item.weeks.includes(week.value))
+  return sessionsInWeek(schedule.value?.sessions, week.value)
+    .filter((item) => item.weekday === weekday.value)
     .sort((a, b) => a.startSection - b.startSection)
 })
 
@@ -758,8 +763,10 @@ function retrySchedule() {
   academic.loadSchedule(academic.currentTerm, { force: true })
 }
 
-// 下拉刷新里等待学期列表的上限：它只用于跨学期识别，慢的时候不能拖住整次刷新
-const TERMS_WAIT_MS = 1500
+async function refreshCurrentSchedule() {
+  await academic.loadTerms({ force: true })
+  if (academic.currentTerm) await academic.loadSchedule(academic.currentTerm, { force: true })
+}
 
 function scrollContainer() {
   return document.querySelector('.app-main')
@@ -776,16 +783,17 @@ async function refreshHomeData() {
   // 否则所有接口都会被会话守卫拦下，用户只会看到一句含糊的「刷新失败」
   if (auth.sessionExpired) return 'expired'
   try {
-    // 学期列表只用于跨学期识别：缓存命中时瞬时返回，慢的时候最多等 1.5 秒。
-    // 此前这里是串行 await，学期接口一慢整次刷新就停不下来
-    await withTimeout(academic.loadTerms(), TERMS_WAIT_MS)
+    // 课表必须等实际学期确定，消息和通知不必等。
     await Promise.all([
-      academic.loadSchedule(academic.currentTerm, { force: true }),
+      refreshCurrentSchedule(),
       academic.loadPortalNotices({ force: true }),
       academic.loadMessages('unread', { force: true })
     ])
     const failed = Boolean(
-      errors.value.schedule || errors.value.portalNotices || errors.value.messages
+      errors.value.terms ||
+      errors.value.schedule ||
+      errors.value.portalNotices ||
+      errors.value.messages
     )
     const offline = isOffline.value || portalNoticesOffline.value || messagesOffline.value
     return failed ? 'failed' : offline ? 'offline' : 'done'
@@ -1096,10 +1104,6 @@ onUnmounted(() => {
   max-width: 195px;
 }
 
-[data-skin='senren'] .senren-hero .title-line {
-  flex-wrap: wrap;
-}
-
 .senren-character {
   position: absolute;
   right: 12px;
@@ -1401,6 +1405,7 @@ onUnmounted(() => {
 
 .title-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }

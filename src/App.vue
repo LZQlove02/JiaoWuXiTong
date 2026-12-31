@@ -130,14 +130,10 @@ import {
 } from './utils/privacy'
 import { pruneLocalData } from './utils/retention'
 import { ensureSecureCache } from './utils/secureCache'
-import {
-  clearWidgetNow,
-  resyncWidget,
-  resyncWidgetTheme,
-  syncWidget,
-  syncWidgetTheme
-} from './widget/sync'
-import { deepLinkPath } from './utils/deepLink'
+import { sessionVersion } from './utils/sessionState'
+import { resyncWidget, resyncWidgetTheme, syncWidget, syncWidgetTheme } from './widget/sync'
+import { openDeepLink } from './utils/deepLink'
+import { watchLoginRedirect } from './utils/redirect'
 import { navTransition } from './utils/navDirection'
 import { playStartupVoice } from './senren/audio'
 
@@ -203,10 +199,6 @@ async function startApp() {
   setupNative()
   await router.isReady()
   await booting
-  // 初始导航按「未登录」落到了登录页，恢复出会话后补一次跳转
-  if (auth.isLoggedIn && router.currentRoute.value.name === 'login') {
-    router.replace('/')
-  }
 }
 
 async function onAcceptDisclaimer() {
@@ -233,19 +225,6 @@ function onDecline() {
   }
   // Web 预览无法退出进程，给一句静态提示
   declined.value = true
-}
-
-// 深链解析在 src/utils/deepLink.js，这里只负责跳转
-async function openDeepLink(url) {
-  const path = deepLinkPath(url)
-  if (!path) return
-  // 冷启动时 bootstrap 还没完，此时 isLoggedIn 必为 false，直接返回会把跳转丢掉
-  if (auth.restoring) await auth.bootstrap()
-  await router.isReady()
-  // 未登录时由路由守卫落到登录页，这里不重复跳转，避免守卫循环
-  if (!auth.isLoggedIn) return
-  if (router.currentRoute.value.path === path) return
-  router.push(path)
 }
 
 // 千恋万花皮肤开启时，桌面组件固定走浅色和纸；其余情况仍下发 light / dark
@@ -315,45 +294,30 @@ function installWidgetSync() {
   watch(
     [() => auth.isLoggedIn, () => academic.currentTerm],
     ([loggedIn, term]) => {
-      if (loggedIn && term && !academic.grades) academic.loadGrades(term)
+      if (loggedIn && term && !academic.grades && !academic.gradesLoading) academic.loadGrades(term)
     },
     { immediate: true }
   )
-  // 退出登录立即清空，避免桌面残留旧课表
+  // 退出清理在 auth 内等待原生回执；不能在这里并发回读上个账号的变更。
   watch(
-    () => auth.isLoggedIn,
-    (loggedIn) => {
-      if (!loggedIn) {
-        clearWidgetNow(ui.senrenCharacter)
-        changes.refresh()
-      } else {
-        changes.init()
-      }
+    () => auth.user?.id,
+    (id) => {
+      if (id) changes.init()
     }
   )
 }
 
+watchLoginRedirect(router, auth)
+
 // 后台校验发现会话失效时会清空登录态，这里统一退回登录页。
-// 反向也必须处理：会话恢复完成得比首屏导航晚时，用户会停在登录页，
-// 而登录态其实是好的——只要还在登录页就补一次跳转，避免「明明已登录却要再点一次」。
 watch(
   () => auth.isLoggedIn,
   (loggedIn) => {
     if (!loggedIn) {
       // 退出登录后不把上一个账号查看的周次带到下一次登录
       scheduleSettings.setViewWeek(0)
-      router.replace('/login')
-      return
+      if (route.name !== 'login') router.replace('/login')
     }
-    if (router.currentRoute.value.name === 'login') router.replace('/')
-  }
-)
-
-// 恢复超时后迟到成功：用户可能还停在登录页，补一次跳转
-watch(
-  () => auth.lateRecoveredAt,
-  (at) => {
-    if (at && router.currentRoute.value.name === 'login') router.replace('/')
   }
 )
 
@@ -403,30 +367,30 @@ async function setupNative() {
   installWidgetSync()
   changes.listen()
   CapApp.addListener('appStateChange', async ({ isActive }) => {
-    if (!isActive || auth.loading || (auth.isLoggedIn && route.name === 'login')) return
-    // 冷启动恢复失败（弱网/超时）后回到前台再试一次，避免一直停在登录页
+    if (!isActive || auth.loading) return
+    if (await auth.enforceReadOnlyExpiry()) return
+    if (auth.isLoggedIn && route.name === 'login') return
     if (!auth.isLoggedIn && !auth.restoring) {
-      auth
-        .retryBootstrap()
-        .then((recovered) => {
-          if (recovered && router.currentRoute.value.name === 'login') router.replace('/')
-        })
-        .catch(() => {})
+      await auth.retryBootstrap().catch(() => {})
     }
+    const version = sessionVersion()
     // 回前台先补一次保活：后台失效时在这里用票据换票，随后的数据请求才能直接用新会话。
     // 原生按「距上次检查超过 25 分钟」节流，未到点会立刻返回，不会每次切前台都打网络。
     const topUp = await topUpKeepAliveOnResume()
+    if (version !== sessionVersion()) return
     if (auth.loading || (auth.isLoggedIn && route.name === 'login')) return
     const recovered = topUp?.result === 'ALIVE' && (auth.sessionExpired || auth.sessionSuspended)
     if (recovered) {
       await auth.markSessionRecovered()
     }
-    if (auth.sessionExpired) return
+    if (version !== sessionVersion() || auth.sessionExpired || !auth.isLoggedIn) return
     changes.refresh()
     // 恢复成功会自行补拉数据。等待恢复时不要再用旧会话并发强刷。
     if (auth.sessionSuspended) {
       auth.retrySession({ automatic: true }).catch(() => {})
     } else if (auth.isLoggedIn && !recovered) {
+      await academic.loadTerms({ force: true })
+      if (version !== sessionVersion() || auth.sessionExpired || !auth.isLoggedIn) return
       academic.loadSchedule(academic.currentTerm, { force: true })
       // 上次因断网降级成缓存的板块，回前台补拉一次，否则会一直停在「网络不可用」
       if (academic.portalNoticesOffline) academic.loadPortalNotices({ force: true })
@@ -436,10 +400,10 @@ async function setupNative() {
     update.autoCheck()
   })
   CapApp.getLaunchUrl()
-    .then((result) => openDeepLink(result?.url))
+    .then((result) => openDeepLink(router, auth, result?.url))
     .catch(() => {})
   CapApp.addListener('appUrlOpen', (event) => {
-    openDeepLink(event?.url).catch(() => {})
+    openDeepLink(router, auth, event?.url).catch(() => {})
   })
 
   CapApp.addListener('backButton', () => {

@@ -22,7 +22,8 @@ import java.util.Set;
  */
 public final class ScheduleChangeService {
 
-    private static final Object LOCK = new Object();
+    private static final Object LOCK = BackgroundCheckPolicy.LOCK;
+    private static final BackgroundCheckPolicy POLICY = BackgroundCheckPolicy.SCHEDULE;
 
     private ScheduleChangeService() {
     }
@@ -70,19 +71,14 @@ public final class ScheduleChangeService {
         return BaselineAction.DIFF;
     }
 
-    /** 前台对账：raw 是实时课表接口的原始 JSON，term 来自 JS 当前学期。 */
-    public static Result apply(Context context, String raw, TermInfo term, String studentId,
-                               Map<Integer, String> sectionTimes, String detectedBy) {
-        return apply(context, raw, term, studentId, sectionTimes, detectedBy, null);
+    static boolean belongsTo(ScheduleChangeStore.Baseline baseline, String studentId) {
+        return baseline != null && studentId != null && !studentId.isEmpty()
+                && studentId.equals(baseline.studentId);
     }
 
-    /**
-     * @param expectedSavedAt 非空时要求当前基线的 savedAt 未变化；后台拉取期间前台已对账过就跳过，
-     *                        避免拿旧响应覆盖新基线、报出反向变更。
-     */
-    static Result apply(Context context, String raw, TermInfo term, String studentId,
-                        Map<Integer, String> sectionTimes, String detectedBy,
-                        String expectedSavedAt) {
+    /** 前台与后台对账共用，后台调用方在同一把锁下先校验会话及快照。 */
+    public static Result apply(Context context, String raw, TermInfo term, String studentId,
+                               Map<Integer, String> sectionTimes, String detectedBy) {
         if (context == null || raw == null || raw.trim().isEmpty() || term == null || !term.isValid()) {
             return Result.failed();
         }
@@ -96,12 +92,6 @@ public final class ScheduleChangeService {
                 List<ScheduleSession> sessions = ScheduleParser.parse(raw);
                 ScheduleChangeStore.Baseline baseline = ScheduleChangeStore.readBaseline(app);
 
-                // 后台拉取期间前台已经用更新的课表对过账：本轮响应已过时，直接丢弃
-                if (expectedSavedAt != null && baseline != null
-                        && !expectedSavedAt.equals(baseline.savedAt)) {
-                    return Result.failed();
-                }
-
                 BaselineAction action = decide(baseline, term, owner, sessions.size());
                 if (action == BaselineAction.SKIP_EMPTY) {
                     ChangeDebug.warn(app, "新课表为空，跳过本轮对账");
@@ -110,7 +100,8 @@ public final class ScheduleChangeService {
                 }
                 if (action == BaselineAction.RESET) {
                     // 换账号时不展示上一个人的变更历史
-                    if (baseline != null && !owner.equals(baseline.studentId)) {
+                    if (!belongsTo(baseline, owner)) {
+                        ScheduleChangeNotifier.cancelAll(app);
                         ScheduleChangeStore.writeEntries(app, new ArrayList<>(), Calendar.getInstance());
                         ScheduleChangeStore.clearLastSessionExpiredDate(app);
                         WidgetStore.markChangeBadge(app, false);
@@ -225,35 +216,34 @@ public final class ScheduleChangeService {
 
     /** 后台课表对账，与成绩/门户检查并行执行。 */
     private static void checkSchedule(Context app) {
-        ScheduleChangeStore.Baseline baseline = ScheduleChangeStore.readBaseline(app);
-        if (baseline == null || baseline.term == null) return;
-
-        String expectedSavedAt = baseline.savedAt;
+        BackgroundCheckPolicy.Check check = POLICY.begin(app);
+        if (check == null || !ScheduleChangeStore.isEnabled(app)) return;
+        ScheduleChangeStore.Baseline baseline = check.schedule;
         ScheduleFetcher.Result fetched = ScheduleFetcher.fetch(app, baseline.term);
-        if (fetched.sessionExpired) {
-            ScheduleChangeNotifier.notifySessionExpired(app);
-            return;
+        synchronized (LOCK) {
+            // 缺失基线也视为已失效，绝不能因 RESET 把登出前的课表写回。
+            if (!POLICY.current(app, check, ScheduleChangeStore.isEnabled(app))) return;
+            if (fetched.sessionExpired) {
+                ScheduleChangeNotifier.notifySessionExpired(app);
+                return;
+            }
+            if (!fetched.ok) return;
+            Result applied = apply(app, fetched.body, baseline.term, baseline.studentId,
+                    baseline.sectionTimes, "background");
+            if (!applied.ok || applied.newEntries.isEmpty()) return;
+            if (AppVisibility.isForeground()) {
+                ScheduleChangeBridge.emitChanged();
+            } else {
+                ScheduleChangeNotifier.notifyChanges(app, applied.newEntries);
+            }
+            WidgetUpdater.refreshAll(app);
         }
-        if (!fetched.ok) return;
-
-        // 后台不掌握当前登录态，沿用基线归属；换账号会在下次前台对账时重置。
-        boolean foreground = AppVisibility.isForeground();
-        Result applied = apply(app, fetched.body, baseline.term, baseline.studentId,
-                baseline.sectionTimes, "background", expectedSavedAt);
-        if (!applied.ok) return;
-        if (applied.newEntries.isEmpty()) return;
-
-        if (!foreground) {
-            ScheduleChangeNotifier.notifyChanges(app, applied.newEntries);
-        } else {
-            ScheduleChangeBridge.emitChanged();
-        }
-        WidgetUpdater.refreshAll(app);
     }
 
-    public static void markAllRead(Context context) {
+    public static void markAllRead(Context context, String studentId) {
         Context app = context.getApplicationContext();
         synchronized (LOCK) {
+            if (!belongsTo(ScheduleChangeStore.readBaseline(app), studentId)) return;
             ScheduleChangeStore.markAllRead(app);
             WidgetStore.markChangeBadge(app, false);
             ScheduleChangeNotifier.cancelAll(app);
@@ -261,58 +251,53 @@ public final class ScheduleChangeService {
         }
     }
 
-    public static void setEnabled(Context context, boolean enabled) {
+    public static boolean setEnabled(Context context, boolean enabled) {
         Context app = context.getApplicationContext();
         synchronized (LOCK) {
-            ScheduleChangeStore.setEnabled(app, enabled);
-            if (enabled) {
-                ScheduleCheckScheduler.scheduleAll(app);
-            } else {
-                // 课表变更关闭后，如果成绩提醒仍开启，必须保留后台闹钟
-                if (!BackgroundCheckPolicy.isAnyEnabled(app)) {
-                    ScheduleCheckScheduler.cancelAll(app);
-                }
+            boolean wasEnabled = BackgroundCheckPolicy.isAnyEnabled(app);
+            if (!ScheduleChangeStore.setEnabled(app, enabled)) return false;
+            POLICY.onSwitchChanged(app, wasEnabled);
+            if (!enabled) {
                 ScheduleChangeNotifier.cancelAll(app);
                 WidgetStore.markChangeBadge(app, false);
             }
             WidgetUpdater.refreshAll(app);
+            return true;
         }
     }
 
     /** 退出登录：清空基线与历史，避免下一个账号看到上一个人的课表信息。 */
-    public static void clearForLogout(Context context) {
+    public static boolean clearForLogout(Context context) {
         Context app = context.getApplicationContext();
         synchronized (LOCK) {
             // 先按现有条目取消通知，再清日志，否则通知栏会留下旧提醒
             ScheduleChangeNotifier.cancelAll(app);
-            GradeAlertService.clearForLogout(app);
-            PortalAlertService.clearForLogout(app);
-            ScheduleChangeStore.clearBaseline(app);
-            ScheduleChangeStore.writeEntries(app, new ArrayList<>(), Calendar.getInstance());
-            ScheduleChangeStore.clearLastSessionExpiredDate(app);
-            // 退出登录后没有会话，关闭全部后台提醒，避免无意义地访问教务系统
-            ScheduleChangeStore.setEnabled(app, false);
-            GradeAlertStore.setEnabled(app, false);
-            PortalAlertStore.setNoticesEnabled(app, false);
-            PortalAlertStore.setMessagesEnabled(app, false);
+            POLICY.invalidate();
+            boolean cleared = GradeAlertService.clearForLogout(app);
+            cleared &= PortalAlertService.clearForLogout(app);
+            cleared &= ScheduleChangeStore.clearAccount(app);
             ScheduleCheckScheduler.cancelAll(app);
             WidgetStore.markChangeBadge(app, false);
             WidgetUpdater.refreshAll(app);
+            return cleared;
         }
     }
 
     /** 给 JS 的状态快照：条目、未读数、开关、通知权限。 */
-    public static JSONObject state(Context context) {
+    public static JSONObject state(Context context, String studentId) {
         Context app = context.getApplicationContext();
         JSONObject state = new JSONObject();
         try {
-            state.put("enabled", ScheduleChangeStore.isEnabled(app));
-            state.put("unread", ScheduleChangeStore.unreadCount(app));
             state.put("notificationsEnabled", ScheduleChangeNotifier.notificationsEnabled(app));
             JSONArray entries = new JSONArray();
             synchronized (LOCK) {
-                for (ChangeEntry entry : ScheduleChangeStore.readEntries(app)) {
-                    entries.put(entry.toJson());
+                boolean visible = belongsTo(ScheduleChangeStore.readBaseline(app), studentId);
+                state.put("enabled", ScheduleChangeStore.isEnabled(app));
+                state.put("unread", visible ? ScheduleChangeStore.unreadCount(app) : 0);
+                if (visible) {
+                    for (ChangeEntry entry : ScheduleChangeStore.readEntries(app)) {
+                        entries.put(entry.toJson());
+                    }
                 }
             }
             state.put("entries", entries);

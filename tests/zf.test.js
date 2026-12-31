@@ -444,6 +444,77 @@ describe('成绩解析与学期列表', () => {
     expect(terms.map((item) => `${item.xnm}_${item.xqm}`)).toEqual(['2026_3'])
   })
 
+  it('跨月强刷使用新学期候选，离线不丢旧学期，恢复后慢课表不能回写', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date(2027, 0, 15))
+      const api = new ZfAcademicApi()
+      api.term = term
+      api.profile = snapshot.profile
+      const body =
+        '<select name="xnm"><option value="2026">2026</option></select><select name="xqm"><option value="3">第一学期</option><option value="12">第二学期</option></select>'
+      authGet.mockResolvedValueOnce({ status: 200, body })
+      expect((await api.getTerms())[0].xqm).toBe('3')
+      vi.setSystemTime(new Date(2027, 2, 1))
+      authGet.mockRejectedValueOnce(networkError())
+      expect((await api.getTerms({ force: true }))[0].xqm).toBe('3')
+      let release
+      authGet.mockReturnValueOnce(
+        new Promise((resolve) => {
+          release = resolve
+        })
+      )
+      const old = api.getSchedule(term, { force: true })
+      authGet.mockResolvedValueOnce({ status: 200, body })
+      expect((await api.getTerms({ force: true }))[0].xqm).toBe('12')
+      const previous = localStorage.getItem(SNAPSHOT_KEY)
+      release({
+        status: 200,
+        body: JSON.stringify({ xsxx: { XH: snapshot.profile.id }, kbList: [] })
+      })
+      await expect(old).rejects.toThrow('替代')
+      expect(localStorage.getItem(SNAPSHOT_KEY)).toBe(previous)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('迟到的恢复和课表请求不能覆盖最新的对账原文及本机快照', async () => {
+    const api = new ZfAcademicApi()
+    api.profile = snapshot.profile
+    api.term = term
+    const reply = (revision) => ({
+      status: 200,
+      body: JSON.stringify({
+        xsxx: { XH: snapshot.profile.id, XNM: term.xnm, XQM: term.xqm },
+        kbList: [],
+        revision
+      })
+    })
+    let finishRestore, finishFirst
+    authGet.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRestore = resolve
+      })
+    )
+    const restore = api.restoreSession().catch(() => null)
+    authGet.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishFirst = resolve
+      })
+    )
+    const first = api.getSchedule(term, { force: true }).catch(() => null)
+    authGet.mockResolvedValueOnce(reply(3))
+    const latest = await api.getSchedule(term, { force: true })
+    const disk = localStorage.getItem(SNAPSHOT_KEY)
+    finishFirst(reply(2))
+    finishRestore(reply(1))
+    await Promise.all([first, restore])
+    expect(JSON.parse(latest.rawPayload).revision).toBe(3)
+    expect((await api.getSchedule()).rawPayload).toBe(latest.rawPayload)
+    expect(localStorage.getItem(SNAPSHOT_KEY)).toBe(disk)
+  })
+
   it('成绩页不可用时按入学年份生成学期兜底', async () => {
     authGet.mockRejectedValue(networkError())
     const api = new ZfAcademicApi()
@@ -671,7 +742,7 @@ describe('全部学期成绩汇总', () => {
     ])
     expect(authPost).toHaveBeenCalledTimes(3)
     expect(result.groups).toHaveLength(2)
-    expect(result.summary.count).toBe(2)
+    expect(result.summary).toBeNull()
     expect(result.partial).toHaveLength(1)
     expect(result.partial[0].termLabel).toContain('第三学期')
   })

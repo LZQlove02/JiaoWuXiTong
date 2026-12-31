@@ -65,9 +65,16 @@ function termMonday(termStart) {
 }
 
 export function getWeekNumber(termStart, date = new Date()) {
+  if (!termStart) return 1
   const days = diffDays(termMonday(termStart), date)
-  if (days < 0) return 1
+  if (!Number.isFinite(days) || days < 0) return 1
   return Math.floor(days / 7) + 1
+}
+
+// parseWeeks 已为未知周次补全默认教学周；明确的 [] 表示没有适用周，不能当作每周授课。
+export function sessionsInWeek(sessions, week) {
+  if (!Array.isArray(sessions)) return []
+  return sessions.filter((item) => Array.isArray(item?.weeks) && item.weeks.includes(week))
 }
 
 // 第 week 周的周一，供课表网格与日期标签复用，避免两处各算一套

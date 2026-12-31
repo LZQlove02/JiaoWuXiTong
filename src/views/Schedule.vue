@@ -307,6 +307,7 @@ const {
   markOfItem: changeMarkOf
 } = useChangeMarks({
   entries: toRef(changes, 'entries'),
+  term: currentTerm,
   selectedWeek,
   currentWeek,
   visibleSessions

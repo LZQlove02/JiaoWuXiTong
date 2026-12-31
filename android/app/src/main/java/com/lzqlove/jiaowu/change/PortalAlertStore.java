@@ -47,12 +47,16 @@ public final class PortalAlertStore {
         return isNoticesEnabled(context) || isMessagesEnabled(context);
     }
 
-    public static void setNoticesEnabled(Context context, boolean enabled) {
-        prefs(context).edit().putBoolean(KEY_NOTICES_ENABLED, enabled).apply();
+    static boolean clearAccount(Context context) {
+        return prefs(context).edit().clear().commit();
     }
 
-    public static void setMessagesEnabled(Context context, boolean enabled) {
-        prefs(context).edit().putBoolean(KEY_MESSAGES_ENABLED, enabled).apply();
+    public static boolean setNoticesEnabled(Context context, boolean enabled) {
+        return prefs(context).edit().putBoolean(KEY_NOTICES_ENABLED, enabled).commit();
+    }
+
+    public static boolean setMessagesEnabled(Context context, boolean enabled) {
+        return prefs(context).edit().putBoolean(KEY_MESSAGES_ENABLED, enabled).commit();
     }
 
     public static String readStudentId(Context context) {

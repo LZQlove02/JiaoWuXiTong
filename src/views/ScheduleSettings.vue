@@ -25,7 +25,7 @@
 
     <h2 class="section-title">各节时间</h2>
     <section class="card">
-      <div v-for="section in draftCount" :key="section" class="time-row">
+      <div v-for="section in renderedCount" :key="section" class="time-row">
         <span class="section-label">第 {{ section }} 节</span>
         <div class="time-inputs">
           <input
@@ -87,6 +87,10 @@ const confirmReset = ref(false)
 let toastTimer = null
 
 const error = computed(() => validateScheduleDraft(draftCount.value, draftTimes.value))
+// 保留原输入供校验，渲染不能越过 draftTimes 的合法下标。
+const renderedCount = computed(() =>
+  Math.min(MAX_PERIODS, Math.max(MIN_PERIODS, Math.trunc(Number(draftCount.value)) || MIN_PERIODS))
+)
 
 function cloneTimes(source) {
   const result = {}
@@ -98,7 +102,7 @@ function cloneTimes(source) {
 }
 
 function changeCount(step) {
-  const next = Number(draftCount.value) + step
+  const next = renderedCount.value + step
   draftCount.value = Math.min(Math.max(next, MIN_PERIODS), MAX_PERIODS)
 }
 

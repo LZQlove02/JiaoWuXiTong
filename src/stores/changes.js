@@ -1,6 +1,9 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useAuthStore } from './auth'
+import { useGradeAlertStore } from './gradeAlert'
+import { usePortalAlertStore } from './portalAlert'
+import { sessionVersion } from '../utils/sessionState'
 import { useScheduleSettingsStore } from './scheduleSettings'
 import {
   addScheduleChangeListener,
@@ -34,6 +37,21 @@ export const useChangesStore = defineStore('changes', () => {
 
   let listening = false
   let stopListening = null
+  let accountRevision = 0
+
+  // 入队时捕获归属，而非轮到执行时才读取新账号。显式清理也要失效同一会话下的读取。
+  function captureAccount() {
+    const studentId = String(auth.user?.id || '')
+    const version = sessionVersion()
+    const revision = accountRevision
+    return {
+      studentId,
+      current: () =>
+        version === sessionVersion() &&
+        revision === accountRevision &&
+        studentId === String(auth.user?.id || '')
+    }
+  }
 
   const bannerCount = computed(() => (enabled.value ? unread.value : 0))
   const bannerVisible = computed(() => bannerCount.value > 0)
@@ -76,7 +94,9 @@ export const useChangesStore = defineStore('changes', () => {
       loaded.value = true
       return
     }
-    const state = await getScheduleChangeState()
+    const account = captureAccount()
+    const state = await getScheduleChangeState(account.studentId)
+    if (!account.current()) return
     if (!state) {
       // 原生桥失败：给出错误态，不能伪装成「最近 30 天没有变更」
       error.value = '变更记录加载失败'
@@ -85,6 +105,7 @@ export const useChangesStore = defineStore('changes', () => {
     }
     applyState(state)
     const times = await getCheckTimes()
+    if (!account.current()) return
     if (times && times.morning && times.noon) {
       checkTimes.value = { morning: times.morning, noon: times.noon }
     }
@@ -92,8 +113,9 @@ export const useChangesStore = defineStore('changes', () => {
 
   async function refresh() {
     if (!scheduleChangeAvailable()) return
-    const state = await getScheduleChangeState()
-    if (state) {
+    const account = captureAccount()
+    const state = await getScheduleChangeState(account.studentId)
+    if (account.current() && state) {
       applyState(state)
       error.value = ''
     }
@@ -106,27 +128,42 @@ export const useChangesStore = defineStore('changes', () => {
    */
   let applyQueue = Promise.resolve()
 
+  function resetForAccount() {
+    accountRevision++
+    applyQueue = Promise.resolve()
+    entries.value = []
+    unread.value = 0
+    enabled.value = false
+    applying.value = false
+    loaded.value = false
+    error.value = ''
+    useGradeAlertStore().resetForAccount()
+    usePortalAlertStore().resetForAccount()
+  }
+
   function applyFromSchedule(schedule) {
     if (!schedule || !schedule.rawPayload) return applyQueue
     if (schedule.offline) return applyQueue
     const term = schedule.term
     if (!term || !term.xnm || !term.xqm || !term.startDate) return applyQueue
     if (!scheduleChangeAvailable()) return applyQueue
+    const account = captureAccount()
+    if (!account.studentId) return applyQueue
     applyQueue = applyQueue
-      .then(() => runApply(schedule))
+      .then(() => account.current() && runApply(schedule, account))
       .catch(() => {
         // 单次对账失败不阻断后续队列，下次实时课表到达仍会重试
       })
     return applyQueue
   }
 
-  async function runApply(schedule) {
+  async function runApply(schedule, account) {
     const term = schedule.term
     applying.value = true
     try {
       const state = await applyScheduleChange({
         raw: schedule.rawPayload,
-        studentId: String(auth.user?.id || ''),
+        studentId: account.studentId,
         term: {
           xnm: String(term.xnm),
           xqm: String(term.xqm),
@@ -134,15 +171,16 @@ export const useChangesStore = defineStore('changes', () => {
         },
         sectionTimes: scheduleSettings.times
       })
+      if (!account.current()) return
       applyState(state)
       if (state) {
         // 首次成功对账后申请一次；是否真正弹框由原生判断（前台 / 未问过 / 未授权）
         maybeRequestChangeNotificationPermission().then((result) => {
-          if (result?.asked) refresh()
+          if (account.current() && result?.asked) refresh()
         })
       }
     } finally {
-      applying.value = false
+      if (account.current()) applying.value = false
     }
   }
 
@@ -152,7 +190,9 @@ export const useChangesStore = defineStore('changes', () => {
       unread.value = 0
       return
     }
-    applyState(await markAllChangesRead())
+    const account = captureAccount()
+    const state = await markAllChangesRead(account.studentId)
+    if (account.current()) applyState(state)
   }
 
   async function setEnabled(value) {
@@ -162,7 +202,11 @@ export const useChangesStore = defineStore('changes', () => {
       if (!next) unread.value = 0
       return
     }
-    applyState(await setScheduleChangeEnabled(next))
+    const account = captureAccount()
+    const state = await setScheduleChangeEnabled(next, account.studentId)
+    if (!account.current() || state?.enabled !== next)
+      throw new Error('课表变更提醒设置失败，请重试')
+    applyState(state)
   }
 
   async function requestNotificationPermission() {
@@ -186,9 +230,10 @@ export const useChangesStore = defineStore('changes', () => {
       return checkTimes.value
     }
     const result = await saveCheckTimes(morning, noon)
-    if (result && result.morning && result.noon) {
-      checkTimes.value = { morning: result.morning, noon: result.noon }
+    if (result?.morning !== morning || result?.noon !== noon) {
+      throw new Error('检查时间设置失败，请重试')
     }
+    checkTimes.value = { morning, noon }
     return checkTimes.value
   }
 
@@ -198,9 +243,10 @@ export const useChangesStore = defineStore('changes', () => {
       return checkTimes.value
     }
     const result = await resetCheckTimes()
-    if (result && result.morning && result.noon) {
-      checkTimes.value = { morning: result.morning, noon: result.noon }
+    if (result?.morning !== '07:10' || result?.noon !== '12:50') {
+      throw new Error('恢复默认失败，请重试')
     }
+    checkTimes.value = { morning: result.morning, noon: result.noon }
     return checkTimes.value
   }
 
@@ -232,6 +278,7 @@ export const useChangesStore = defineStore('changes', () => {
     bannerVisible,
     badgeText,
     latest,
+    resetForAccount,
     init,
     refresh,
     applyFromSchedule,

@@ -42,11 +42,13 @@ public final class SessionKeepAliveScheduler {
      * 否则用户每打开一次 App 都会把退避重置为 30 分钟，后台请求与设置页展示都会失真。
      */
     public static void resumeOnLaunch(Context context) {
-        if (!SessionKeepAliveStore.isEnabled(context)) {
-            cancel(context);
-            return;
+        synchronized (AuthCookieStore.class) {
+            if (!SessionKeepAliveStore.isEnabled(context)) {
+                cancel(context);
+                return;
+            }
+            scheduleNext(context);
         }
-        scheduleNext(context);
     }
 
     static void scheduleNext(Context context) {

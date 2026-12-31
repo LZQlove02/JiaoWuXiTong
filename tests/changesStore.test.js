@@ -21,6 +21,7 @@ vi.mock('../src/native/scheduleChangeBridge', () => ({
 
 import {
   applyScheduleChange,
+  getCheckTimes,
   getScheduleChangeState,
   markAllChangesRead,
   maybeRequestChangeNotificationPermission,
@@ -71,11 +72,27 @@ describe('changes store', () => {
 
   it('init 读取原生状态并给出提醒条数据', async () => {
     await changes.init()
+    expect(getScheduleChangeState).toHaveBeenCalledWith('test-student-1')
     expect(changes.loaded).toBe(true)
     expect(changes.unread).toBe(1)
     expect(changes.bannerVisible).toBe(true)
     expect(changes.bannerCount).toBe(1)
     expect(changes.latest.id).toBe('c_1')
+  })
+
+  it('换号时忽略延迟返回的检查时间', async () => {
+    let finish
+    getCheckTimes.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    )
+    const stale = changes.init()
+    await vi.waitFor(() => expect(getCheckTimes).toHaveBeenCalled())
+    changes.resetForAccount()
+    finish({ morning: '06:00', noon: '12:00' })
+    await stale
+    expect(changes.checkTimes).toEqual({ morning: '07:10', noon: '12:50' })
   })
 
   it('原生返回 null 时结束加载态并给出错误态', async () => {
@@ -129,10 +146,21 @@ describe('changes store', () => {
     expect(changes.entries[0].read).toBe(true)
   })
 
+  it('换号时已经在途的状态读取不能恢复账号 A 的记录', async () => {
+    await changes.init()
+    const stale = changes.refresh()
+    changes.resetForAccount()
+    useAuthStore().user = { id: 'B' }
+    await stale
+    expect(changes.entries).toEqual([])
+    expect(changes.unread).toBe(0)
+    expect(changes.enabled).toBe(false)
+  })
+
   it('关闭开关后未读归零、提醒条隐藏', async () => {
     await changes.init()
     await changes.setEnabled(false)
-    expect(setScheduleChangeEnabled).toHaveBeenCalledWith(false)
+    expect(setScheduleChangeEnabled).toHaveBeenCalledWith(false, 'test-student-1')
     expect(changes.enabled).toBe(false)
     expect(changes.unread).toBe(0)
     expect(changes.bannerVisible).toBe(false)

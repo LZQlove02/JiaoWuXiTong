@@ -215,8 +215,13 @@ public final class ScheduleChangeStore {
         return prefs(context).getBoolean(KEY_ENABLED, false);
     }
 
-    public static void setEnabled(Context context, boolean enabled) {
-        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply();
+    static boolean clearAccount(Context context) {
+        return prefs(context).edit().remove(KEY_BASELINE).remove(KEY_ENTRIES)
+                .remove(KEY_LAST_EXPIRED).remove(KEY_ENABLED).commit();
+    }
+
+    public static boolean setEnabled(Context context, boolean enabled) {
+        return prefs(context).edit().putBoolean(KEY_ENABLED, enabled).commit();
     }
 
     public static boolean hasAskedNotification(Context context) {

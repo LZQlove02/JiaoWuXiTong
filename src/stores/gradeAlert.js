@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { sessionVersion } from '../utils/sessionState'
 import {
   getGradeAlertState,
   scheduleChangeAvailable,
@@ -15,6 +16,13 @@ export const useGradeAlertStore = defineStore('gradeAlert', () => {
   const enabled = ref(false)
   const notificationsEnabled = ref(true)
   const loaded = ref(false)
+  let accountRevision = 0
+
+  function resetForAccount() {
+    accountRevision++
+    enabled.value = false
+    loaded.value = false
+  }
 
   function applyState(state) {
     if (!state) return
@@ -30,7 +38,10 @@ export const useGradeAlertStore = defineStore('gradeAlert', () => {
       loaded.value = true
       return
     }
+    const version = sessionVersion()
+    const revision = accountRevision
     const state = await getGradeAlertState()
+    if (version !== sessionVersion() || revision !== accountRevision) return
     if (state) applyState(state)
     else loaded.value = true
   }
@@ -41,13 +52,19 @@ export const useGradeAlertStore = defineStore('gradeAlert', () => {
       enabled.value = next
       return
     }
-    applyState(await setGradeAlertEnabled(next))
+    const version = sessionVersion()
+    const revision = accountRevision
+    const state = await setGradeAlertEnabled(next)
+    if (version !== sessionVersion() || revision !== accountRevision || state?.enabled !== next)
+      throw new Error('成绩提醒设置失败，请重试')
+    applyState(state)
   }
 
   return {
     enabled,
     notificationsEnabled,
     loaded,
+    resetForAccount,
     init,
     setEnabled
   }

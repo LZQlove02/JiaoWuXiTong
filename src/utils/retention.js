@@ -1,7 +1,14 @@
 // 本地数据保留期限：个人缓存最长 30 天，公开内容缓存最长 7 天。
 // 启动时清理超期条目，避免退出登录前长期堆积历史数据。
 // 个人数据在 App 内走 secureCache（加密存储），这里同时处理加密层与旧版 localStorage 明文。
-import { isSecureCacheReady, readSecure, removeSecure, secureKeys } from './secureCache'
+import {
+  clearLocalPrefixes,
+  clearSecure,
+  isSecureCacheReady,
+  readSecure,
+  removeSecure,
+  secureKeys
+} from './secureCache'
 
 export const PERSONAL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 export const PUBLIC_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
@@ -9,6 +16,15 @@ export const PUBLIC_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 const PERSONAL_PREFIXES = ['jiaowu.data.v1.', 'jiaowu.portal.v1.']
 const PUBLIC_PREFIX = 'jiaowu.cache.public.v1.'
 const SNAPSHOT_KEY = 'jiaowu.zf.snapshot.v1'
+
+// 设置页仅清业务缓存，保留恢复登录及离线课表所需的快照。退出、换号和到期均不保留。
+export function clearPersonalCaches({ keepSnapshot = false } = {}) {
+  return clearSecure(keepSnapshot ? PERSONAL_PREFIXES : undefined)
+}
+
+export function clearPublicCaches() {
+  return clearLocalPrefixes([PUBLIC_PREFIX])
+}
 
 function isExpired(value, limit, now) {
   const time = typeof value === 'number' ? value : Date.parse(value)

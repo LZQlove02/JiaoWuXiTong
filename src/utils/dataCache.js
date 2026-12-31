@@ -43,5 +43,5 @@ export function writeDataCache(key, data) {
 }
 
 export function clearDataCaches() {
-  clearSecure([PREFIX])
+  return clearSecure([PREFIX])
 }

@@ -16,7 +16,7 @@ final class HttpExecutor {
 
     /** 会话 Cookie 的回写接口；公开请求传 null。 */
     interface CookieHandler {
-        String header();
+        String header() throws IOException;
 
         void onResponseHeaders(List<String> setCookies);
     }
@@ -70,6 +70,7 @@ final class HttpExecutor {
             }
             if (keepCookies && cookies != null) {
                 String cookie = cookies.header();
+                nextBuilder.removeHeader("Cookie");
                 if (cookie != null && !cookie.isEmpty()) {
                     nextBuilder.header("Cookie", cookie);
                 }

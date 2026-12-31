@@ -103,7 +103,7 @@ export const useAcademicStore = defineStore('academic', () => {
   let scheduleRequest = null
   let scheduleRequestKey = ''
   let scheduleToken = 0
-  let gradesToken = 0
+  let gradesRequest = null
   // 账号代次：reset() 时 +1。没有独立 token 的业务域（评教/选课/通知/消息/学期）
   // 用它丢弃上一个账号残留的响应，避免退出后旧数据落进新会话首帧。
   let dataEpoch = 0
@@ -122,9 +122,10 @@ export const useAcademicStore = defineStore('academic', () => {
   }
 
   // 学期列表在首页刷新与页面挂载时可能并发触发：共享同一个在途请求
+  let termsToken = 0
   function loadTerms(options = {}) {
     if (!options.force && termsRequest) return termsRequest
-    const request = loadTermsInternal()
+    const request = loadTermsInternal(options, ++termsToken)
     termsRequest = request
     request
       .finally(() => {
@@ -134,20 +135,34 @@ export const useAcademicStore = defineStore('academic', () => {
     return request
   }
 
-  async function loadTermsInternal() {
+  async function loadTermsInternal(options, token) {
     const epoch = dataEpoch
+    const stale = () => epoch !== dataEpoch || token !== termsToken
     setError('terms', '')
     termsLoading.value = true
     try {
-      const list = await api.getTerms()
-      if (epoch !== dataEpoch) return
+      const list = await api.getTerms(options)
+      if (stale()) return
       terms.value = list
-      currentTerm.value = list.find((item) => item.isCurrent) || list[0] || null
+      const next = list.find((item) => item.isCurrent) || list[0] || null
+      // 不能把旧学期的课程按新日历显示，或让旧请求把当前学期改回去。
+      if (scheduleRequest && scheduleRequestKey !== scheduleKey(next)) {
+        scheduleToken += 1
+        scheduleRequest = null
+        scheduleRequestKey = ''
+        scheduleLoading.value = false
+      }
+      if (schedule.value && !sameTerm(schedule.value.term, next)) {
+        schedule.value = null
+        scheduleFetchedAt = 0
+        setError('schedule', '')
+      }
+      currentTerm.value = next
     } catch (err) {
-      if (epoch !== dataEpoch) return
+      if (stale()) return
       setError('terms', err.message || '学期信息加载失败')
     } finally {
-      if (epoch === dataEpoch) termsLoading.value = false
+      if (!stale()) termsLoading.value = false
     }
   }
 
@@ -218,119 +233,101 @@ export const useAcademicStore = defineStore('academic', () => {
     if (data.term) currentTerm.value = data.term
   }
 
-  async function loadGrades(term = currentTerm.value, options = {}) {
-    const force = options.force === true
-    const key = gradeCacheKey(term)
-    if (
-      !force &&
-      grades.value &&
-      gradesFetchedKey === key &&
-      Date.now() - gradesFetchedAt < GRADES_FRESH_MS
-    ) {
-      return grades.value
-    }
-    const token = ++gradesToken
-    gradesProgress.value = { done: 0, total: 0 }
-    const loaded = grades.value
-    // 切换学期或从「全部学期」切回单学期时先清掉旧数据，避免旧响应/旧缓存串台
-    if (term && loaded && (loaded.all || (loaded.term && !sameTerm(loaded.term, term)))) {
-      grades.value = null
-      gradesOffline.value = false
-      gradesCachedAt.value = ''
-      gradesExpired.value = false
-    }
-
-    const cached = readDataCache(key, GRADES_TTL)
-    if (!grades.value && cached?.data) {
-      grades.value = cached.data
-      gradesCachedAt.value = cached.cachedAt
-      gradesExpired.value = cached.expired
-    }
-
-    gradesLoading.value = true
-    setError('grades', '')
-    try {
-      const data = await api.getGrades(term)
-      if (token !== gradesToken) return
-      gradesFetchedKey = key
-      gradesFetchedAt = Date.now()
-      grades.value = data
-      gradesOffline.value = false
-      gradesExpired.value = false
-      const cacheTime = writeDataCache(key, data)
-      gradesCachedAt.value = data.fetchedAt || cacheTime
-    } catch (err) {
-      if (token !== gradesToken) return
-      gradesFetchedAt = 0
-      if (grades.value) {
-        // 断网时保留缓存并标注来源，不把「有数据」误报成「暂无成绩」
-        gradesOffline.value = true
-        gradesExpired.value = Boolean(readDataCache(key, GRADES_TTL)?.expired)
-      } else {
-        setError('grades', err.message || '成绩加载失败')
-      }
-    } finally {
-      if (token === gradesToken) gradesLoading.value = false
-    }
+  function loadGrades(term = currentTerm.value, options = {}) {
+    return loadGradeTarget(term, null, options)
   }
 
-  async function loadAllGrades(termList = terms.value, options = {}) {
-    const force = options.force === true
-    const cacheKey = 'grades.all'
+  function loadAllGrades(termList = terms.value, options = {}) {
+    return loadGradeTarget(null, termList, options)
+  }
+
+  function cancelGrades() {
+    gradesRequest = null
+    gradesLoading.value = false
+    gradesProgress.value = { done: 0, total: 0 }
+  }
+
+  function loadGradeTarget(term, termList, options) {
+    const all = Array.isArray(termList)
+    const cacheKey = all ? 'grades.all' : gradeCacheKey(term)
+    // 汇总包含没有成绩的学期，不能只根据非空 groups 判断缓存范围。
+    const termKeys = all ? termList.map(scheduleKey).join(',') : ''
+    const key = all ? `${cacheKey}:${termKeys}` : cacheKey
+    const reusable = (data) => {
+      if (!data || data.truncated || data.partial?.length) return false
+      if (all) {
+        return data.all && termKeys && data.termKeys === termKeys && Array.isArray(data.groups)
+      }
+      return !data.all && sameTerm(data.term, term) && Array.isArray(data.grades)
+    }
+
+    if (gradesRequest?.key === key) return gradesRequest.promise
     if (
-      !force &&
-      grades.value &&
-      gradesFetchedKey === cacheKey &&
+      !gradesRequest &&
+      !options.force &&
+      gradesFetchedKey === key &&
+      reusable(grades.value) &&
       Date.now() - gradesFetchedAt < GRADES_FRESH_MS
     ) {
-      return grades.value
-    }
-    const token = ++gradesToken
-    grades.value = null
-    gradesOffline.value = false
-    gradesCachedAt.value = ''
-    gradesExpired.value = false
-
-    const cached = readDataCache(cacheKey, GRADES_TTL)
-    if (cached?.data) {
-      grades.value = cached.data
-      gradesCachedAt.value = cached.cachedAt
-      gradesExpired.value = cached.expired
+      return Promise.resolve(grades.value)
     }
 
+    // 在读缓存前更换在途请求，切换目标、卸载和 reset 都会使旧响应失效。
+    const request = { key, promise: null }
+    gradesRequest = request
+    const isCancelled = () => gradesRequest !== request
+    gradesFetchedKey = ''
+    gradesFetchedAt = 0
     gradesLoading.value = true
-    gradesProgress.value = { done: 0, total: termList.length }
+    gradesProgress.value = { done: 0, total: all ? termList.length : 0 }
     setError('grades', '')
-    try {
-      const data = await api.getAllGrades(termList, {
-        onProgress: (done, total) => {
-          if (token === gradesToken) gradesProgress.value = { done, total }
-        },
-        isCancelled: () => token !== gradesToken
-      })
-      if (token !== gradesToken) return
-      gradesFetchedKey = cacheKey
-      gradesFetchedAt = Date.now()
-      grades.value = data
-      gradesOffline.value = false
-      gradesExpired.value = false
-      const cacheTime = writeDataCache(cacheKey, data)
-      gradesCachedAt.value = data.fetchedAt || cacheTime
-    } catch (err) {
-      if (token !== gradesToken) return
-      gradesFetchedAt = 0
-      if (grades.value) {
-        gradesOffline.value = true
-        gradesExpired.value = Boolean(readDataCache(cacheKey, GRADES_TTL)?.expired)
-      } else {
-        setError('grades', err.message || '成绩加载失败')
-      }
-    } finally {
-      if (token === gradesToken) {
-        gradesLoading.value = false
-        gradesProgress.value = { done: 0, total: 0 }
-      }
+    const cached = readDataCache(cacheKey, GRADES_TTL)
+    if (!reusable(grades.value)) {
+      // 旧版只在发现条数不足时设置 true，缺少标记的快照无法证明分页已取完。
+      grades.value = cached?.data?.truncated === false && reusable(cached.data) ? cached.data : null
+      gradesCachedAt.value = grades.value ? cached.cachedAt : ''
+      gradesExpired.value = Boolean(grades.value && cached.expired)
     }
+    gradesOffline.value = false
+
+    request.promise = (async () => {
+      try {
+        const data = all
+          ? await api.getAllGrades(termList, {
+              isCancelled,
+              onProgress: (done, total) => {
+                if (!isCancelled()) gradesProgress.value = { done, total }
+              }
+            })
+          : await api.getGrades(term, { isCancelled })
+        if (isCancelled()) return
+        if (!all && term && !sameTerm(data.term, term)) {
+          throw new Error('返回成绩与所选学期不一致，请重试')
+        }
+        const result = all ? { ...data, termKeys } : data
+        grades.value = result
+        gradesExpired.value = false
+        gradesCachedAt.value = ''
+        // 保留本次可见的明细，但不让残缺结果覆盖最近一次完整快照或命中新鲜期。
+        if (reusable(result)) {
+          gradesFetchedKey = key
+          gradesFetchedAt = Date.now()
+          const cacheTime = writeDataCache(cacheKey, { ...result, truncated: false })
+          gradesCachedAt.value = result.fetchedAt || cacheTime
+        }
+      } catch (err) {
+        if (isCancelled()) return
+        if (grades.value) {
+          gradesOffline.value = true
+          gradesExpired.value = Boolean(cached?.expired)
+        } else {
+          setError('grades', err.message || '成绩加载失败')
+        }
+      } finally {
+        if (!isCancelled()) cancelGrades()
+      }
+    })()
+    return request.promise
   }
 
   // 课程详情优先用已加载的课表组装：只读态/断网时也能看缓存，
@@ -426,7 +423,7 @@ export const useAcademicStore = defineStore('academic', () => {
 
   async function loadEvaluations() {
     return loadCachedResource({
-      key: 'evaluations',
+      key: 'evaluations.v2',
       ttl: EVALUATIONS_TTL,
       target: evaluations,
       loading: evaluationsLoading,
@@ -566,8 +563,7 @@ export const useAcademicStore = defineStore('academic', () => {
     scheduleRequestKey = ''
     termsRequest = null
     scheduleToken += 1
-    gradesToken += 1
-    gradesProgress.value = { done: 0, total: 0 }
+    cancelGrades()
     scheduleFetchedAt = 0
     gradesFetchedAt = 0
     gradesFetchedKey = ''
@@ -631,6 +627,7 @@ export const useAcademicStore = defineStore('academic', () => {
     applySnapshotSchedule,
     loadGrades,
     loadAllGrades,
+    cancelGrades,
     loadEvaluations,
     loadCourseSelection,
     loadPortalNotices,

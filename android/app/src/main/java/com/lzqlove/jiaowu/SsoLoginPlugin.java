@@ -31,7 +31,9 @@ public class SsoLoginPlugin extends Plugin {
     private static final int DEFAULT_SILENT_TIMEOUT_MS = 12000;
     /** 同一时刻只允许一次补保活，避免快速切前台并发打网络。 */
     private static final AtomicBoolean topUpRunning = new AtomicBoolean(false);
-    /** 票据副本的补录来源：统一认证登录页与根域各读一次（CASTGC 常挂 Path=/authserver）。 */
+    // 仅本进程刚提交的已验证登录允许在首次打开保活开关时补录 WebView 票据。
+    private static long verifiedGeneration = -1;
+    /** 统一认证登录页与根域各读一次（CASTGC 常挂 Path=/authserver）。 */
     private static final String AUTH_LOGIN_COOKIE_URL = "https://authserver.lzzy.net/authserver/login";
     private static final String AUTH_ROOT_COOKIE_URL = "https://authserver.lzzy.net";
 
@@ -44,15 +46,19 @@ public class SsoLoginPlugin extends Plugin {
     /** 明确退出登录：清除 CASTGC 会话与挑战 Cookie，保证可切换账号。 */
     @PluginMethod
     public void clearSession(PluginCall call) {
+        boolean cleared;
+        synchronized (AuthCookieStore.class) {
+            AuthCookieStore.invalidate();
+            cleared = SsoTicketStore.clear(getContext());
+            SessionKeepAliveScheduler.cancel(getContext());
+            SessionKeepAliveStore.clear(getContext());
+        }
         CookieManager manager = CookieManager.getInstance();
         SsoCookieCleaner.expireSsoSession(manager);
         SsoCookieCleaner.expireZfjw(manager);
         manager.flush();
-        SsoTicketStore.clear(getContext());
-        SessionKeepAliveScheduler.cancel(getContext());
-        // 明确退出登录：上一个会话的保活历史不再适用于新账号，一并清掉观测字段
-        SessionKeepAliveStore.clear(getContext());
-        call.resolve();
+        if (cleared) call.resolve();
+        else call.reject("登录票据未能清除，请重试");
     }
 
     /** 设置页「保持登录」开关：首次登录说明同意后默认开启，约每 30 分钟后台维持一次会话。 */
@@ -60,22 +66,35 @@ public class SsoLoginPlugin extends Plugin {
     public void setKeepAlive(PluginCall call) {
         Boolean enabled = call.getBoolean("enabled");
         boolean on = enabled != null && enabled;
-        SessionKeepAliveStore.setEnabled(getContext(), on);
-        if (on) {
-            // 旧版本登录或登录时还没开启保活时没有票据副本，这里从 WebView 补一份
-            ensureTicketFromWebView();
-            SessionKeepAliveScheduler.resumeIfEnabled(getContext());
-        } else {
-            SessionKeepAliveScheduler.cancel(getContext());
-            // 关闭即删副本：文案承诺「关闭/撤回后删除」，也避免 WebView 之外的长期票据残留
-            SsoTicketStore.clear(getContext());
+        synchronized (AuthCookieStore.class) {
+            SessionKeepAliveStore.setEnabled(getContext(), on);
+            if (on) {
+                if (verifiedGeneration == AuthCookieStore.generation()
+                        && AuthCookieStore.hasStoredCookie(getContext())) {
+                    ensureTicketFromWebView(getContext());
+                }
+                SessionKeepAliveScheduler.resumeIfEnabled(getContext());
+            } else {
+                AuthCookieStore.invalidateKeepAlive();
+                boolean cleared = SsoTicketStore.clear(getContext());
+                SessionKeepAliveScheduler.cancel(getContext());
+                if (!cleared) {
+                    call.reject("登录票据未能清除，请重试");
+                    return;
+                }
+            }
         }
         call.resolve(keepAliveState());
     }
 
-    /** 从 WebView Cookie 补录票据副本；已有副本、没有票据或 WebView 未就绪时静默跳过。 */
-    private void ensureTicketFromWebView() {
-        if (!SsoTicketStore.load(getContext()).isEmpty()) return;
+    /** 仅由学号校验通过后的 setAuthCookies 在会话锁内调用。 */
+    static void onVerifiedLogin(Context context) {
+        verifiedGeneration = AuthCookieStore.generation();
+        if (SessionKeepAliveStore.isEnabled(context)) ensureTicketFromWebView(context);
+    }
+
+    private static void ensureTicketFromWebView(Context context) {
+        if (!SsoTicketStore.load(context).isEmpty()) return;
         try {
             CookieManager manager = CookieManager.getInstance();
             String raw = manager.getCookie(AUTH_LOGIN_COOKIE_URL);
@@ -89,7 +108,7 @@ public class SsoLoginPlugin extends Plugin {
                 if (!"CASTGC".equals(name) && !"TGC".equals(name)) continue;
                 String value = pair.substring(index + 1).trim();
                 if (!value.isEmpty()) {
-                    SsoTicketStore.save(getContext(), name + "=" + value);
+                    SsoTicketStore.save(context, name + "=" + value);
                     return;
                 }
             }
@@ -110,6 +129,7 @@ public class SsoLoginPlugin extends Plugin {
     @PluginMethod
     public void checkKeepAliveNow(PluginCall call) {
         Context context = getContext();
+        long epoch = AuthCookieStore.keepAliveGeneration();
         if (!SessionKeepAliveStore.isEnabled(context) || !AuthCookieStore.hasStoredCookie(context)) {
             call.resolve(keepAliveTopUpState("SKIPPED", "inactive"));
             return;
@@ -131,7 +151,7 @@ public class SsoLoginPlugin extends Plugin {
             public void run() {
                 try {
                     SessionKeepAliveService.Result result =
-                            SessionKeepAliveService.checkNowAndReschedule(getContext());
+                            SessionKeepAliveService.checkNowAndReschedule(getContext(), epoch);
                     // 只记录结果，不记录 Cookie 或响应内容
                     DebugLog.i("JiaowuKeepAlive", "前台补保活 " + result);
                     pending.resolve(keepAliveTopUpState(result.name(), null));
@@ -157,6 +177,12 @@ public class SsoLoginPlugin extends Plugin {
      */
     @PluginMethod
     public void silentRelogin(PluginCall call) {
+        long epoch;
+        synchronized (AuthCookieStore.class) {
+            epoch = AuthCookieStore.keepAliveGeneration();
+            // 后续 WebView 可能换票，只有这次校验成功才能再次补录。
+            verifiedGeneration = -1;
+        }
         CookieManager manager = CookieManager.getInstance();
         // WebView 在进程重启后可能已丢失会话票据；只要还有加密副本就继续尝试，
         // 由 SsoLoginActivity 在加载前把副本写回 CookieManager。
@@ -169,6 +195,7 @@ public class SsoLoginPlugin extends Plugin {
         Intent intent = new Intent();
         intent.setClassName(getContext(), getContext().getPackageName() + ".SilentSsoLoginActivity");
         intent.putExtra(SsoLoginActivity.EXTRA_SILENT, true);
+        intent.putExtra(SsoLoginActivity.EXTRA_EPOCH, epoch);
         intent.putExtra(SsoLoginActivity.EXTRA_TIMEOUT_MS, timeout);
         startActivityForResult(call, intent, "handleSilentResult");
     }

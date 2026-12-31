@@ -33,6 +33,7 @@ import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -46,7 +47,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
-import com.lzqlove.jiaowu.keepalive.SessionKeepAliveStore;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -76,6 +76,7 @@ public class SsoLoginActivity extends Activity {
     static final String EXTRA_SILENT = "silent";
     static final String EXTRA_TIMEOUT_MS = "timeoutMs";
     static final String EXTRA_REASON = "reason";
+    static final String EXTRA_EPOCH = "sessionEpoch";
     // 冷启动时 TLS 预检、CAS 跳转与教务首页加载都可能较慢；
     // 超时从真正加载页面开始计，6 秒很容易把可恢复的会话误判为失败
     private static final int DEFAULT_SILENT_TIMEOUT_MS = 12000;
@@ -201,6 +202,7 @@ public class SsoLoginActivity extends Activity {
     private TextView forwardButton;
     private TextView addressBar;
     private ProgressBar progressBar;
+    private long silentEpoch;
     private boolean finished;
     private boolean sslDialogShown;
     private boolean preflightRunning;
@@ -218,6 +220,7 @@ public class SsoLoginActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         silent = getIntent().getBooleanExtra(EXTRA_SILENT, false);
+        silentEpoch = getIntent().getLongExtra(EXTRA_EPOCH, -1);
         silentTimeoutMs = Math.min(Math.max(
                 getIntent().getIntExtra(EXTRA_TIMEOUT_MS, DEFAULT_SILENT_TIMEOUT_MS),
                 MIN_SILENT_TIMEOUT_MS), MAX_SILENT_TIMEOUT_MS);
@@ -325,9 +328,17 @@ public class SsoLoginActivity extends Activity {
                                         WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 // 子资源失败不打扰用户；主文档失败才提示，和桌面浏览器的错误提示一致
-                if (!silent && request != null && request.isForMainFrame()) {
-                    setStatusText("页面加载失败：" + error.getDescription());
-                }
+                if (request == null || !request.isForMainFrame()) return;
+                if (silent) finishSilent("network");
+                else setStatusText("页面加载失败：" + error.getDescription());
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request,
+                                            WebResourceResponse response) {
+                super.onReceivedHttpError(view, request, response);
+                // 403、限流、维护等错误页即使带有登录表单，也不能作为票据失效证据。
+                if (silent && request != null && request.isForMainFrame()) finishSilent("network");
             }
 
             @Override
@@ -336,7 +347,7 @@ public class SsoLoginActivity extends Activity {
                     updateAddress(url);
                     updateNavButtons();
                 }
-                if (finished) return;
+                if (finished || discardStaleSilentLogin()) return;
                 Uri uri = Uri.parse(url);
                 String host = uri.getHost();
                 String path = uri.getPath() == null ? "" : uri.getPath();
@@ -737,6 +748,16 @@ public class SsoLoginActivity extends Activity {
                                 | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
     }
 
+    private boolean discardStaleSilentLogin() {
+        if (!silent || silentEpoch == AuthCookieStore.keepAliveGeneration()) return false;
+        // 已登出、换号或关闭保活，不再读写共享 WebView Cookie。
+        finished = true;
+        handler.removeCallbacks(silentTimeout);
+        setResult(RESULT_CANCELED);
+        finish();
+        return true;
+    }
+
     /**
      * 静默模式用 DOM 查询判断是否停在登录表单（存在密码框或工号/学号输入框）。
      * 只由 App 主动执行，不向页面暴露任何 JS 接口。
@@ -744,7 +765,7 @@ public class SsoLoginActivity extends Activity {
     private void detectSilentLoginForm(WebView view) {
         view.evaluateJavascript(
                 "(function(){try{return document.querySelector("
-                        + "'input[type=\"password\"],input[name=\"yhm\"]')?'1':'0'"
+                        + "'input[type=\"password\"],input[name=\"yhm\"]:not([type=\"hidden\"])')?'1':'0'"
                         + "}catch(e){return '0'}})()",
                 value -> {
                     if (!finished && "\"1\"".equals(value)) finishSilent("login-form");
@@ -818,7 +839,10 @@ public class SsoLoginActivity extends Activity {
                                     if (webView == null || finished) return;
                                     // 静默超时从真正加载页面开始计，不把 TLS 预检耗时算进预算
                                     if (silent) {
-                                        seedStoredTicket();
+                                        synchronized (AuthCookieStore.class) {
+                                            if (discardStaleSilentLogin()) return;
+                                            seedStoredTicket();
+                                        }
                                         handler.postDelayed(silentTimeout, silentTimeoutMs);
                                     }
                                     webView.loadUrl(LOGIN_URL);
@@ -1043,11 +1067,7 @@ public class SsoLoginActivity extends Activity {
 
         finished = true;
         handler.removeCallbacks(silentTimeout);
-        // 只有已开启「保持登录」才留 CASTGC 加密副本：后台闹钟被唤醒时拿它换票，不必启动 WebView。
-        // 首次登录时同意说明还在登录后弹出，此时开关尚未写入；随后 App 打开开关时会从 WebView 补录。
-        if (SessionKeepAliveStore.isEnabled(this)) {
-            SsoTicketStore.save(this, readCastgc());
-        }
+        // 这里只返回候选凭据；学号验证通过后才能由 setAuthCookies 保存票据副本。
         if (silent) Log.i("SsoSilent", "finish ok, cookies=" + cookies.size());
         final Intent data = new Intent();
         data.putExtra("cookieHeader", header.toString());
@@ -1063,7 +1083,7 @@ public class SsoLoginActivity extends Activity {
 
     /** 静默失败统一出口：回传 reason，由前端决定是否降级到手动登录。 */
     private void finishSilent(String reason) {
-        if (finished) return;
+        if (finished || discardStaleSilentLogin()) return;
         finished = true;
         silentReason = reason == null ? "canceled" : reason;
         Log.i("SsoSilent", "finish failed, reason=" + silentReason);
@@ -1097,43 +1117,6 @@ public class SsoLoginActivity extends Activity {
             webView.loadUrl("about:blank");
         }
         if (onDone != null) onDone.run();
-    }
-
-    /** 只读探测统一认证票据：先查登录地址，再退到根域；取不到返回空串。 */
-    private String readCastgc() {
-        try {
-            CookieManager manager = CookieManager.getInstance();
-            String[] urls = {
-                    "https://authserver.lzzy.net/authserver/login",
-                    "https://authserver.lzzy.net"
-            };
-            for (String url : urls) {
-                String raw = manager.getCookie(url);
-                if (raw == null) continue;
-                // 只打印名称，确认学校 CAS 的票据 Cookie 叫什么（不打印值）
-                StringBuilder names = new StringBuilder();
-                for (String part : raw.split(";")) {
-                    String pair = part.trim();
-                    int index = pair.indexOf('=');
-                    if (index <= 0) continue;
-                    if (names.length() > 0) names.append(',');
-                    names.append(pair.substring(0, index).trim());
-                }
-                DebugLog.i("SsoSilent", "auth cookies " + url + " -> " + names);
-                for (String part : raw.split(";")) {
-                    String pair = part.trim();
-                    int index = pair.indexOf('=');
-                    if (index <= 0) continue;
-                    String name = pair.substring(0, index);
-                    if (!"CASTGC".equals(name) && !"TGC".equals(name)) continue;
-                    String value = pair.substring(index + 1);
-                    if (!value.isEmpty()) return name + "=" + value;
-                }
-            }
-        } catch (RuntimeException ignored) {
-            // CookieManager 未初始化等场景：拿不到就不存副本
-        }
-        return "";
     }
 
     private void collectCookies(Map<String, String> target, String url) {

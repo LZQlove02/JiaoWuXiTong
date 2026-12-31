@@ -140,11 +140,11 @@ export async function clearAuthCookies() {
   return JwxtHttp.clearAuthCookies()
 }
 
-export async function authGet(url) {
+export async function authGet(url, verificationCookie = null) {
   if (!Capacitor.isNativePlatform()) {
     throw new Error('原生 HTTP 插件仅在 App 内可用')
   }
-  return JwxtHttp.authGet({ url })
+  return JwxtHttp.authGet(verificationCookie ? { url, verificationCookie } : { url })
 }
 
 export async function authPost(url, body = '') {

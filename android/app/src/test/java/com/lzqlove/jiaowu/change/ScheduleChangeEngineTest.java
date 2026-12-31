@@ -63,7 +63,7 @@ public class ScheduleChangeEngineTest {
     }
 
     @Test
-    public void detectsFutureCancel() {
+    public void detectsFutureCancel() throws Exception {
         List<ScheduleSession> before = new ArrayList<>();
         before.add(session("C1", "高等数学", 5, 10, 11, "1-16周", "A101"));
         before.add(session("C2", "大学英语", 5, 12, 12, "1-16周", "B203"));
@@ -79,6 +79,12 @@ public class ScheduleChangeEngineTest {
         assertEquals("1-16周", entry.from.weeksLabel);
         assertFalse(entry.quiet);
         assertTrue(entry.id.startsWith("c_"));
+        ChangeEntry restored = ChangeEntry.fromJson(entry.toJson());
+        assertTrue(TERM.sameAs(restored.term));
+        assertEquals(9, restored.week);
+        ChangeEntry later = ScheduleChangeEngine.diff(before, after, TERM, times(),
+                at(2026, 11, 6, 12, 0), "background").get(0);
+        assertFalse(restored.id.equals(later.id));
     }
 
     @Test

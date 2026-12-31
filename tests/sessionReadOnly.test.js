@@ -3,8 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 // 票据确认失效后的「只读模式」：保留快照与缓存，只清凭据；api 层不再打网络。
 const state = vi.hoisted(() => ({
-  snapshot: null,
-  snapshotClears: 0
+  snapshot: null
 }))
 
 vi.mock('../src/api/nativeHttp', () => ({
@@ -26,17 +25,17 @@ vi.mock('../src/api/zf', () => {
   const ZfAcademicApi = vi.fn(function () {
     this.applySnapshot = vi.fn(() => state.snapshot)
     this.snapshotSchedule = vi.fn(() => ({ term: '2026-2027-1', weeks: [] }))
-    this.loginWithSso = vi.fn(async () => ({ id: 'student-1', name: '学生' }))
+    this.loginWithSso = vi.fn(async (beforeCommit) => {
+      const next = { id: 'student-1', name: '学生' }
+      await beforeCommit(next)
+      localStorage.setItem('jiaowu.zf.snapshot.v1', JSON.stringify(next))
+      return next
+    })
     this.restoreSession = vi.fn(async () => ({ id: 'student-1', name: '学生' }))
     this.getMessages = vi.fn(async () => ({ items: [] }))
     this.getSchedule = vi.fn(async () => ({ courses: [] }))
   })
-  return {
-    ZfAcademicApi,
-    clearScheduleSnapshot: vi.fn(() => {
-      state.snapshotClears += 1
-    })
-  }
+  return { ZfAcademicApi }
 })
 vi.mock('../src/native/scheduleChangeBridge', () => ({
   clearScheduleChange: vi.fn(async () => {})
@@ -74,7 +73,8 @@ describe('票据失效后的只读模式', () => {
     vi.clearAllMocks()
     localStorage.clear()
     state.snapshot = { id: 'cached-student', name: '缓存学生' }
-    state.snapshotClears = 0
+    localStorage.setItem('jiaowu.zf.snapshot.v1', JSON.stringify(state.snapshot))
+    localStorage.setItem('jiaowu.portal.v1.notices.index', 'old')
   })
 
   it('冷启动用快照续上只读界面，不重新请求教务', async () => {
@@ -114,7 +114,8 @@ describe('票据失效后的只读模式', () => {
     expect(restored).toBe(false)
     expect(auth.isLoggedIn).toBe(false)
     expect(auth.sessionExpired).toBe(false)
-    expect(state.snapshotClears).toBeGreaterThan(0)
+    expect(localStorage.getItem('jiaowu.zf.snapshot.v1')).toBeNull()
+    expect(localStorage.getItem('jiaowu.portal.v1.notices.index')).toBeNull()
   })
 
   it('重新登录成功后清掉只读标记与旧快照', async () => {
@@ -128,7 +129,8 @@ describe('票据失效后的只读模式', () => {
     expect(auth.sessionExpired).toBe(false)
     expect(auth.expiredReason).toBeNull()
     expect(auth.isLoggedIn).toBe(true)
-    expect(state.snapshotClears).toBeGreaterThan(0)
+    expect(JSON.parse(localStorage.getItem('jiaowu.zf.snapshot.v1')).id).toBe('student-1')
+    expect(localStorage.getItem('jiaowu.portal.v1.notices.index')).toBeNull()
     expect(localStorage.getItem(EXPIRED_AT_KEY)).toBeNull()
   })
 })

@@ -1,6 +1,8 @@
 package com.lzqlove.jiaowu.change;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -20,6 +22,44 @@ public class ScheduleChangeServiceTest {
         }
         value.sectionTimes = ScheduleChangeStore.defaultSectionTimes();
         return value;
+    }
+
+    @Test
+    public void onlyMatchingOwnerCanReadHistory() {
+        ScheduleChangeStore.Baseline current = baseline("3", "A", 1);
+        assertTrue(ScheduleChangeService.belongsTo(current, "A"));
+        assertFalse(ScheduleChangeService.belongsTo(current, "B"));
+        assertFalse(ScheduleChangeService.belongsTo(null, "A"));
+        assertFalse(ScheduleChangeService.belongsTo(current, null));
+        assertFalse(ScheduleChangeService.belongsTo(baseline("3", "", 1), ""));
+    }
+
+    @Test
+    public void requestCannotCommitAfterLogoutSwitchOrDisable() {
+        ScheduleChangeStore.Baseline start = baseline("3", "A", 1);
+        start.savedAt = "old";
+        BackgroundCheckPolicy.Check check = new BackgroundCheckPolicy.Check(start, 7, 2);
+        assertTrue(check.matches(start, 7, 2, true, true));
+        assertFalse(check.matches(null, 7, 2, true, true));
+        assertFalse(check.matches(start, 8, 2, true, false));
+        assertFalse(check.matches(start, 7, 2, false, false));
+        assertFalse(check.matches(start, 7, 3, true, false));
+        assertFalse(check.matches(baseline("3", "B", 1), 7, 2, true, false));
+        assertFalse(check.matches(baseline("12", "A", 1), 7, 2, true, false));
+        ScheduleChangeStore.Baseline newer = baseline("3", "A", 1);
+        newer.savedAt = "new";
+        assertFalse(check.matches(newer, 7, 2, true, true));
+        // 同一轮课表检查也会刷新 savedAt；不能因此丢弃并行的成绩或门户检查。
+        assertTrue(check.matches(newer, 7, 2, true, false));
+    }
+
+    @Test
+    public void firstSwitchRearmsButDozeAlarmIsOtherwisePreserved() {
+        assertTrue(ScheduleCheckScheduler.shouldSchedule(true, true,
+                BackgroundCheckPolicy.forceRearm(false, true)));
+        assertFalse(ScheduleCheckScheduler.shouldSchedule(true, true,
+                BackgroundCheckPolicy.forceRearm(true, true)));
+        assertFalse(BackgroundCheckPolicy.forceRearm(true, false));
     }
 
     @Test

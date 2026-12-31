@@ -1,5 +1,11 @@
 import { computed, ref } from 'vue'
-import { WEEKDAY_LABELS, formatDate, getWeekNumber, termWeekStart } from '../utils/date'
+import {
+  WEEKDAY_LABELS,
+  formatDate,
+  getWeekNumber,
+  sessionsInWeek,
+  termWeekStart
+} from '../utils/date'
 
 // 课表至少保留 20 周，避免学期末最后几周无法选择
 const DEFAULT_WEEKS = 20
@@ -35,13 +41,7 @@ export function useScheduleGrid({ schedule, currentTerm, now, initialWeek = 1 })
   const weekdayLabels = WEEKDAY_LABELS.map((item) => `周${item}`)
   const selectedWeek = ref(1)
 
-  const currentWeek = computed(() => {
-    if (!currentTerm.value) return 1
-    return Math.min(
-      Math.max(getWeekNumber(currentTerm.value.startDate, now.value), 1),
-      DEFAULT_WEEKS
-    )
-  })
+  const currentWeek = computed(() => getWeekNumber(currentTerm.value?.startDate, now.value))
 
   const maxWeek = computed(() => {
     const weeks = (schedule.value?.sessions || []).flatMap((item) => item.weeks || [])
@@ -70,9 +70,7 @@ export function useScheduleGrid({ schedule, currentTerm, now, initialWeek = 1 })
   })
 
   const visibleSessions = computed(() =>
-    (schedule.value?.sessions || []).filter((item) =>
-      (item.weeks || []).includes(selectedWeek.value)
-    )
+    sessionsInWeek(schedule.value?.sessions, selectedWeek.value)
   )
 
   function clampWeek(value) {

@@ -92,7 +92,7 @@ function onLogout() {
 
 async function doLogout() {
   confirmOpen.value = false
-  await auth.logout()
+  if (!(await auth.logout())) window.alert('已退出，但部分本机数据未能清除，请在设置中重试。')
   router.replace('/login')
 }
 </script>

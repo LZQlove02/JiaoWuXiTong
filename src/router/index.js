@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { recordNavigation } from '../utils/navDirection'
+import { safeRedirect } from '../utils/redirect'
 // 首屏与四个 Tab 直接打包；其余页面按路由懒加载，减小冷启动需要解析的 JS/CSS
 import Home from '../views/Home.vue'
 import Schedule from '../views/Schedule.vue'
@@ -145,7 +146,9 @@ router.beforeEach(async (to) => {
   if (to.meta.guest) return true
   if (to.meta.public) {
     // 会话挂起时也允许主动重新认证，避免反复超时却只能退出清缓存。
-    return auth.isLoggedIn && !auth.sessionExpired && !auth.sessionSuspended ? '/' : true
+    return auth.isLoggedIn && !auth.sessionExpired && !auth.sessionSuspended
+      ? safeRedirect(to.query.redirect, router)
+      : true
   }
   if (!auth.isLoggedIn) {
     return { path: '/login', query: { redirect: to.fullPath } }

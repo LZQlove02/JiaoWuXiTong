@@ -94,6 +94,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Capacitor } from '@capacitor/core'
 import { api } from '../api'
+import { isSessionBlocked, sessionVersion } from '../utils/sessionState'
 import { authDownload } from '../api/nativeHttp'
 import { openExternal, openLocalFile } from '../native/supportBridge'
 import { PORTAL_NOTICE_DETAIL_TTL, readPortalCache, writePortalCache } from '../utils/portalCache'
@@ -104,6 +105,7 @@ import EmptyState from '../components/EmptyState.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 
 const route = useRoute()
+const version = sessionVersion()
 const offlineLabel = useCacheOfflineLabel()
 const detail = ref(null)
 const loading = ref(false)
@@ -143,6 +145,7 @@ async function prepareFiles(data) {
     localPath: ''
   }))
 
+  if (version !== sessionVersion() || isSessionBlocked()) return
   if (!Capacitor.isNativePlatform()) {
     images.value = images.value.map((item) => ({ ...item, localSrc: item.url }))
     return
@@ -152,7 +155,7 @@ async function prepareFiles(data) {
     images.value.map(async (image, index) => {
       try {
         const result = await authDownload(image.url, imageFileName(image.url, index))
-        image.localSrc = Capacitor.convertFileSrc(result.path)
+        if (version === sessionVersion()) image.localSrc = Capacitor.convertFileSrc(result.path)
       } catch (error) {
         // 单张图片失败不影响正文，仍显示占位提示
       }
@@ -161,7 +164,11 @@ async function prepareFiles(data) {
 }
 
 async function openAttachment(file) {
-  if (file.loading) return
+  if (file.loading || version !== sessionVersion()) return
+  if (isSessionBlocked()) {
+    actionError.value = '请重新登录后下载附件'
+    return
+  }
   if (!file.url) {
     actionError.value = '附件地址无法解析，请在教务系统中查看。'
     return
@@ -171,6 +178,7 @@ async function openAttachment(file) {
   try {
     if (!file.localPath) {
       const result = await authDownload(file.url, file.name)
+      if (version !== sessionVersion()) return
       file.localPath = result.path
     }
     await openLocalFile(file.localPath)
@@ -219,7 +227,9 @@ async function load() {
   error.value = ''
   offline.value = false
   try {
-    detail.value = await api.getPortalNoticeDetail(id)
+    const data = await api.getPortalNoticeDetail(id)
+    if (version !== sessionVersion() || String(route.params.id) !== id) return
+    detail.value = data
     expired.value = false
     cachedAt.value = detail.value.fetchedAt || new Date().toISOString()
     writePortalCache(cacheKey, detail.value)

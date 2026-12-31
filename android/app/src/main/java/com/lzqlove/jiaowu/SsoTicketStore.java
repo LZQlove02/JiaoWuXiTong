@@ -31,8 +31,12 @@ final class SsoTicketStore {
         return opened == null ? "" : opened;
     }
 
-    static void clear(Context context) {
-        prefs(context).edit().remove(KEY_TICKET).apply();
+    static boolean clear(Context context) {
+        try {
+            return prefs(context).edit().remove(KEY_TICKET).commit();
+        } catch (RuntimeException error) {
+            return false;
+        }
     }
 
     private static SharedPreferences prefs(Context context) {

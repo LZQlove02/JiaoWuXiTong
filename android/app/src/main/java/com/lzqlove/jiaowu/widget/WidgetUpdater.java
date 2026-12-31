@@ -17,18 +17,32 @@ public final class WidgetUpdater {
     private WidgetUpdater() {
     }
 
-    public static void refreshAll(Context context) {
+    // 同步整个读取到投递过程，保证登出刷新不会被先前读取的快照覆盖。
+    public static synchronized boolean refreshAll(Context context) {
+        return render(context, WidgetPayload.parse(WidgetStore.readPayload(context)));
+    }
+
+    // 即使删除失败，本次也必须主动推送未登录占位，不能重新读旧课表渲染。
+    public static synchronized boolean clearAll(Context context, String character) {
+        boolean saved;
+        try {
+            saved = WidgetStore.clearPayload(context, character);
+        } catch (RuntimeException error) {
+            saved = false;
+        }
+        WidgetPayload empty = WidgetPayload.parse(WidgetPayload.loggedOutJson(character));
+        return render(context, empty) && saved;
+    }
+
+    private static boolean render(Context context, WidgetPayload payload) {
         Context app = context.getApplicationContext();
         AppWidgetManager manager = AppWidgetManager.getInstance(app);
-        if (manager == null) return;
+        if (manager == null) return false;
 
-        WidgetPayload payload = WidgetPayload.parse(WidgetStore.readPayload(app));
         String themeName = WidgetStore.readTheme(app);
-        // 跨周降级放在渲染入口统一兜一次：闹钟可能被 Doze 延迟、开机广播也可能先于重算到达，
-        // 只拦闹钟那一条路径会让组件继续画上一周的课表。
-        if (WidgetScheduleDeriver.isStale(payload, Calendar.getInstance())) {
-            payload.markStale();
-        }
+        Calendar now = Calendar.getInstance();
+        WidgetScheduleDeriver.prepareForDisplay(payload, now);
+        WidgetTimeTickReceiver.schedule(app, payload, now);
         // 跨周（stale）时把 4x4 的周次页拨回本周：上一周的 week[] 已经不可信，
         // 再停在下周页只会显示错数据。未登录 / 未同步不动它——那些状态整块降级成提示，
         // 用户重新登录后仍能看到上次选的页。
@@ -43,39 +57,47 @@ public final class WidgetUpdater {
             + " stale=" + payload.stale
             + " week=" + payload.week.size());
 
-        pushNext(app, manager, payload, themeName);
-        pushToday(app, manager, payload, themeName);
-        pushWeek(app, manager, payload, themeName);
+        // 任一实例失败仍尝试刷新所有其他实例。
+        boolean ok = pushNext(app, manager, payload, themeName);
+        ok &= pushToday(app, manager, payload, themeName);
+        ok &= pushWeek(app, manager, payload, themeName);
+        return ok;
     }
 
-    private static void pushNext(Context app, AppWidgetManager manager,
+    private static boolean pushNext(Context app, AppWidgetManager manager,
                                  WidgetPayload payload, String themeName) {
+        boolean ok = true;
         int[] ids = ids(app, manager, NextClassWidgetProvider.class);
         for (int id : ids) {
             WidgetTheme theme = themeFor(app, id, themeName);
-            safeUpdate(manager, id, NextClassWidgetBinder.build(app, payload, theme, id),
+            ok &= safeUpdate(manager, id, NextClassWidgetBinder.build(app, payload, theme, id),
                 NextClassWidgetProvider.class.getSimpleName(), theme.style);
         }
+        return ok;
     }
 
-    private static void pushToday(Context app, AppWidgetManager manager,
-                                  WidgetPayload payload, String themeName) {
+    private static boolean pushToday(Context app, AppWidgetManager manager,
+                                 WidgetPayload payload, String themeName) {
+        boolean ok = true;
         int[] ids = ids(app, manager, TodayWidgetProvider.class);
         for (int id : ids) {
             WidgetTheme theme = themeFor(app, id, themeName);
-            safeUpdate(manager, id, TodayWidgetBinder.build(app, payload, theme, id),
+            ok &= safeUpdate(manager, id, TodayWidgetBinder.build(app, payload, theme, id),
                 TodayWidgetProvider.class.getSimpleName(), theme.style);
         }
+        return ok;
     }
 
-    private static void pushWeek(Context app, AppWidgetManager manager,
+    private static boolean pushWeek(Context app, AppWidgetManager manager,
                                  WidgetPayload payload, String themeName) {
+        boolean ok = true;
         int[] ids = ids(app, manager, WeekWidgetProvider.class);
         for (int id : ids) {
             WidgetTheme theme = themeFor(app, id, themeName);
-            safeUpdate(manager, id, WeekWidgetBinder.build(app, payload, theme, id),
+            ok &= safeUpdate(manager, id, WeekWidgetBinder.build(app, payload, theme, id),
                 WeekWidgetProvider.class.getSimpleName(), theme.style);
         }
+        return ok;
     }
 
     // 每个实例自己的样式 + 文字色：样式决定底色，文字色是用户手动覆盖
@@ -101,15 +123,17 @@ public final class WidgetUpdater {
         return ids == null ? new int[0] : ids;
     }
 
-    private static void safeUpdate(AppWidgetManager manager, int id, RemoteViews views,
+    private static boolean safeUpdate(AppWidgetManager manager, int id, RemoteViews views,
                                    String name, String style) {
-        if (views == null) return;
+        if (views == null) return false;
         try {
             manager.updateAppWidget(id, views);
             Log.d("JiaowuWidget", name + ": 刷新 id=" + id + " style=" + style);
+            return true;
         } catch (RuntimeException error) {
             // 位图过大时 Binder 会抛 TransactionTooLargeException，这里不能崩 App
             Log.w("JiaowuWidget", name + " 刷新失败 id=" + id, error);
+            return false;
         }
     }
 }

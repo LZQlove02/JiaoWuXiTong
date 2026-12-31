@@ -86,7 +86,15 @@ public class SecureCachePlugin extends Plugin {
             call.reject("加密失败，未写入");
             return;
         }
-        prefs().edit().putString(key, sealed).apply();
+        try {
+            if (!prefs().edit().putString(key, sealed).commit()) {
+                call.reject("缓存未写入磁盘");
+                return;
+            }
+        } catch (RuntimeException error) {
+            call.reject("缓存存储不可用");
+            return;
+        }
         call.resolve();
     }
 
@@ -97,7 +105,15 @@ public class SecureCachePlugin extends Plugin {
             call.reject("key 不能为空");
             return;
         }
-        prefs().edit().remove(key).apply();
+        try {
+            if (!prefs().edit().remove(key).commit()) {
+                call.reject("缓存删除未写入磁盘");
+                return;
+            }
+        } catch (RuntimeException error) {
+            call.reject("缓存存储不可用");
+            return;
+        }
         call.resolve();
     }
 
@@ -105,21 +121,29 @@ public class SecureCachePlugin extends Plugin {
     @PluginMethod
     public void clear(PluginCall call) {
         String prefix = call.getString("prefix", "");
-        SharedPreferences.Editor editor = prefs().edit();
         try {
-            if (prefix == null || prefix.isEmpty()) {
-                editor.clear();
-            } else {
-                for (String key : prefs().getAll().keySet()) {
-                    if (key.startsWith(prefix)) editor.remove(key);
-                }
+            if (!clearEntries(prefs(), prefix)) {
+                call.reject("缓存清理未写入磁盘");
+                return;
             }
         } catch (RuntimeException error) {
             call.reject("缓存存储不可用");
             return;
         }
-        editor.apply();
         call.resolve();
+    }
+
+    /** apply() 仅排队写盘；清理操作必须把实际持久化结果交还调用方。 */
+    static boolean clearEntries(SharedPreferences store, String prefix) {
+        SharedPreferences.Editor editor = store.edit();
+        if (prefix == null || prefix.isEmpty()) {
+            editor.clear();
+        } else {
+            for (String key : store.getAll().keySet()) {
+                if (key.startsWith(prefix)) editor.remove(key);
+            }
+        }
+        return editor.commit();
     }
 
     /** 仅返回键名，供 JS 侧做保留期清理（不返回内容，避免批量解密开销）。 */

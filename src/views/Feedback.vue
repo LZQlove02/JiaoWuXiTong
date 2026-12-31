@@ -38,7 +38,7 @@
       </div>
 
       <pre v-if="withDiagnostics" class="diagnostics">{{ diagnosticsText }}</pre>
-      <div v-if="crash" class="crash-row">
+      <div v-if="withDiagnostics && crash" class="crash-row">
         <span>已记录最近一次错误</span>
         <button type="button" class="crash-clear" @click="clearCrash">清除记录</button>
       </div>
@@ -63,7 +63,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import BackBar from '../components/BackBar.vue'
 import { useUiStore } from '../stores/ui'
@@ -84,7 +84,7 @@ const update = useUpdateStore()
 
 const description = ref('')
 const contact = ref('')
-const withDiagnostics = ref(true)
+const withDiagnostics = ref(false)
 const device = ref(null)
 const crash = ref('')
 const busy = ref(false)
@@ -92,14 +92,12 @@ const hint = ref('')
 const toast = ref('')
 let toastTimer = null
 
-const platform = Capacitor.isNativePlatform() ? `Android（${Capacitor.getPlatform()}）` : 'Web 预览'
-
 const diagnosticsText = computed(() =>
   buildDiagnostics({
     version: update.currentVersion,
     device: device.value,
     theme: ui.theme,
-    platform,
+    platform: Capacitor.isNativePlatform() ? `Android（${Capacitor.getPlatform()}）` : 'Web 预览',
     online: navigator.onLine,
     crash: crash.value
   })
@@ -170,19 +168,26 @@ async function copy() {
   }
 }
 
-onMounted(async () => {
-  await update.loadVersion()
-  try {
-    device.value = await getDeviceInfo()
-  } catch (error) {
-    // 取不到设备信息时诊断文本自动降级为「未知」
-  }
-  try {
-    const crashInfo = await getLastCrash()
-    crash.value = crashInfo?.found ? crashInfo.summary || '' : ''
-  } catch (error) {
-    // 读不到本地崩溃记录时按无记录处理
-  }
+// 应用版本也用于邮件主题，设备与崩溃摘要则必须先获得用户选择。
+onMounted(() => update.loadVersion())
+
+watch(withDiagnostics, async (enabled, _, onCleanup) => {
+  device.value = null
+  crash.value = ''
+  if (!enabled) return
+
+  // 取消勾选、再次勾选或离开页面后，忽略上一次未完成的读取。
+  let active = true
+  onCleanup(() => {
+    active = false
+  })
+  const [deviceInfo, crashInfo] = await Promise.all([
+    getDeviceInfo().catch(() => null),
+    getLastCrash().catch(() => null)
+  ])
+  if (!active) return
+  device.value = deviceInfo
+  crash.value = crashInfo?.found ? crashInfo.summary || '' : ''
 })
 
 onBeforeUnmount(() => {

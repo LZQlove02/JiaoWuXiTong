@@ -11,6 +11,19 @@ import org.junit.Test;
 public class SsoSilentRenewerTest {
 
     @Test
+    public void onlyConfirmedLoginFormInvalidatesTheTicket() {
+        String form = "<form id='casLoginForm'><input type='password' name='password'></form>";
+        for (int code : new int[]{403, 429, 500, 503}) {
+            assertEquals(SsoSilentRenewer.Result.FAILED, SsoSilentRenewer.classifyAuth(code, form));
+        }
+        assertEquals(SsoSilentRenewer.Result.FAILED,
+                SsoSilentRenewer.classifyAuth(200, "<html>暂时维护中</html>"));
+        assertEquals(SsoSilentRenewer.Result.FAILED,
+                SsoSilentRenewer.classifyAuth(200, "<input name=\"yhm\" type=\"hidden\">"));
+        assertEquals(SsoSilentRenewer.Result.LOGIN_FORM, SsoSilentRenewer.classifyAuth(200, form));
+    }
+
+    @Test
     public void ticketNameFallsBackToCastgc() {
         assertEquals("CASTGC", SsoSilentRenewer.ticketName(null));
         assertEquals("CASTGC", SsoSilentRenewer.ticketName(""));

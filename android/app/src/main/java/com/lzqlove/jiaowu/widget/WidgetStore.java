@@ -7,6 +7,8 @@ import com.lzqlove.jiaowu.LocalCipher;
 
 import org.json.JSONObject;
 
+import java.util.Locale;
+
 /**
  * 组件数据存储：App 私有 SharedPreferences，不导出、不参与备份。
  * payload 使用 Keystore AES-GCM 加密，避免课程名等明文落盘。
@@ -33,16 +35,13 @@ public final class WidgetStore {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
     }
 
-    public static void writePayload(Context context, String json) {
-        synchronized (PAYLOAD_LOCK) {
+    // 调用方持有 PAYLOAD_LOCK，commit 才能把实际落盘结果返回给桥。
+    private static boolean writePayload(Context context, String json) {
+        try {
             String sealed = LocalCipher.seal(json == null ? "" : json);
-            if (sealed == null) {
-                // 加密失败时保留上一份 payload，不写明文
-                return;
-            }
-            prefs(context).edit()
-                    .putString(KEY_PAYLOAD, sealed)
-                    .apply();
+            return sealed != null && prefs(context).edit().putString(KEY_PAYLOAD, sealed).commit();
+        } catch (RuntimeException error) {
+            return false;
         }
     }
 
@@ -52,9 +51,24 @@ public final class WidgetStore {
         }
     }
 
-    public static void clearPayload(Context context) {
+    public static boolean clearPayload(Context context, String character) {
         synchronized (PAYLOAD_LOCK) {
-            prefs(context).edit().remove(KEY_PAYLOAD).apply();
+            String sealed = LocalCipher.seal(WidgetPayload.loggedOutJson(character));
+            return saveLoggedOut(prefs(context), sealed);
+        }
+    }
+
+    // 占位写入失败也必须尝试删除旧内容；两个路径都用同步提交确认结果。
+    static boolean saveLoggedOut(SharedPreferences prefs, String sealed) {
+        try {
+            if (sealed != null && prefs.edit().putString(KEY_PAYLOAD, sealed).commit()) return true;
+        } catch (RuntimeException ignored) {
+            // 落盘异常也要走删除兜底。
+        }
+        try {
+            return prefs.edit().remove(KEY_PAYLOAD).commit();
+        } catch (RuntimeException ignored) {
+            return false;
         }
     }
 
@@ -62,11 +76,14 @@ public final class WidgetStore {
      * JS 同步专用：状态未加载完时 payload 不带 changeBadge，此时保留原生刚写入的角标。
      * 读旧值 + 合并 + 写回在同一把锁内，避免与后台检查的 markChangeBadge 互相覆盖。
      */
-    public static void writePayloadPreservingBadge(Context context, String json) {
+    public static boolean writePayloadPreservingBadge(Context context, String json) {
         synchronized (PAYLOAD_LOCK) {
             String merged = json;
             try {
                 JSONObject incoming = new JSONObject(json);
+                if (!incoming.optBoolean("loggedIn", false)) {
+                    return clearPayload(context, incoming.optString("character", ""));
+                }
                 if (!incoming.has("changeBadge")) {
                     String old = readPayload(context);
                     if (old != null && !old.isEmpty()) {
@@ -76,9 +93,9 @@ public final class WidgetStore {
                     merged = incoming.toString();
                 }
             } catch (Exception ignored) {
-                // payload 不是合法 JSON 时按原样写入，由组件兜底
+                return false;
             }
-            writePayload(context, merged);
+            return writePayload(context, merged);
         }
     }
 
@@ -94,8 +111,7 @@ public final class WidgetStore {
                 JSONObject json = new JSONObject(raw);
                 if (json.optBoolean("changeBadge", false) == visible) return false;
                 json.put("changeBadge", visible);
-                writePayload(context, json.toString());
-                return true;
+                return writePayload(context, json.toString());
             } catch (Exception ignored) {
                 // payload 不是合法 JSON 时保持原样，等 JS 下次同步覆盖
                 return false;
@@ -176,7 +192,7 @@ public final class WidgetStore {
     // 非法值一律视为「自动」，避免把解析不了的值写进组件
     private static String normalizeTextColor(String value) {
         if (WidgetTheme.parseTextColor(value) == 0) return "";
-        return value.trim().toUpperCase();
+        return value.trim().toUpperCase(Locale.ROOT);
     }
 
     // 点一下「样式」按钮的循环顺序：玻璃 → 透明 → 不透明 → 玻璃

@@ -2,7 +2,7 @@
   <div class="page page--tab">
     <div class="title-row">
       <h1 class="page-title">成绩</h1>
-      <button class="term-pill" type="button" :disabled="gradesLoading" @click="openSheet">
+      <button class="term-pill" type="button" :disabled="initializing" @click="openSheet">
         <span class="term-label">{{ selectedLabel }}</span>
         <svg
           viewBox="0 0 24 24"
@@ -19,12 +19,23 @@
       </button>
     </div>
 
-    <p v-if="gradesOffline" class="cache-tip">
-      {{ offlineLabel
+    <p
+      v-if="visibleGrades && (gradesOffline || (gradesLoading && gradesCachedAt))"
+      class="cache-tip"
+    >
+      {{ gradesOffline ? offlineLabel : '正在刷新，显示缓存'
       }}<template v-if="gradesCachedAt"
         >（更新于 {{ formatDateTime(gradesCachedAt)
         }}{{ gradesExpired ? '，已过期' : '' }}）</template
       >
+      <button
+        v-if="gradesOffline && displayGroups.length"
+        type="button"
+        class="retry"
+        @click="reload"
+      >
+        重试
+      </button>
     </p>
 
     <section v-if="summary && summary.count" class="card summary">
@@ -42,7 +53,7 @@
       </div>
     </section>
 
-    <div v-if="gradesLoading && !displayGroups.length" class="card loading">
+    <div v-if="(initializing || gradesLoading) && !displayGroups.length" class="card loading">
       <p v-if="gradesProgress.total" class="tiny loading-progress">
         正在加载成绩…（{{ gradesProgress.done }}/{{ gradesProgress.total }} 学期）
       </p>
@@ -54,14 +65,17 @@
         icon="book"
         :title="emptyTitle"
         :description="emptyDescription"
-        :action-label="errors.grades ? '重试' : ''"
+        :action-label="canRetry ? '重试' : ''"
         @action="reload"
       />
     </section>
 
     <template v-else>
       <p v-if="errors.grades" class="error-text list-error">{{ errors.grades }}</p>
-      <p v-if="partialLabel" class="cache-tip">{{ partialLabel }}</p>
+      <p v-if="partialLabel" class="cache-tip">
+        {{ partialLabel }}
+        <button type="button" class="retry" @click="reload">重试</button>
+      </p>
 
       <div v-for="group in displayGroups" :key="group.key" class="term-group">
         <div class="section-head">
@@ -119,7 +133,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAcademicStore } from '../stores/academic'
 import { useCacheOfflineLabel } from '../composables/useCacheOfflineLabel'
@@ -147,12 +161,19 @@ const {
 const selectedTerm = ref(null)
 const sheetOpen = ref(false)
 const allMode = ref(false)
+const initializing = ref(true)
 
-const gradeList = computed(() => grades.value?.grades || [])
-const summary = computed(() => grades.value?.summary || null)
+// 重新进入页面时，初始化学期列表之前 store 可能仍保留上一页的学期或全部汇总。
+const visibleGrades = computed(() => {
+  const data = grades.value
+  if (allMode.value) return data?.all ? data : null
+  const term = selectedTerm.value || currentTerm.value
+  return term && !data?.all && sameTerm(data?.term, term) ? data : null
+})
+const gradeList = computed(() => visibleGrades.value?.grades || [])
 const displayGroups = computed(() => {
   if (allMode.value) {
-    return (grades.value?.groups || []).map((group) => ({
+    return (visibleGrades.value?.groups || []).map((group) => ({
       key: group.key,
       title: group.termLabel,
       grades: group.grades
@@ -167,22 +188,31 @@ const selectedLabel = computed(() => {
   return selectedTerm.value?.label || currentTerm.value?.label || '选择学期'
 })
 const partialLabel = computed(() => {
-  const partial = grades.value?.partial || []
-  if (!partial.length) return ''
-  return `部分学期加载失败：${partial.map((item) => item.termLabel).join('、')}`
+  const issues = []
+  const partial = visibleGrades.value?.partial || []
+  if (partial.length)
+    issues.push(`部分学期加载失败：${partial.map((item) => item.termLabel).join('、')}`)
+  if (visibleGrades.value?.truncated) issues.push('部分成绩未能加载')
+  return issues.length ? `${issues.join('；')}。成绩不完整，暂不统计绩点和学分。` : ''
 })
+const summary = computed(() => (partialLabel.value ? null : visibleGrades.value?.summary))
 const gpaLabel = computed(() => {
   const gpa = summary.value?.gpa
   return gpa === null || gpa === undefined ? '—' : Number(gpa).toFixed(2)
 })
 const creditsLabel = computed(() => formatNumber(summary.value?.totalCredits ?? 0))
-const emptyTitle = computed(() => (errors.value.grades ? '成绩暂不可用' : '暂无成绩'))
+const canRetry = computed(() =>
+  Boolean(partialLabel.value || errors.value.grades || gradesOffline.value || !visibleGrades.value)
+)
+const emptyTitle = computed(() => (canRetry.value ? '成绩暂不可用' : '暂无成绩'))
 const emptyDescription = computed(() => {
+  if (partialLabel.value) return partialLabel.value
   if (errors.value.grades) return errors.value.grades
+  if (canRetry.value) return '暂时无法确认最新成绩，请重试。'
   return allMode.value ? '该账号还没有任何学期成绩。' : '该学期还没有成绩记录。'
 })
 const fetchedLabel = computed(() => {
-  const value = grades.value?.fetchedAt
+  const value = visibleGrades.value?.fetchedAt
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
@@ -247,9 +277,16 @@ function selectTerm(term) {
   academic.loadGrades(term, { force: true })
 }
 
+async function loadSelected(force) {
+  await academic.loadGrades(selectedTerm.value || currentTerm.value, { force })
+  if (!disposed && !allMode.value && !selectedTerm.value && grades.value?.term) {
+    selectedTerm.value = grades.value.term
+  }
+}
+
 function reload() {
   if (allMode.value) return academic.loadAllGrades(terms.value, { force: true })
-  academic.loadGrades(selectedTerm.value || currentTerm.value, { force: true })
+  return loadSelected(true)
 }
 
 let overlayRegistered = false
@@ -268,16 +305,18 @@ function onSheetAfterLeave() {
   ui.clearOverlayCloser(closeSheet)
 }
 
+let disposed = false
 onMounted(async () => {
   await academic.initTerms()
+  if (disposed) return
+  initializing.value = false
   selectedTerm.value = currentTerm.value || null
-  await academic.loadGrades(selectedTerm.value)
-  if (!selectedTerm.value && grades.value?.term) {
-    selectedTerm.value = grades.value.term
-  }
+  await loadSelected(false)
 })
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
+  disposed = true
+  if (!initializing.value) academic.cancelGrades()
   if (overlayRegistered) {
     overlayRegistered = false
     ui.clearOverlayCloser(closeSheet)
@@ -322,6 +361,13 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.retry {
+  margin-left: 8px;
+  padding: 4px 8px;
+  color: var(--brand);
+  font-weight: 600;
 }
 
 .summary {

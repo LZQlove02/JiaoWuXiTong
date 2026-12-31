@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { resetAcademicApi, setAcademicApi } from '../api'
-import { ZfAcademicApi, clearScheduleSnapshot } from '../api/zf'
+import { ZfAcademicApi } from '../api/zf'
 import {
   clearAuthCookies,
   clearAuthDownloads,
@@ -13,9 +13,16 @@ import {
 import { clearScheduleChange } from '../native/scheduleChangeBridge'
 import { clearCrashLog } from '../native/supportBridge'
 import { notifySessionExpired, setSessionExpiredHandler } from '../utils/sessionExpiry'
-import { setSessionBlockCheck } from '../utils/sessionState'
-import { clearDataCaches } from '../utils/dataCache'
-import { clearPortalCache } from '../utils/portalCache'
+import {
+  assertSessionVersion,
+  invalidateSessionRequests,
+  sessionVersion,
+  setSessionBlockCheck
+} from '../utils/sessionState'
+import { clearPersonalCaches } from '../utils/retention'
+import { clearWidgetNow } from '../widget/sync'
+import { useAcademicStore } from './academic'
+import { useChangesStore } from './changes'
 import { ensureSecureCache } from '../utils/secureCache'
 import { apiError } from '../utils/apiError'
 
@@ -102,6 +109,7 @@ function clearExpiredFlag() {
 // 超时后请求仍可能成功：通过 onLateSuccess 把迟到的结果交给调用方补登，
 // 否则用户明明持有可用会话，却会被一直留在登录页。
 function restoreWithTimeout(api, onLateSuccess) {
+  const version = sessionVersion()
   return new Promise((resolve, reject) => {
     // 超时后调用方已经按「网络故障」处理，此时迟到的 sessionExpired 必须另行上报，
     // 否则会被当成已处理的拒绝丢掉，用户会停在「看起来已登录、实际全部接口失效」的状态。
@@ -131,7 +139,7 @@ function restoreWithTimeout(api, onLateSuccess) {
       (error) => {
         clearTimeout(timer)
         if (timedOut) {
-          if (error?.sessionExpired) notifySessionExpired()
+          if (version === sessionVersion() && error?.sessionExpired) notifySessionExpired()
           return
         }
         reject(error)
@@ -167,7 +175,10 @@ export const useAuthStore = defineStore('auth', () => {
   const sessionExpired = ref(false)
   const expiredReason = ref(null)
   // api 层据此判断「只读模式」：直接查询 store 状态，避免两份副本漂移
-  setSessionBlockCheck(() => sessionExpired.value)
+  setSessionBlockCheck(
+    () => sessionExpired.value || loading.value || !!logoutPromise,
+    () => user.value?.id
+  )
   const isLoggedIn = computed(() => Boolean(user.value))
   let bootstrapPromise = null
   let expiringPromise = null
@@ -176,43 +187,50 @@ export const useAuthStore = defineStore('auth', () => {
   // 主动退出后禁止任何自动重登，直到用户重新登录成功
   let manualLogout = false
 
-  async function resetAcademic() {
-    const { useAcademicStore } = await import('./academic')
+  let logoutPromise = null
+  const cleanupPending = 'jiaowu.session.cleanupPending'
+
+  // 所有清理都尝试，任何一步明确失败都不能报告全部成功。
+  async function clearAccountData() {
+    const results = await Promise.allSettled([
+      clearScheduleChange(),
+      clearAuthDownloads(),
+      clearPublicDownloads(),
+      clearWidgetNow(),
+      clearPersonalCaches(),
+      clearCrashLog()
+    ])
+    return results.every((r) => r.status === 'fulfilled' && r.value !== false)
+  }
+
+  function invalidateAccount() {
+    const version = invalidateSessionRequests()
+    bootstrapPromise = null
+    reloginPromise = null
+    expiringPromise = null
+    silentCooldownUntil = 0
     useAcademicStore().reset()
-  }
-
-  // 清掉本机所有会话相关数据：加密 Cookie、课表快照、变更记录、个人缓存与附件
-  async function clearLocalSession() {
-    // 每一步都可能是原生调用，任一步失败都不能中断整条清理链：
-    // 否则第一步抛错就会留下 Cookie 与 user，导致「已登出」但仍能读到上一账号的数据。
-    const steps = [
-      () => clearScheduleChange(),
-      () => clearAuthCookies(),
-      () => clearScheduleSnapshot(),
-      () => clearDataCaches(),
-      () => clearPortalCache(),
-      // 附件与正文图缓存可能包含上一账号查看过的材料，退出时必须一并删除
-      () => Promise.all([clearAuthDownloads(), clearPublicDownloads()])
-    ]
-    for (const step of steps) {
-      try {
-        await step()
-      } catch (error) {
-        // 单步失败不阻断后续清理，下次清理仍会尝试
-      }
-    }
+    useChangesStore().resetForAccount()
     resetAcademicApi()
-    user.value = null
-    justLoggedIn.value = false
-    sessionSuspended.value = false
-    sessionExpired.value = false
-    expiredReason.value = null
-    clearExpiredFlag()
-    writePendingFailures(0)
+    return version
   }
 
-  // 用统一认证票据静默换票：只返回结果，不在失败时清理本机数据。
-  // 失败原因由调用方区分「票据已不可恢复」与「网络/超时暂时失败」。
+  // 标记仅包含布尔值；清理失败或进程中断后，下次启动必须先重试而不是恢复旧身份。
+  function setCleanupPending(pending) {
+    try {
+      if (pending) localStorage.setItem(cleanupPending, '1')
+      else localStorage.removeItem(cleanupPending)
+    } catch {
+      // 存储不可写时仍继续尝试删除原生数据。
+    }
+  }
+
+  async function enforceReadOnlyExpiry() {
+    const expiredAt = readExpiredAt()
+    if (!expiredAt || Date.now() - expiredAt < READ_ONLY_TTL_MS) return false
+    await logout()
+    return true
+  }
   function attemptSilentRelogin() {
     if (manualLogout) return Promise.resolve({ ok: false, reason: 'blocked' })
     if (reloginPromise) return reloginPromise
@@ -220,9 +238,11 @@ export const useAuthStore = defineStore('auth', () => {
       return Promise.resolve({ ok: false, reason: 'cooldown' })
     }
     const zf = new ZfAcademicApi()
-    reloginPromise = zf
-      .reloginSilently({ timeoutMs: SILENT_RELOGIN_TIMEOUT_MS })
+    const version = sessionVersion()
+    const pending = zf
+      .reloginSilently({ timeoutMs: SILENT_RELOGIN_TIMEOUT_MS, expectedId: user.value?.id })
       .then((result) => {
+        if (version !== sessionVersion()) return { ok: false, reason: 'blocked' }
         if (!result?.ok) {
           const reason = result?.reason || 'verify'
           const transient =
@@ -248,13 +268,15 @@ export const useAuthStore = defineStore('auth', () => {
         return { ok: true, reason: 'ok' }
       })
       .catch(() => {
-        silentCooldownUntil = Date.now() + SILENT_RELOGIN_COOLDOWN_MS
-        return { ok: false, reason: 'verify' }
+        if (version === sessionVersion())
+          silentCooldownUntil = Date.now() + SILENT_RELOGIN_TRANSIENT_COOLDOWN_MS
+        return { ok: false, reason: 'bridge' }
       })
       .finally(() => {
-        reloginPromise = null
+        if (reloginPromise === pending) reloginPromise = null
       })
-    return reloginPromise
+    reloginPromise = pending
+    return pending
   }
 
   // 会话暂时不可用但原因可能是网络/超时：只降级为「已挂起」，
@@ -267,7 +289,8 @@ export const useAuthStore = defineStore('auth', () => {
   // 只清凭据与敏感附件（附件里可能有别人材料），课表快照与个人缓存保留，
   // 用户仍能翻上次的课表/消息，再从横幅一键重新登录。
   async function markSessionExpired(reason) {
-    if (manualLogout) return
+    if (manualLogout || sessionExpired.value) return
+    const version = sessionVersion()
     sessionExpired.value = true
     expiredReason.value = reason || null
     sessionSuspended.value = false
@@ -277,11 +300,13 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (error) {
       // 凭据清理失败不阻断只读展示，下次启动仍会再试
     }
+    if (version !== sessionVersion()) return
     try {
       await Promise.all([clearAuthDownloads(), clearPublicDownloads()])
     } catch (error) {
       // 附件清理失败同样不影响只读模式
     }
+    if (version !== sessionVersion()) return
     resetAcademicApi()
     writePendingFailures(0)
     if (user.value) return
@@ -292,7 +317,6 @@ export const useAuthStore = defineStore('auth', () => {
     setAcademicApi(zf)
     user.value = cached
     try {
-      const { useAcademicStore } = await import('./academic')
       useAcademicStore().applySnapshotSchedule(zf.snapshotSchedule())
     } catch (error) {
       // 快照课表应用失败时保持空态，不影响只读模式本身
@@ -313,46 +337,49 @@ export const useAuthStore = defineStore('auth', () => {
   // 会话失效统一出口：先静默续期，续不上再按失败原因决定是否清理本机数据
   async function expireSession() {
     if (expiringPromise) return expiringPromise
-    expiringPromise = (async () => {
+    const version = sessionVersion()
+    const pending = (async () => {
       const result = await attemptSilentRelogin()
+      if (version !== sessionVersion()) return false
       if (result.ok) return true
       await clearSessionOrKeepRetry(result.reason)
       return false
     })().finally(() => {
-      expiringPromise = null
+      if (expiringPromise === pending) expiringPromise = null
     })
-    return expiringPromise
+    expiringPromise = pending
+    return pending
   }
 
   setSessionExpiredHandler(expireSession)
 
   async function restoreSession() {
     // 个人数据缓存在加密存储里，读快照前必须先完成解密；失败也会 resolve，不影响后续判断
+    const version = sessionVersion()
     await ensureSecureCache()
     try {
+      if (version !== sessionVersion()) return false
+      if (localStorage.getItem(cleanupPending)) {
+        await logout()
+        return false
+      }
+      if (await enforceReadOnlyExpiry()) return false
+      if (version !== sessionVersion()) return false
       let state = await loadAuthCookies()
+      if (version !== sessionVersion()) return false
       // 上次已确认票据失效：用快照续上只读界面（最多保留 7 天），
       // 而不是每次冷启动都直接甩回登录页
       const expiredAt = readExpiredAt()
-      if (expiredAt && !state?.restored && !state?.pending) {
-        if (Date.now() - expiredAt <= READ_ONLY_TTL_MS) {
-          const zf = new ZfAcademicApi()
-          const cached = zf.applySnapshot()
-          if (cached) {
-            setAcademicApi(zf)
-            user.value = cached
-            sessionExpired.value = true
-            expiredReason.value = readExpiredReason()
-            const { useAcademicStore } = await import('./academic')
-            useAcademicStore().applySnapshotSchedule(zf.snapshotSchedule())
-            writePendingFailures(0)
-            return true
-          }
-        } else {
-          // 超过只读保留期：丢弃快照，回到全新未登录
-          clearExpiredFlag()
-          clearScheduleSnapshot()
-        }
+      if (expiredAt) {
+        const zf = new ZfAcademicApi()
+        const cached = zf.applySnapshot()
+        if (!cached) return false
+        applyZfSession(zf, cached)
+        sessionExpired.value = true
+        expiredReason.value = readExpiredReason()
+        useAcademicStore().applySnapshotSchedule(zf.snapshotSchedule())
+        writePendingFailures(0)
+        return true
       }
       if (state?.pending) {
         // 连续多次冷启动都读不出会话时不再沿用快照，交给用户重新登录
@@ -361,15 +388,15 @@ export const useAuthStore = defineStore('auth', () => {
         if (failures > MAX_PENDING_FAILURES) return false
         // 本机存有会话但解密暂时失败：先用快照保持登录态，避免冷启动被踢回登录页
         const snapshotApi = new ZfAcademicApi()
-        const cached = snapshotApi.applySnapshot()
+        const cached = snapshotApi.applySnapshot(state.binding)
         if (cached) {
           applyZfSession(snapshotApi, cached)
           // 快照课表同步写入 academic store：首页首帧直接显示缓存，不再等网络
-          const { useAcademicStore } = await import('./academic')
           useAcademicStore().applySnapshotSchedule(snapshotApi.snapshotSchedule())
           // 稍后补读一次会话，成功就静默补上实时数据；仍失败保持离线快照
           retryPendingSession().then((retried) => {
-            if (!retried) return
+            if (!retried || version !== sessionVersion() || retried.binding !== state.binding)
+              return
             writePendingFailures(0)
             refreshInBackground(snapshotApi)
           })
@@ -377,32 +404,33 @@ export const useAuthStore = defineStore('auth', () => {
         }
         // 没有可用快照时再等一次，仍读不出才判定未登录（不清空本地会话）
         state = await retryPendingSession()
-        if (!state) return false
+        if (!state || version !== sessionVersion()) return false
       }
       if (state && state.restored) {
         writePendingFailures(0)
         const zf = new ZfAcademicApi()
-        const cached = zf.applySnapshot()
+        const cached = zf.applySnapshot(state.binding)
         if (cached) {
           applyZfSession(zf, cached)
           // 快照课表同步写入 academic store：首页首帧直接显示缓存，不再等网络
-          const { useAcademicStore } = await import('./academic')
           useAcademicStore().applySnapshotSchedule(zf.snapshotSchedule())
           // 先用快照渲染首屏，实时校验放到后台，避免启动被网络请求卡住
           refreshInBackground(zf)
           return true
         }
         const profile = await restoreWithTimeout(zf, (lateProfile) => {
-          applyLateRestore(zf, lateProfile)
+          if (version === sessionVersion()) applyLateRestore(zf, lateProfile)
         })
+        if (version !== sessionVersion()) return false
         applyZfSession(zf, profile)
         return true
       }
     } catch (error) {
       // 服务端明确判定失效时先静默换票；换不到再按原因决定是否清理。
       // 网络不可达或解析失败时保留本机数据，避免误登出。
-      if (error?.sessionExpired) {
+      if (version === sessionVersion() && error?.sessionExpired) {
         const result = await attemptSilentRelogin()
+        if (version !== sessionVersion()) return false
         if (result.ok) return true
         await clearSessionOrKeepRetry(result.reason)
       }
@@ -417,11 +445,13 @@ export const useAuthStore = defineStore('auth', () => {
 
   // 静默换票成功后把快照课表补成实时数据；刷新失败不影响「会话已恢复」这一事实
   async function refreshAfterRecovery() {
+    const version = sessionVersion()
     try {
-      const { useAcademicStore } = await import('./academic')
       const academic = useAcademicStore()
       await academic.initTerms()
+      if (version !== sessionVersion()) return
       await academic.loadSchedule(academic.currentTerm, { force: true })
+      if (version !== sessionVersion()) return
       // 断网期间降级成缓存的板块一并补成实时数据，避免会话恢复后仍停在「网络不可用」
       const stale = []
       if (academic.portalNoticesOffline) stale.push(academic.loadPortalNotices({ force: true }))
@@ -434,16 +464,18 @@ export const useAuthStore = defineStore('auth', () => {
 
   // 后台静默校验：成功则刷新页面数据，会话失效则清理并退回登录页
   function refreshInBackground(zf) {
+    const version = sessionVersion()
     restoreWithTimeout(zf)
       .then(async () => {
-        const { useAcademicStore } = await import('./academic')
+        if (version !== sessionVersion()) return
         const academic = useAcademicStore()
         // 保留快照课表，只把实时数据替换进来；不再 reset，避免首页清空后闪回加载态
         await academic.initTerms()
+        if (version !== sessionVersion()) return
         await academic.loadSchedule(academic.currentTerm, { force: true })
       })
       .catch(async (error) => {
-        if (!error?.sessionExpired) return
+        if (version !== sessionVersion() || !error?.sessionExpired) return
         const recovered = await expireSession()
         if (!recovered) return
         // 静默换票成功：把快照课表补成实时数据，页面无需跳到登录页
@@ -467,7 +499,6 @@ export const useAuthStore = defineStore('auth', () => {
     // 回前台重试可能正在恢复：不要在途时清空 Promise，避免并发启动第三次恢复
     if (!restoring.value) bootstrapPromise = null
     try {
-      const { useAcademicStore } = await import('./academic')
       useAcademicStore().applySnapshotSchedule(zf.snapshotSchedule())
     } catch (error) {
       // 快照应用失败不影响登录态，后续刷新会补上
@@ -477,7 +508,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   // 冷启动恢复失败后由回前台触发：清掉缓存的结果再走一次，避免永久停在失败态。
   async function retryBootstrap() {
-    if (manualLogout || user.value || restoring.value) return false
+    if (manualLogout || user.value || restoring.value || loading.value || logoutPromise)
+      return false
     bootstrapPromise = null
     return bootstrap()
   }
@@ -517,36 +549,49 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function loginWithSso() {
+    if (loading.value || logoutPromise) throw new Error('正在处理登录状态，请稍后重试')
     loading.value = true
+    const version = invalidateSessionRequests()
+    reloginPromise = null
+    expiringPromise = null
+    bootstrapPromise = null
     try {
+      // 不允许旧教务会话和新 CAS 票据混用。认证失败仅保留原账号只读数据。
+      if (user.value && !sessionExpired.value) {
+        sessionExpired.value = true
+        expiredReason.value = 'reauth'
+        writeExpiredFlag('reauth')
+      }
+      await clearAuthCookies()
+      assertSessionVersion(version)
       const zf = new ZfAcademicApi()
-      const profile = await zf.loginWithSso()
-      // 登录成功后才丢弃旧快照与缓存：失败或取消时保留只读数据，用户不会白跑一趟
-      clearScheduleSnapshot()
-      clearDataCaches()
-      setAcademicApi(zf)
-      await resetAcademic()
-      user.value = profile
+      const profile = await zf.loginWithSso(async (verified) => {
+        assertSessionVersion(version)
+        // 同一身份可保留历史及提醒偏好。无身份、跨账号都按不可信旧数据处理。
+        const same = user.value?.id && user.value.id === verified.id
+        useAcademicStore().reset()
+        if (!same) {
+          useChangesStore().resetForAccount()
+          user.value = null
+          setCleanupPending(true)
+          const clean = await clearAccountData()
+          assertSessionVersion(version)
+          if (!clean) throw new Error('上个账号的数据未能完全清除，请重试')
+          setCleanupPending(false)
+        }
+      })
+      assertSessionVersion(version)
+      applyZfSession(zf, profile)
       justLoggedIn.value = true
       sessionSuspended.value = false
       sessionExpired.value = false
       expiredReason.value = null
       clearExpiredFlag()
       writePendingFailures(0)
-      // 用户已主动完成登录，恢复自动重登资格
       manualLogout = false
       silentCooldownUntil = 0
       return profile
     } catch (error) {
-      // 只有「服务端明确判定无效」或「数据无法解析」才丢弃这次 Cookie。
-      // 网络超时、Keystore 暂时不可用时，刚拿到的会话仍然可用，删掉会逼用户重走统一认证。
-      if (error?.sessionExpired || error?.parseError) {
-        try {
-          await clearAuthCookies()
-        } catch (cleanupError) {
-          // 清理失败不能顶替原始登录错误，否则用户看到的是无关的桥接异常
-        }
-      }
       if (error?.sessionExpired) throw new Error('登录未生效，请重试')
       throw error
     } finally {
@@ -554,29 +599,34 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function logout() {
-    // 先禁止自动重登，再清票据：即使静默换票正在途中，迟到的结果也会被丢弃
+  function logout() {
+    if (logoutPromise) return logoutPromise
     manualLogout = true
-    silentCooldownUntil = 0
-    // 明确退出登录才清 CASTGC；会话失效走 clearLocalSession，保留 WebView 中的登录票据
-    try {
-      // 先关闭「保持登录」：清除开关状态并取消闹钟，避免重新登录后被旧偏好自动恢复
-      await setKeepAlive(false)
-    } catch (error) {
-      // 原生取消失败不阻断退出登录
-    }
-    try {
-      await clearSsoSession()
-    } catch (error) {
-      // 原生清理失败不影响退出登录本身
-    }
-    await clearLocalSession()
-    try {
-      await clearCrashLog()
-    } catch (error) {
-      // 崩溃摘要清理失败不阻断退出登录
-    }
-    await resetAcademic()
+    setCleanupPending(true)
+    invalidateAccount()
+    user.value = null
+    justLoggedIn.value = false
+    sessionSuspended.value = false
+    sessionExpired.value = false
+    expiredReason.value = null
+    writePendingFailures(0)
+    logoutPromise = (async () => {
+      const results = await Promise.allSettled([
+        setKeepAlive(false),
+        clearSsoSession(),
+        clearAuthCookies(),
+        clearAccountData()
+      ])
+      const ok = results.every((r) => r.status === 'fulfilled' && r.value !== false)
+      if (ok) {
+        clearExpiredFlag()
+        setCleanupPending(false)
+      }
+      return ok
+    })().finally(() => {
+      logoutPromise = null
+    })
+    return logoutPromise
   }
 
   function consumeJustLoggedIn() {
@@ -600,6 +650,7 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     retrySession,
     markSessionRecovered,
+    enforceReadOnlyExpiry,
     consumeJustLoggedIn
   }
 })

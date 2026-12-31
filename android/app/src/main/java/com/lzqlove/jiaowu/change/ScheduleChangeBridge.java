@@ -79,9 +79,17 @@ public class ScheduleChangeBridge extends Plugin {
             }
         }
         String studentId = call.getString("studentId");
+        if (studentId == null || studentId.isEmpty()) {
+            call.reject("缺少课表账号");
+            return;
+        }
         try {
-            ScheduleChangeService.apply(getContext(), raw, term, studentId == null ? "" : studentId,
-                    sectionTimes, "foreground");
+            ScheduleChangeService.Result result = ScheduleChangeService.apply(
+                    getContext(), raw, term, studentId, sectionTimes, "foreground");
+            if (!result.ok) {
+                call.reject("课表对账失败");
+                return;
+            }
         } catch (RuntimeException error) {
             call.reject("课表对账失败");
             return;
@@ -89,31 +97,44 @@ public class ScheduleChangeBridge extends Plugin {
         if (BackgroundCheckPolicy.isAnyEnabled(getContext())) {
             ScheduleCheckScheduler.scheduleAll(getContext());
         }
-        call.resolve(state());
+        call.resolve(state(studentId));
     }
 
     @PluginMethod
     public void getState(PluginCall call) {
-        call.resolve(state());
+        call.resolve(state(call.getString("studentId")));
     }
 
     @PluginMethod
     public void markAllRead(PluginCall call) {
-        ScheduleChangeService.markAllRead(getContext());
-        call.resolve(state());
+        String studentId = call.getString("studentId");
+        ScheduleChangeService.markAllRead(getContext(), studentId);
+        call.resolve(state(studentId));
     }
 
     @PluginMethod
     public void clear(PluginCall call) {
-        ScheduleChangeService.clearForLogout(getContext());
-        call.resolve(state());
+        try {
+            if (ScheduleChangeService.clearForLogout(getContext())) {
+                JSObject result = new JSObject();
+                result.put("cleared", true);
+                call.resolve(result);
+                return;
+            }
+        } catch (RuntimeException error) {
+            ChangeDebug.warn(getContext(), "提醒数据清理异常: " + error.getClass().getSimpleName());
+        }
+        call.reject("提醒数据清理失败");
     }
 
     @PluginMethod
     public void setEnabled(PluginCall call) {
         Boolean enabled = call.getBoolean("enabled");
-        ScheduleChangeService.setEnabled(getContext(), enabled != null && enabled);
-        call.resolve(state());
+        if (enabled == null || !ScheduleChangeService.setEnabled(getContext(), enabled)) {
+            call.reject("课表变更提醒设置失败");
+            return;
+        }
+        call.resolve(state(call.getString("studentId")));
     }
 
     @PluginMethod
@@ -124,7 +145,10 @@ public class ScheduleChangeBridge extends Plugin {
     @PluginMethod
     public void setGradeAlertEnabled(PluginCall call) {
         Boolean enabled = call.getBoolean("enabled");
-        GradeAlertService.setEnabled(getContext(), enabled != null && enabled);
+        if (enabled == null || !GradeAlertService.setEnabled(getContext(), enabled)) {
+            call.reject("成绩提醒设置失败");
+            return;
+        }
         call.resolve(gradeState());
     }
 
@@ -144,11 +168,11 @@ public class ScheduleChangeBridge extends Plugin {
     public void setPortalAlertEnabled(PluginCall call) {
         Boolean notices = call.getBoolean("notices");
         Boolean messages = call.getBoolean("messages");
-        if (notices != null) {
-            PortalAlertService.setEnabled(getContext(), true, notices);
-        }
-        if (messages != null) {
-            PortalAlertService.setEnabled(getContext(), false, messages);
+        if ((notices == null && messages == null)
+                || (notices != null && !PortalAlertService.setEnabled(getContext(), true, notices))
+                || (messages != null && !PortalAlertService.setEnabled(getContext(), false, messages))) {
+            call.reject("门户提醒设置失败");
+            return;
         }
         call.resolve(portalAlertState());
     }
@@ -258,8 +282,8 @@ public class ScheduleChangeBridge extends Plugin {
         call.resolve(result);
     }
 
-    private JSObject state() {
-        JSONObject raw = ScheduleChangeService.state(getContext());
+    private JSObject state(String studentId) {
+        JSONObject raw = ScheduleChangeService.state(getContext(), studentId);
         JSObject result = new JSObject();
         result.put("enabled", raw.optBoolean("enabled", true));
         result.put("unread", raw.optInt("unread", 0));

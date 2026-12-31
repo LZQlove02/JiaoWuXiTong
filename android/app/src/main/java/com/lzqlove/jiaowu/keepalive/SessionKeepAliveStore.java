@@ -3,6 +3,8 @@ package com.lzqlove.jiaowu.keepalive;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.lzqlove.jiaowu.AuthCookieStore;
+
 /**
  * 「保持登录」开关与保活可观测状态：原生偏好默认关闭，产品默认开启由前端在首次登录说明同意后写入；
  * 未同意或明确关闭时不调度后台保活。
@@ -25,6 +27,14 @@ public final class SessionKeepAliveStore {
 
     public static boolean isEnabled(Context context) {
         return isEnabled(prefs(context));
+    }
+
+    /** 关闭再开启也会更换版本；失效任务不能修改新会话的票据、检查结果或排程。 */
+    public static boolean isCurrent(Context context, long epoch) {
+        synchronized (AuthCookieStore.class) {
+            return AuthCookieStore.keepAliveGeneration() == epoch
+                    && isEnabled(context) && AuthCookieStore.hasStoredCookie(context);
+        }
     }
 
     public static void setEnabled(Context context, boolean enabled) {

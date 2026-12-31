@@ -1,7 +1,8 @@
 package com.lzqlove.jiaowu;
 
 import android.content.Context;
-import android.webkit.CookieManager;
+
+import com.lzqlove.jiaowu.keepalive.SessionKeepAliveStore;
 
 import java.io.IOException;
 import java.security.KeyStore;
@@ -12,6 +13,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
@@ -37,9 +40,6 @@ public final class SsoSilentRenewer {
     private static final String LOGIN_URL =
             "https://authserver.lzzy.net/authserver/login"
                     + "?service=http%3A%2F%2Fzfjw.lzzy.net%2Fsso%2Fjziotlogin";
-    private static final String AUTH_LOGIN_URL =
-            "https://authserver.lzzy.net/authserver/login";
-    private static final String AUTH_COOKIE_URL = "https://authserver.lzzy.net";
     private static final String USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                     + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -68,22 +68,26 @@ public final class SsoSilentRenewer {
     private SsoSilentRenewer() {
     }
 
-    public static Result renew(Context context) {
+    public static Result renew(Context context, long epoch) {
         // 同一时刻只跑一次换票事务：并发时后到的一路等前一路结束，
         // 避免两路各自拿到轮换票据、由后写回的旧值覆盖新值。
         synchronized (RENEW_LOCK) {
-            return renewLocked(context);
+            return renewLocked(context, epoch);
         }
     }
 
-    private static Result renewLocked(Context context) {
+    private static Result renewLocked(Context context, long epoch) {
         if (!BuildConfig.SSO_RENEW_ENABLED) {
             // 发布回退开关：关闭后与 2.2.2 行为一致（失效即退避），不访问 authserver
             DebugLog.i(TAG, "disabled by build");
             return Result.FAILED;
         }
-        String stored = SsoTicketStore.load(context);
-        if (stored.isEmpty()) stored = readTicketFromWebView();
+        // WebView 内可能是尚未验证的新账号，只用上一次验证通过后保存的副本。
+        String stored;
+        synchronized (AuthCookieStore.class) {
+            if (!SessionKeepAliveStore.isCurrent(context, epoch)) return Result.FAILED;
+            stored = SsoTicketStore.load(context);
+        }
         if (stored.isEmpty()) {
             DebugLog.i(TAG, "no ticket");
             return Result.NO_TICKET;
@@ -101,6 +105,7 @@ public final class SsoSilentRenewer {
         if (current == null) return fail("bad-login-url");
         long deadline = System.currentTimeMillis() + DEADLINE_MS;
         for (int hop = 0; hop < MAX_HOPS; hop += 1) {
+            if (!SessionKeepAliveStore.isCurrent(context, epoch)) return Result.FAILED;
             long remaining = deadline - System.currentTimeMillis();
             if (remaining <= 0) return fail("deadline");
             HttpUrl requestUrl = useHttps(current);
@@ -133,34 +138,34 @@ public final class SsoSilentRenewer {
                     if (!AUTH_HOST.equals(next.host()) && !ZFJW_HOST.equals(next.host())) {
                         return fail("redirect-host");
                     }
-                    if (AUTH_HOST.equals(next.host())
-                            && next.encodedPath().contains("/authserver/login")) {
-                        // 票据失效时 CAS 会把人送回登录表单：副本已无用，清掉避免每 3 小时重试死票
-                        return loginForm(context);
-                    }
+                    // 跳回认证主机本身不是失效证据，限跳内继续检查真实响应。
                     current = next;
                     continue;
                 }
-                if (AUTH_HOST.equals(host)) {
-                    // authserver 返回 200 说明停在登录页，票据已不可用
-                    return loginForm(context);
-                }
                 if (code != 200) return fail("code " + code);
+                if (AUTH_HOST.equals(host)) {
+                    String body = response.peekBody(64 * 1024).string();
+                    if (classifyAuth(code, body) != Result.LOGIN_FORM) return Result.FAILED;
+                    synchronized (AuthCookieStore.class) {
+                        if (!SessionKeepAliveStore.isCurrent(context, epoch)) return Result.FAILED;
+                        return SsoTicketStore.clear(context) ? Result.LOGIN_FORM : Result.FAILED;
+                    }
+                }
                 String path = requestUrl.encodedPath();
                 if (ZFJW_HOST.equals(host) && path.startsWith("/xtgl/")
                         && !path.contains("login_slogin")) {
                     if (zfjwSetCookies.isEmpty()) return fail("no-cookie");
-                    AuthCookieStore.mergeSetCookies(context, zfjwSetCookies);
-                    // CAS 换票时可能同时轮换票据：把新值写回副本，下一次续期才不会用到旧票
-                    String rotated = ticketFrom(authCookies);
-                    if (!rotated.isEmpty()) SsoTicketStore.save(context, rotated);
+                    synchronized (AuthCookieStore.class) {
+                        if (!SessionKeepAliveStore.isCurrent(context, epoch)) return Result.FAILED;
+                        if (!AuthCookieStore.mergeSetCookies(context, AuthCookieStore.generation(),
+                                zfjwSetCookies)) return Result.FAILED;
+                        String rotated = ticketFrom(authCookies);
+                        if (!rotated.isEmpty()) SsoTicketStore.save(context, rotated);
+                    }
                     DebugLog.i(TAG, "ok, cookies=" + zfjwSetCookies.size());
                     return Result.OK;
                 }
-                String body = response.body() == null ? "" : response.peekBody(4096).string();
-                if (body.contains("login_slogin") || body.contains("name=\"yhm\"")) {
-                    return loginForm(context);
-                }
+                // 教务侧登录页不能证明统一认证票据已失效。
                 return fail("unexpected-200");
             } catch (IOException error) {
                 return fail(error.getClass().getSimpleName());
@@ -169,10 +174,19 @@ public final class SsoSilentRenewer {
         return fail("too-many-hops");
     }
 
-    private static Result loginForm(Context context) {
-        // 票据确定失效：清掉加密副本；WebView Cookie 里的票据由登录页自行处理
-        SsoTicketStore.clear(context);
-        return Result.LOGIN_FORM;
+    private static final Pattern LOGIN_FORM = Pattern.compile(
+            "<form\\b[^>]*\\b(?:id|name|action)\\s*=\\s*[\"'][^\"'>]*login[^\"'>]*[\"'][^>]*>(.*?)<\\/form\\s*>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern PASSWORD = Pattern.compile(
+            "<input\\b[^>]*\\btype\\s*=\\s*[\"']?password\\b", Pattern.CASE_INSENSITIVE);
+
+    static Result classifyAuth(int code, String body) {
+        if (code != 200 || body == null) return Result.FAILED;
+        Matcher forms = LOGIN_FORM.matcher(body);
+        while (forms.find()) {
+            if (PASSWORD.matcher(forms.group(1)).find()) return Result.LOGIN_FORM;
+        }
+        return Result.FAILED;
     }
 
     private static HttpUrl useHttps(HttpUrl url) {
@@ -258,47 +272,6 @@ public final class SsoSilentRenewer {
             jar.put(pair.substring(0, index), pair.substring(index + 1));
             if (ZFJW_HOST.equals(host)) zfjwSetCookies.add(header);
         }
-    }
-
-    /**
-     * 票据优先读加密副本；没有副本时退回 WebView Cookie（同一进程内可用）。
-     * 只读探测，不打印票据值。
-     */
-    private static String readTicketFromWebView() {
-        try {
-            CookieManager manager = CookieManager.getInstance();
-            String raw = manager.getCookie(AUTH_LOGIN_URL);
-            String rootRaw = manager.getCookie(AUTH_COOKIE_URL);
-            // 只打印 Cookie 名称，便于排查票据是否还在（不打印值）
-            DebugLog.i(TAG, "webview cookies login=" + cookieNames(raw) + " root=" + cookieNames(rootRaw));
-            if (raw == null || raw.isEmpty()) raw = rootRaw;
-            if (raw == null) return "";
-            for (String part : raw.split(";")) {
-                String pair = part.trim();
-                int index = pair.indexOf('=');
-                if (index <= 0) continue;
-                String name = pair.substring(0, index).trim();
-                if (!"CASTGC".equals(name) && !"TGC".equals(name)) continue;
-                String value = pair.substring(index + 1).trim();
-                if (!value.isEmpty()) return name + "=" + value;
-            }
-        } catch (RuntimeException error) {
-            DebugLog.i(TAG, "webview cookie unavailable: " + error.getClass().getSimpleName());
-        }
-        return "";
-    }
-
-    private static String cookieNames(String raw) {
-        if (raw == null) return "null";
-        StringBuilder builder = new StringBuilder();
-        for (String part : raw.split(";")) {
-            String pair = part.trim();
-            int index = pair.indexOf('=');
-            if (index <= 0) continue;
-            if (builder.length() > 0) builder.append(',');
-            builder.append(pair.substring(0, index).trim());
-        }
-        return builder.length() == 0 ? "empty" : builder.toString();
     }
 
     private static OkHttpClient buildAuthClient() {

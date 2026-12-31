@@ -12,7 +12,6 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.lzqlove.jiaowu.widget.NextClassWidgetProvider;
 import com.lzqlove.jiaowu.widget.TodayWidgetProvider;
 import com.lzqlove.jiaowu.widget.WeekWidgetProvider;
-import com.lzqlove.jiaowu.widget.WidgetPayload;
 import com.lzqlove.jiaowu.widget.WidgetStore;
 import com.lzqlove.jiaowu.widget.WidgetTheme;
 import com.lzqlove.jiaowu.widget.WidgetUpdater;
@@ -37,10 +36,16 @@ public class WidgetBridgePlugin extends Plugin {
             call.reject("payload 不能为空");
             return;
         }
-        WidgetStore.writePayloadPreservingBadge(getContext(), payload);
-        Log.i(TAG, "update " + payload.length() + "B");
-        WidgetUpdater.refreshAll(getContext());
-        call.resolve();
+        try {
+            if (WidgetStore.writePayloadPreservingBadge(getContext(), payload)
+                    && WidgetUpdater.refreshAll(getContext())) {
+                call.resolve();
+                return;
+            }
+        } catch (RuntimeException error) {
+            Log.w(TAG, "组件写入失败", error);
+        }
+        call.reject("WIDGET_UPDATE_FAILED");
     }
 
     @PluginMethod
@@ -48,10 +53,15 @@ public class WidgetBridgePlugin extends Plugin {
         // 只清内容、保留主题与角色：组件显示「请登录」而不是旧课表，
         // 角色仍需保留，否则千恋万花徽章会回退为默认的丛雨。
         String character = call.getString("character", "");
-        WidgetStore.writePayload(getContext(), WidgetPayload.loggedOutJson(character));
-        Log.i(TAG, "clear");
-        WidgetUpdater.refreshAll(getContext());
-        call.resolve();
+        try {
+            if (WidgetUpdater.clearAll(getContext(), character)) {
+                call.resolve();
+                return;
+            }
+        } catch (RuntimeException error) {
+            Log.w(TAG, "组件清理失败", error);
+        }
+        call.reject("WIDGET_CLEAR_FAILED");
     }
 
     @PluginMethod

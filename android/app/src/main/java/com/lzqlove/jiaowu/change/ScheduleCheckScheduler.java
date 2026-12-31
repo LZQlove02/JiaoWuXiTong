@@ -82,8 +82,10 @@ public final class ScheduleCheckScheduler {
     }
 
     private static void cancelSlot(AlarmManager manager, Context context, int slot) {
-        PendingIntent pending = pending(context, slot);
-        if (pending != null) manager.cancel(pending);
+        PendingIntent pending = existing(context, slot);
+        if (pending == null) return;
+        manager.cancel(pending);
+        pending.cancel();
     }
 
     /** 只查询不创建：判断该时段是否已有待执行闹钟。 */

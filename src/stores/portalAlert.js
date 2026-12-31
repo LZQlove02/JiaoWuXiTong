@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { sessionVersion } from '../utils/sessionState'
 import {
   getPortalAlertState,
   scheduleChangeAvailable,
@@ -15,6 +16,14 @@ export const usePortalAlertStore = defineStore('portalAlert', () => {
   const messagesEnabled = ref(false)
   const notificationsEnabled = ref(true)
   const loaded = ref(false)
+  let accountRevision = 0
+
+  function resetForAccount() {
+    accountRevision++
+    noticesEnabled.value = false
+    messagesEnabled.value = false
+    loaded.value = false
+  }
 
   function applyState(state) {
     if (!state) return
@@ -31,7 +40,10 @@ export const usePortalAlertStore = defineStore('portalAlert', () => {
       loaded.value = true
       return
     }
+    const version = sessionVersion()
+    const revision = accountRevision
     const state = await getPortalAlertState()
+    if (version !== sessionVersion() || revision !== accountRevision) return
     if (state) applyState(state)
     else loaded.value = true
   }
@@ -44,10 +56,18 @@ export const usePortalAlertStore = defineStore('portalAlert', () => {
       else messagesEnabled.value = next
       return
     }
+    const version = sessionVersion()
+    const revision = accountRevision
     const state = await setPortalAlertEnabled(
       kind === 'notices' ? next : null,
       kind === 'messages' ? next : null
     )
+    if (
+      version !== sessionVersion() ||
+      revision !== accountRevision ||
+      state?.[`${kind}Enabled`] !== next
+    )
+      throw new Error('提醒设置失败，请重试')
     applyState(state)
   }
 
@@ -56,6 +76,7 @@ export const usePortalAlertStore = defineStore('portalAlert', () => {
     messagesEnabled,
     notificationsEnabled,
     loaded,
+    resetForAccount,
     init,
     setEnabled
   }

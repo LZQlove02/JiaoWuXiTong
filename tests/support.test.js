@@ -80,6 +80,21 @@ describe('feedback', () => {
     expect(long.endsWith('（已截断）')).toBe(true)
   })
 
+  it('接近上限时完整保留描述和联系方式，只截断诊断且不断开表情编码', () => {
+    const description = '问'.repeat(2000)
+    const contact = 'a'.repeat(64) + '@example.invalid'
+    const prefix = buildFeedbackBody({ description, contact, diagnostics: '-' }).slice(0, -1)
+    const remaining = BODY_LIMIT - prefix.length - '\n…（已截断）'.length
+    const diagnostics = '错'.repeat(remaining - 1) + '😀' + '误'.repeat(500)
+    const body = buildFeedbackBody({ description, contact, diagnostics })
+    expect(body.length).toBeLessThanOrEqual(BODY_LIMIT)
+    expect(body).toContain(description)
+    expect(body).toContain(contact)
+    expect(body).toContain('【诊断信息】')
+    expect(body.endsWith('（已截断）')).toBe(true)
+    expect(decodeURIComponent(buildFeedbackMailto('使用反馈', body))).toContain(contact)
+  })
+
   it('邮件链接编码', () => {
     const link = buildFeedbackMailto('教务助手使用反馈（v1.3.0）', '问题描述\n换行 & 特殊字符')
     expect(link.startsWith(`mailto:${FEEDBACK_EMAIL}?subject=`)).toBe(true)

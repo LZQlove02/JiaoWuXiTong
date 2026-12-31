@@ -120,6 +120,29 @@ describe('页面挂载数据新鲜期', () => {
     expect(store.terms).toHaveLength(1)
   })
 
+  it('学期变化立即丢弃旧课表，即使新学期断网、旧课程请求随后成功', async () => {
+    const store = useAcademicStore()
+    store.applySnapshotSchedule(schedule)
+    let release
+    api.getSchedule.mockReturnValueOnce(
+      new Promise((resolve) => {
+        release = resolve
+      })
+    )
+    const pending = store.loadSchedule(term, { force: true })
+    const second = { ...term, xqm: '12' }
+    api.getTerms.mockResolvedValueOnce([second])
+    await store.loadTerms({ force: true })
+    expect(store.schedule).toBeNull()
+    expect(store.scheduleLoading).toBe(false)
+    api.getSchedule.mockRejectedValueOnce(Object.assign(new Error('离线'), { network: true }))
+    await store.loadSchedule()
+    release(schedule)
+    await pending
+    expect(store.currentTerm).toEqual(second)
+    expect(store.schedule).toBeNull()
+  })
+
   it('离线切换学期失败时，已有课表标记为离线缓存', async () => {
     api.getSchedule.mockResolvedValueOnce(schedule)
     const store = useAcademicStore()

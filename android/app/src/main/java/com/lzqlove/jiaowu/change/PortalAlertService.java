@@ -21,48 +21,53 @@ public final class PortalAlertService {
     private static final String MESSAGE_BODY =
             "flag=1&sfyy=1&queryModel.showCount=20&queryModel.currentPage=1";
 
+    private static final BackgroundCheckPolicy POLICY = BackgroundCheckPolicy.PORTAL;
+
     private PortalAlertService() {
     }
 
     public static void checkNow(Context context) {
         Context app = context.getApplicationContext();
-        boolean noticesEnabled = PortalAlertStore.isNoticesEnabled(app);
-        boolean messagesEnabled = PortalAlertStore.isMessagesEnabled(app);
-        if (!noticesEnabled && !messagesEnabled) return;
+        BackgroundCheckPolicy.Check check = POLICY.begin(app);
+        if (check == null) return;
+        boolean notices = PortalAlertStore.isNoticesEnabled(app);
+        boolean messages = PortalAlertStore.isMessagesEnabled(app);
+        if (!notices && !messages) return;
 
-        // 换账号时静默重建基线，避免把上一账号的内容当作新消息
-        String storedStudent = PortalAlertStore.readStudentId(app);
-        ScheduleChangeStore.Baseline schedule = ScheduleChangeStore.readBaseline(app);
-        String studentId = schedule == null ? "" : schedule.studentId;
-        if (!studentId.equals(storedStudent)) {
-            PortalAlertStore.clearBaselines(app);
-            PortalAlertStore.writeStudentId(app, studentId);
+        List<String> noticeIds = notices ? fetchIds(app, true) : null;
+        List<String> messageIds = messages ? fetchIds(app, false) : null;
+        if (noticeIds == null && messageIds == null) return;
+        synchronized (BackgroundCheckPolicy.LOCK) {
+            if (!POLICY.current(app, check, PortalAlertStore.isAnyEnabled(app))) return;
+            String studentId = check.schedule.studentId;
+            if (!studentId.equals(PortalAlertStore.readStudentId(app))) {
+                PortalAlertStore.clearBaselines(app);
+                PortalAlertStore.writeStudentId(app, studentId);
+            }
+            int newNotices = update(app, true, noticeIds);
+            int newMessages = update(app, false, messageIds);
+            if (newNotices == 0 && newMessages == 0) return;
+            if (AppVisibility.isForeground()) return;
+            PortalAlertNotifier.notifyUpdates(app, newNotices, newMessages);
         }
-
-        int newNotices = noticesEnabled
-                ? checkType(app, true) : 0;
-        int newMessages = messagesEnabled
-                ? checkType(app, false) : 0;
-        if (newNotices == 0 && newMessages == 0) return;
-        if (AppVisibility.isForeground()) return;
-        PortalAlertNotifier.notifyUpdates(app, newNotices, newMessages);
     }
 
-    private static int checkType(Context context, boolean notices) {
+    private static List<String> fetchIds(Context context, boolean notices) {
         String raw = PortalFetcher.fetch(
                 context,
                 notices ? NOTICE_URL : MESSAGE_URL,
                 notices ? NOTICE_BODY : MESSAGE_BODY);
-        if (raw == null) return 0;
-
-        List<String> ids;
+        if (raw == null) return null;
         try {
-            ids = notices ? PortalParser.parseNoticeIds(raw) : PortalParser.parseMessageIds(raw);
+            return notices ? PortalParser.parseNoticeIds(raw) : PortalParser.parseMessageIds(raw);
         } catch (JSONException error) {
             ChangeDebug.warn(context, "门户提醒解析失败: " + error.getClass().getSimpleName());
-            return 0;
+            return null;
         }
+    }
 
+    private static int update(Context context, boolean notices, List<String> ids) {
+        if (ids == null) return 0;
         if (!PortalAlertStore.isReady(context, notices)) {
             PortalAlertStore.writeRecentIds(context, notices, ids);
             PortalAlertStore.setReady(context, notices, true);
@@ -75,28 +80,27 @@ public final class PortalAlertService {
         return fresh.size();
     }
 
-    public static void setEnabled(Context context, boolean notices, boolean enabled) {
+    public static boolean setEnabled(Context context, boolean notices, boolean enabled) {
         Context app = context.getApplicationContext();
-        if (notices) {
-            PortalAlertStore.setNoticesEnabled(app, enabled);
-        } else {
-            PortalAlertStore.setMessagesEnabled(app, enabled);
-        }
-        if (enabled) {
-            // 开启只关注之后的新内容，避免把关闭期间的旧内容补发出来
-            PortalAlertStore.resetType(app, notices);
-            ScheduleCheckScheduler.scheduleAll(app);
-        } else {
-            PortalAlertNotifier.cancel(app);
-            if (!BackgroundCheckPolicy.isAnyEnabled(app)) {
-                ScheduleCheckScheduler.cancelAll(app);
+        synchronized (BackgroundCheckPolicy.LOCK) {
+            boolean wasEnabled = BackgroundCheckPolicy.isAnyEnabled(app);
+            boolean saved = notices ? PortalAlertStore.setNoticesEnabled(app, enabled)
+                    : PortalAlertStore.setMessagesEnabled(app, enabled);
+            if (!saved) return false;
+            if (enabled) {
+                PortalAlertStore.resetType(app, notices);
+            } else {
+                PortalAlertNotifier.cancel(app);
             }
+            POLICY.onSwitchChanged(app, wasEnabled);
+            return true;
         }
     }
 
-    public static void clearForLogout(Context context) {
-        Context app = context.getApplicationContext();
+    /** 调用方持有会话锁。 */
+    static boolean clearForLogout(Context app) {
+        POLICY.invalidate();
         PortalAlertNotifier.cancel(app);
-        PortalAlertStore.clearBaselines(app);
+        return PortalAlertStore.clearAccount(app);
     }
 }

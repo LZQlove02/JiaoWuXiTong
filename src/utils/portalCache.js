@@ -1,4 +1,5 @@
 import { clearSecure, readSecure, writeSecure } from './secureCache'
+import { sessionOwner } from './sessionState'
 
 const PREFIX = 'jiaowu.portal.v1.'
 
@@ -13,6 +14,8 @@ export function readPortalCache(key, ttlMs) {
     if (!entry || typeof entry !== 'object' || !entry.data || !entry.cachedAt) {
       return null
     }
+    // 相同通知编号可能属于不同账号。旧版没有归属的缓存不再用于登录后的展示。
+    if (entry.owner !== sessionOwner()) return null
     const cachedTime = Date.parse(entry.cachedAt)
     if (!Number.isFinite(cachedTime)) return null
     return {
@@ -28,7 +31,7 @@ export function readPortalCache(key, ttlMs) {
 export function writePortalCache(key, data) {
   const cachedAt = new Date().toISOString()
   try {
-    writeSecure(PREFIX + key, JSON.stringify({ data, cachedAt }))
+    writeSecure(PREFIX + key, JSON.stringify({ owner: sessionOwner(), data, cachedAt }))
   } catch (error) {
     // 本地存储不可用时只影响离线回退
   }
@@ -38,5 +41,5 @@ export function writePortalCache(key, data) {
 
 // 退出登录、会话失效或清除本机数据时调用，避免下一个账号读到上一个人的通知与消息
 export function clearPortalCache() {
-  clearSecure([PREFIX])
+  return clearSecure([PREFIX])
 }

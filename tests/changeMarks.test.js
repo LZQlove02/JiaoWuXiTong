@@ -14,6 +14,7 @@ function entry(overrides) {
 }
 
 const slot = (weekday, startSection, endSection = startSection + 1) => ({
+  courseId: 'C1',
   weekday,
   startSection,
   endSection,

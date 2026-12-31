@@ -48,7 +48,7 @@ public class WidgetScheduleDeriverTest {
     @Test
     public void ongoingClassIsNotNext() {
         // 10:20：毛泽东思想 10:05-11:45 正在进行 → 不算「下一节」，今天没有未开始的课，
-        // 顺延到下周一第一节；剩余节数仍把它算进去
+        // 无已知下周课程，不重复本周一；剩余节数仍把进行中的课算进去
         WidgetPayload payload = payload(
             item(Calendar.MONDAY, 1, 2, "08:00", "09:40", "高等数学"),
             item(Calendar.MONDAY, 3, 4, "10:05", "11:45", "毛泽东思想"));
@@ -58,8 +58,55 @@ public class WidgetScheduleDeriverTest {
 
         assertEquals(2, result.today.size());
         assertEquals(1, result.remainingToday);
-        assertEquals("高等数学", result.next.name);
-        assertEquals("周一", result.next.dayLabel);
+        assertNull(result.next);
+    }
+
+    @Test
+    public void sundayUsesOnlyKnownNextWeekEvenWithNoClassesThisWeek() {
+        Calendar sunday = date(2026, 11, 1, 20, 0);
+        WidgetPayload p = anchored("2026-10-26");
+        p.nextWeek.add(item(Calendar.MONDAY, 1, 2, "08:00", "09:40", "双周课程"));
+        WidgetScheduleDeriver.prepareForDisplay(p, sunday);
+        assertEquals("双周课程", p.next.name);
+        assertEquals("明天", p.next.dayLabel);
+        p.week.clear();
+        WidgetScheduleDeriver.prepareForDisplay(p, sunday);
+        assertEquals("双周课程", p.next.name);
+        p.nextWeek.clear();
+        WidgetScheduleDeriver.prepareForDisplay(p, sunday);
+        assertNull(p.next);
+    }
+
+    @Test
+    public void redrawRecomputesAtStartEndAndBootWithoutWritingBack() {
+        WidgetPayload p = anchored("2026-10-26");
+        p.week.add(item(Calendar.TUESDAY, 1, 2, "08:00", "09:40", "线性代数"));
+        Calendar before = date(2026, 10, 26, 7, 59);
+        WidgetScheduleDeriver.prepareForDisplay(p, before);
+        assertEquals("高等数学", p.next.name);
+        assertEquals(1, p.remainingToday);
+        Calendar start = date(2026, 10, 26, 8, 0);
+        assertEquals(start.getTimeInMillis(),
+            WidgetScheduleDeriver.nextRefreshMillis(p, before, Long.MAX_VALUE));
+        WidgetScheduleDeriver.prepareForDisplay(p, start);
+        assertEquals("线性代数", p.next.name);
+        assertEquals("明天", p.next.dayLabel);
+        assertEquals(1, p.remainingToday);
+        Calendar after = date(2026, 10, 26, 9, 41);
+        assertEquals(after.getTimeInMillis(),
+            WidgetScheduleDeriver.nextRefreshMillis(p, start, Long.MAX_VALUE));
+        WidgetScheduleDeriver.prepareForDisplay(p, after);
+        assertEquals(0, p.remainingToday);
+        WidgetScheduleDeriver.prepareForDisplay(p, date(2026, 10, 27, 7, 30));
+        assertEquals(1, p.today.size());
+        assertEquals("线性代数", p.today.get(0).name);
+        assertEquals("今天", p.next.dayLabel);
+        WidgetScheduleDeriver.prepareForDisplay(p, date(2026, 11, 2, 7, 30));
+        assertTrue(p.stale);
+        assertTrue(p.today.isEmpty());
+        assertNull(p.next);
+        assertEquals(0, p.remainingToday);
+        assertEquals(2, p.week.size());
     }
 
     @Test

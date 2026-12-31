@@ -67,6 +67,29 @@ describe('组件同步', () => {
     expect(updateWidget).toHaveBeenCalledTimes(1)
   })
 
+  it('切换学期还没有新课表时，下发空状态覆盖旧学期的课程', async () => {
+    const now = new Date(2026, 9, 29, 7)
+    const schedule = {
+      courses: [{ id: 'a', name: '上学期课程' }],
+      sessions: [{ courseId: 'a', weekday: 4, startSection: 1, endSection: 2, weeks: [9, 10] }]
+    }
+    syncWidget(context({ now, schedule }))
+    await vi.advanceTimersByTimeAsync(300)
+    expect(updateWidget.mock.calls[0][0].next.name).toBe('上学期课程')
+    const currentTerm = { label: '新学期', xnm: '2026', xqm: '12', startDate: '2027-03-01' }
+    syncWidget(context({ now, currentTerm, schedule: null }))
+    await vi.advanceTimersByTimeAsync(300)
+    expect(updateWidget.mock.calls[1][0]).toMatchObject({
+      term: { label: '新学期' },
+      scheduleLoaded: false,
+      week: [],
+      nextWeek: { items: [] },
+      today: [],
+      next: null,
+      remainingToday: 0
+    })
+  })
+
   it('内容相同的连续刷新不重复写盘', () => {
     syncWidget(context())
     vi.advanceTimersByTime(300)
@@ -77,18 +100,18 @@ describe('组件同步', () => {
     expect(updateWidget.mock.calls[0][0].loggedIn).toBe(true)
   })
 
-  it('内容变化时再写一次', () => {
+  it('内容变化时再写一次', async () => {
     syncWidget(context())
-    vi.advanceTimersByTime(300)
+    await vi.advanceTimersByTimeAsync(300)
     syncWidget(context({ now: new Date('2026-10-29T10:05:00+08:00') }))
     vi.advanceTimersByTime(300)
 
     expect(updateWidget).toHaveBeenCalledTimes(2)
   })
 
-  it('回到前台强制重写，内容没变也写（跨周 stale 靠这一步恢复）', () => {
+  it('回到前台强制重写，内容没变也写（跨周 stale 靠这一步恢复）', async () => {
     syncWidget(context())
-    vi.advanceTimersByTime(300)
+    await vi.advanceTimersByTimeAsync(300)
     expect(updateWidget).toHaveBeenCalledTimes(1)
 
     // 同样的数据，普通同步会跳过
@@ -118,14 +141,46 @@ describe('组件同步', () => {
     expect(clearWidget).toHaveBeenCalledWith('fangno')
   })
 
-  it('清空之后同样的内容可以重新写入', () => {
+  it('清空之后同样的内容可以重新写入', async () => {
     syncWidget(context())
     vi.advanceTimersByTime(300)
-    clearWidgetNow()
+    await clearWidgetNow()
     syncWidget(context())
     vi.advanceTimersByTime(300)
 
     expect(updateWidget).toHaveBeenCalledTimes(2)
+  })
+
+  it('旧写入、登出、新账号严格串行，清理失败可见但不会堵住后续写入', async () => {
+    let finish
+    updateWidget.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        })
+    )
+    clearWidget.mockResolvedValueOnce(false)
+    syncWidget(context())
+    await vi.advanceTimersByTimeAsync(300)
+    const cleared = clearWidgetNow()
+    syncWidget(context({ user: { name: '其他账号' } }))
+    await vi.advanceTimersByTimeAsync(300)
+    expect(clearWidget).not.toHaveBeenCalled()
+    expect(updateWidget).toHaveBeenCalledTimes(1)
+    finish(true)
+    await expect(cleared).resolves.toBe(false)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(clearWidget.mock.invocationCallOrder[0]).toBeLessThan(
+      updateWidget.mock.invocationCallOrder[1]
+    )
+    expect(updateWidget.mock.calls[1][0].account.name).toBe('其他账号')
+  })
+
+  it('桥异常按清理失败返回，非 Android 则无需清理', async () => {
+    clearWidget.mockRejectedValueOnce(new Error('WIDGET_CLEAR_FAILED'))
+    await expect(clearWidgetNow()).resolves.toBe(false)
+    widgetAvailable.mockReturnValue(false)
+    await expect(clearWidgetNow()).resolves.toBe(true)
   })
 
   it('主题相同不重复下发，变化才下发', () => {

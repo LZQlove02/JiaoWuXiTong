@@ -10,6 +10,7 @@ import { debugLog } from '../native/supportBridge'
 import { readSecure, removeSecure, writeSecure } from '../utils/secureCache'
 import { buildTerm, termCandidatesFor, termParamsFor } from '../utils/term'
 import { apiError } from '../utils/apiError'
+import { assertSessionVersion, sessionVersion } from '../utils/sessionState'
 
 // 课表调色板：所有颜色与白字对比度均 ≥ 4.5:1，保证课程块统一使用白字
 // 课程块底色：六色相环，白字对比全部 ≥5.2:1（2026-12-07 复核），
@@ -51,9 +52,10 @@ function readSnapshot() {
 
 function writeSnapshot(api) {
   try {
-    writeSecure(
+    return writeSecure(
       SNAPSHOT_KEY,
       JSON.stringify({
+        binding: api.binding,
         // 只保留离线展示必需的字段，不落头像等无关信息
         profile: {
           id: api.profile.id,
@@ -333,9 +335,16 @@ export function summarizeGrades(grades) {
   }
 }
 
+function gradeTotal(value) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null
+  const total = Number(value)
+  return Number.isSafeInteger(total) && total >= 0 ? total : null
+}
+
 export function mapGrades(payload, term) {
   const items = Array.isArray(payload?.items) ? payload.items : []
   const grades = items
+    .filter(Boolean)
     .map((item, index) => {
       const score = String(item.cj ?? '').trim()
       return {
@@ -352,18 +361,26 @@ export function mapGrades(payload, term) {
     })
     .filter((item) => item.courseName)
 
+  const total = gradeTotal(payload?.totalResult)
+  const truncated =
+    payload?.truncated ||
+    grades.length !== items.length ||
+    (total !== null && grades.length !== total)
   return {
     term: term ? { ...term } : null,
     grades,
-    summary: summarizeGrades(grades),
+    ...(truncated ? { truncated: true } : {}),
+    summary: truncated ? null : summarizeGrades(grades),
     source: '教务系统（实时）',
     fetchedAt: new Date().toISOString()
   }
 }
 
 // 汇总多个学期的成绩：只保留有成绩的学期，汇总绩点与学分
-export function mergeGradeGroups(results) {
-  const groups = (Array.isArray(results) ? results : [])
+export function mergeGradeGroups(results, partial = []) {
+  const terms = Array.isArray(results) ? results : []
+  const truncated = terms.some((result) => result?.truncated)
+  const groups = terms
     .filter((result) => result?.term && Array.isArray(result.grades))
     .map((result) => ({
       key: `${result.term.xnm}_${result.term.xqm}`,
@@ -375,7 +392,10 @@ export function mergeGradeGroups(results) {
   return {
     all: true,
     groups,
-    summary: summarizeGrades(groups.flatMap((group) => group.grades)),
+    partial,
+    ...(truncated ? { truncated: true } : {}),
+    summary:
+      truncated || partial.length ? null : summarizeGrades(groups.flatMap((group) => group.grades)),
     source: '教务系统（实时）',
     fetchedAt: new Date().toISOString()
   }
@@ -397,13 +417,15 @@ export function mapEvaluations(payload) {
   const evaluations = items
     .map((item, index) => {
       const rawStatus = String(item?.tjztmc || '').trim()
-      const submitted = String(item?.tjzt) === '1' || /提交/.test(rawStatus)
+      const code = String(item?.tjzt ?? '').trim()
+      const positive = rawStatus === '提交' || rawStatus === '已提交'
+      const submitted = code ? code === '1' : positive
       return {
         id: `${item?.jxb_id || item?.kch_id || 'evaluation'}_${index}`,
         courseName: String(item?.kcmc || '').trim(),
         teacher: String(item?.jzgmc || '').trim(),
         className: String(item?.jxbmc || '').trim(),
-        status: submitted ? '已提交' : rawStatus || '未提交',
+        status: submitted ? '已提交' : !rawStatus || positive ? '未提交' : rawStatus,
         submitted
       }
     })
@@ -724,20 +746,25 @@ export class ZfAcademicApi {
   remote = true
 
   constructor() {
+    this.binding = null
     this.profile = null
     this.term = null
     this.schedule = null
     this.fetchedAt = ''
     this.offline = false
     this.terms = null
+    this.termsToken = 0
+    this.scheduleToken = 0
     // 课表接口原文：交给原生变更引擎对账，避免前后两端各解析一遍
     this.lastRawPayload = ''
   }
 
   // 冷启动先用本地快照渲染，随后由后台刷新替换为实时数据
-  applySnapshot() {
+  applySnapshot(binding = null) {
+    // 无活动凭据的只读恢复不激活会话；原生登录态则必须与快照绑定。
+    this.binding = binding
     const snapshot = readSnapshot()
-    if (!snapshot) return null
+    if (!snapshot || !this.matchesSnapshot(snapshot)) return null
     this.profile = snapshot.profile
     this.term = snapshot.term
     this.schedule = snapshot.schedule
@@ -745,6 +772,10 @@ export class ZfAcademicApi {
     this.offline = true
     this.lastRawPayload = ''
     return this.profile
+  }
+
+  matchesSnapshot(snapshot) {
+    return this.binding === null || Boolean(this.binding && this.binding === snapshot.binding)
   }
 
   // 快照对应的课表视图：字段与 getSchedule 返回保持一致，供冷启动首帧直接渲染；
@@ -765,9 +796,13 @@ export class ZfAcademicApi {
   // 统一处理网络失败、状态码、登录页 HTML 与 BOM；各业务方法只负责自己的结构校验
   async requestText(url, options = {}) {
     const { method = 'GET', body = '', label = '接口', allowHtml = false } = options
+    const version = sessionVersion()
     let response
     try {
-      response = method === 'POST' ? await authPost(url, body) : await authGet(url)
+      response =
+        method === 'POST'
+          ? await authPost(url, body)
+          : await authGet(url, options.verification?.cookie)
     } catch (error) {
       const message = String(error?.message || '')
       // 本机会话解密暂时失败（Keystore 未就绪）不是会话失效，按临时故障处理，
@@ -787,6 +822,7 @@ export class ZfAcademicApi {
       failure.network = true
       throw failure
     }
+    assertSessionVersion(version)
     if (response?.status !== 200) {
       const failure = apiError(`${label}接口返回 ${response?.status ?? '未知状态'}`)
       failure.status = response?.status
@@ -795,6 +831,9 @@ export class ZfAcademicApi {
       failure.sessionExpired = response?.status === 401
       if (response?.status === 403) failure.forbidden = true
       throw failure
+    }
+    if (options.verification && response.verificationCookie) {
+      options.verification.cookie = response.verificationCookie
     }
     const raw = String(response.body || '').replace(/^\uFEFF/, '')
     if (/^\s*</.test(raw)) {
@@ -825,43 +864,62 @@ export class ZfAcademicApi {
     }
   }
 
-  async loginWithSso() {
-    const result = await nativeSsoLogin()
-    if (!result?.cookieHeader) throw apiError('未获取到登录会话')
-    await setAuthCookies(result.cookieHeader)
-    // 刚登录必须现场校验会话，不能回退到旧快照，否则会把登录失败伪装成成功
-    return this.restoreSession({ allowSnapshot: false })
+  // 临时凭据仅用于验证课表。身份、旧账号清理和请求代次均确认后才能提交。
+  async verifyCredentials(cookie, version, expectedId, beforeCommit) {
+    assertSessionVersion(version)
+    const verification = { cookie }
+    const profile = await this.restoreSession({ allowSnapshot: false, verification })
+    assertSessionVersion(version)
+    if (expectedId && profile.id !== expectedId)
+      throw apiError('续期账号不一致', { sessionExpired: true })
+    if (beforeCommit) await beforeCommit(profile)
+    assertSessionVersion(version)
+    const saved = await setAuthCookies(verification.cookie)
+    assertSessionVersion(version)
+    this.binding = saved?.binding ?? null
+    await writeSnapshot(this)
+    assertSessionVersion(version)
+    probeInDebugBuild(this.term)
+    return profile
   }
 
-  /**
-   * 会话失效时用统一认证票据静默换票，成功返回新 profile。
-   * 换票后必须现场校验一次，避免把无效 Cookie 当成已恢复；
-   * 失败只返回原因，不在这里清理本机数据。
-   */
+  async loginWithSso(beforeCommit) {
+    const version = sessionVersion()
+    const result = await nativeSsoLogin()
+    if (!result?.cookieHeader) throw apiError('未获取到登录会话')
+    return this.verifyCredentials(result.cookieHeader, version, null, beforeCommit)
+  }
+
   async reloginSilently(options = {}) {
+    const version = sessionVersion()
     const result = await silentRelogin({ timeoutMs: options.timeoutMs })
     if (!result?.ok || !result.cookieHeader) {
       return { ok: false, reason: result?.reason || 'no-cookie' }
     }
     try {
-      await setAuthCookies(result.cookieHeader)
-      const profile = await this.restoreSession({ allowSnapshot: false })
+      const expected = options.expectedId || readSnapshot()?.profile?.id
+      const profile = await this.verifyCredentials(result.cookieHeader, version, expected)
       return { ok: true, reason: 'ok', profile }
     } catch (error) {
-      return {
-        ok: false,
-        reason: error?.sessionExpired ? 'login-form' : error?.network ? 'network' : 'verify'
-      }
+      // 结构改变、限流和 5xx 均不证明票据失效。
+      return { ok: false, reason: error?.sessionExpired ? 'login-form' : 'network' }
     }
   }
 
-  async restoreSession({ allowSnapshot = true } = {}) {
+  async restoreSession({ allowSnapshot = true, verification = null } = {}) {
+    const version = sessionVersion()
+    const token = ++this.scheduleToken
     const snapshot = readSnapshot()
     let params = termParamsFor()
     try {
       let payload = null
+      let rawPayload = ''
       for (const candidate of termCandidatesFor(params)) {
-        payload = await this.fetchSchedule(candidate)
+        const result = await this.fetchSchedule(candidate, verification)
+        assertSessionVersion(version)
+        if (token !== this.scheduleToken) throw apiError('恢复请求已被替代')
+        payload = result.payload
+        rawPayload = result.rawPayload
         if (payload?.xsxx) {
           params = candidate
           break
@@ -873,17 +931,27 @@ export class ZfAcademicApi {
         throw failure
       }
 
-      this.profile = mapProfile(payload.xsxx)
+      const profile = mapProfile(payload.xsxx)
+      if (!profile.id.trim()) throw parseFailure('课表缺少学号')
+      if (allowSnapshot && snapshot?.profile?.id && snapshot.profile.id !== profile.id) {
+        throw apiError('学号与本机会话不一致', { sessionExpired: true })
+      }
+      this.profile = profile
       this.term = mapTerm(payload.xsxx, params)
       this.schedule = mapSchedule(payload, this.term)
+      this.lastRawPayload = rawPayload
       this.fetchedAt = new Date().toISOString()
       this.offline = false
-      writeSnapshot(this)
-      probeInDebugBuild(this.term)
+      if (!verification) {
+        writeSnapshot(this)
+        probeInDebugBuild(this.term)
+      }
       return this.profile
     } catch (error) {
       // 网络不可达时用上次成功的快照保持登录态，避免离线冷启动被踢回登录页
-      if (error?.network && allowSnapshot && snapshot) {
+      assertSessionVersion(version)
+      if (token !== this.scheduleToken) throw apiError('恢复请求已被替代')
+      if (error?.network && allowSnapshot && snapshot && this.matchesSnapshot(snapshot)) {
         this.profile = snapshot.profile
         this.term = snapshot.term
         this.schedule = snapshot.schedule
@@ -896,11 +964,11 @@ export class ZfAcademicApi {
     }
   }
 
-  async fetchSchedule(params) {
+  async fetchSchedule(params, verification = null) {
     const url = `${SCHEDULE_ENDPOINT}&xnm=${encodeURIComponent(params.xnm)}&xqm=${encodeURIComponent(params.xqm)}`
-    const body = await this.requestText(url, { label: '课表' })
-    this.lastRawPayload = body
-    return this.parseJson(body, '课表')
+    const body = await this.requestText(url, { label: '课表', verification })
+    // 原文也要在身份和请求序号校验后才能交给原生变更引擎。
+    return { payload: this.parseJson(body, '课表'), rawPayload: body }
   }
 
   async getProfile() {
@@ -908,24 +976,38 @@ export class ZfAcademicApi {
     return { ...this.profile }
   }
 
-  async getTerms() {
+  async getTerms(options = {}) {
     if (!this.term) throw apiError('尚未登录')
-    if (this.terms?.length) return this.terms.map((term) => ({ ...term }))
-    const fromPage = await this.fetchTerms()
-    const terms = fromPage.length ? fromPage : this.buildFallbackTerms()
-    this.terms = terms
+    if (!options.force && this.terms?.length) return this.terms.map((term) => ({ ...term }))
+    const token = ++this.termsToken
+    // 进程可能已跨月。只在刷新成功的页面上推进学期，断网时仍用已确认的旧列表。
+    const calendar = termParamsFor()
+    const current = options.force && isAfterCurrent(calendar, this.term) ? calendar : this.term
+    const fromPage = await this.fetchTerms(current)
+    const terms = fromPage.length
+      ? fromPage
+      : this.terms?.length
+        ? this.terms
+        : this.buildFallbackTerms()
+    // 推算列表仅用于本次离线兜底，不永久缓存。
+    if (token === this.termsToken && fromPage.length) {
+      const next = terms.find((item) => item.isCurrent)
+      const previous = this.terms?.find((item) => item.isCurrent) || this.term
+      if (next && (next.xnm !== previous.xnm || next.xqm !== previous.xqm)) this.scheduleToken += 1
+      this.terms = terms
+    }
     return terms.map((term) => ({ ...term }))
   }
 
   // 成绩查询页的学年 / 学期下拉框包含全部可选学期
-  async fetchTerms() {
+  async fetchTerms(current = this.term) {
     try {
       const body = await this.requestText(GRADE_PAGE_ENDPOINT, {
         label: '成绩页',
         allowHtml: true
       })
       if (!/^\s*</.test(body)) return []
-      return parseTermsFromHtml(body, this.term, { enrollmentYear: this.profile?.enrollmentYear })
+      return parseTermsFromHtml(body, current, { enrollmentYear: this.profile?.enrollmentYear })
     } catch (error) {
       // 会话失效与解析失败必须向上抛出，交给统一失效处理与错误提示；
       // 只有网络类失败才回退到按入学年份推算的学期，保证离线可用。
@@ -977,26 +1059,36 @@ export class ZfAcademicApi {
 
   async getSchedule(term, options = {}) {
     if (!this.term) throw apiError('尚未登录')
+    const version = sessionVersion()
     const force = Boolean(options.force)
     const target = term || this.term
     const sameTerm = `${target.xnm}_${target.xqm}` === `${this.term.xnm}_${this.term.xqm}`
     if (!sameTerm || force) {
+      const token = ++this.scheduleToken
       try {
-        const payload = await this.fetchSchedule(target)
+        const { payload, rawPayload } = await this.fetchSchedule(target)
+        assertSessionVersion(version)
+        if (token !== this.scheduleToken) throw apiError('课表请求已被替代')
         // 接口异常返回空对象时不能静默变成「本周没课」，必须按解析失败处理
         if (!payload?.xsxx) {
           const failure = apiError('课表数据缺少必要字段')
           failure.parseError = true
           throw failure
         }
+        if (this.profile?.id && String(payload.xsxx.XH || '') !== this.profile.id) {
+          throw apiError('课表学号与登录账号不一致', { sessionExpired: true })
+        }
         const nextTerm = mapTerm(payload.xsxx, target)
         this.term = nextTerm
         this.schedule = mapSchedule(payload, nextTerm)
+        this.lastRawPayload = rawPayload
         this.fetchedAt = new Date().toISOString()
         this.offline = false
         writeSnapshot(this)
       } catch (error) {
         // 主动刷新失败但本地还有课表：保留旧数据并标注离线，不打断使用
+        assertSessionVersion(version)
+        if (token !== this.scheduleToken) throw apiError('课表请求已被替代')
         if (force && sameTerm && this.schedule && error?.network) {
           this.offline = true
         } else {
@@ -1033,41 +1125,49 @@ export class ZfAcademicApi {
   }
 
   // 正方成绩接口默认只返回 10 条，必须带 queryModel.showCount/currentPage 翻页
-  async getGrades(term) {
+  async getGrades(term, options = {}) {
     if (!this.term) throw apiError('尚未登录')
     const params = term || this.term
     const pageSize = 100
-    const first = await this.fetchGradesPage(params, 1)
-    const items = [...first.items]
-    const totalResult = Number(first.totalResult)
-    const declaredPages = Number(first.totalPage)
-    const hasDeclaredPages = Number.isFinite(declaredPages) && declaredPages > 0
-    // totalPage 缺失或为 0 时按 totalResult 推算；两者都没有时，只有首页满页才继续翻，
-    // 否则会静默只取首页 100 条（成绩页按学期查询通常远小于 100 条）。
-    const derivedPages =
-      Number.isFinite(totalResult) && totalResult > 0 ? Math.ceil(totalResult / pageSize) : 0
-    const maxPage = Math.min(
-      hasDeclaredPages ? declaredPages : derivedPages || (first.items.length >= pageSize ? 20 : 1),
-      20
-    )
-    for (let page = 2; page <= maxPage; page += 1) {
-      const next = await this.fetchGradesPage(params, page)
-      items.push(...next.items)
-      if (next.items.length < pageSize) break
+    const pageLimit = 20
+    const first = await this.fetchGradesPage(params, 1, pageSize)
+    const pages = gradeTotal(first.totalPage)
+    const total = gradeTotal(first.totalResult)
+    const seen = new Set()
+    const items = []
+    let truncated = false
+    let batch = first.items
+    for (let page = 1; ; page += 1) {
+      const before = items.length
+      // 分页排序不稳时同一门成绩可能跨页重复，按服务端主键去重。
+      for (const item of batch) {
+        const key = String(
+          item?.key || item?.row_id || `${item?.kch || ''}_${item?.kcmc || ''}_${item?.cj ?? ''}`
+        )
+        if (seen.has(key)) continue
+        seen.add(key)
+        items.push(item)
+      }
+      // 服务端可能限制每页条数：页数优先，其次看去重后总数，均缺失才以短页结束。
+      const more = pages
+        ? page < pages
+        : total !== null
+          ? items.length < total
+          : batch.length >= pageSize
+      if (page > 1 && items.length === before) {
+        // 末页重复但总数吻合、无元数据的满页后出现空页，都属于正常结束。
+        truncated = more || (total === null && Boolean(pages || batch.length))
+        break
+      }
+      if (!more) break
+      if (!batch.length || page >= pageLimit) {
+        truncated = true
+        break
+      }
+      if (options.isCancelled?.()) throw apiError('成绩加载已取消')
+      batch = (await this.fetchGradesPage(params, page + 1, pageSize)).items
     }
-    // 分页排序不稳时同一门成绩会跨页重复，按服务端主键去重，避免绩点/学分重复累加
-    const seenKeys = new Set()
-    const unique = items.filter((item) => {
-      const key = String(
-        item?.key || item?.row_id || `${item?.kch || ''}_${item?.kcmc || ''}_${item?.cj || ''}`
-      )
-      if (seenKeys.has(key)) return false
-      seenKeys.add(key)
-      return true
-    })
-    const mapped = mapGrades({ items: unique, totalResult: first.totalResult }, params)
-    if (Number.isFinite(totalResult) && totalResult > unique.length) mapped.truncated = true
-    return mapped
+    return mapGrades({ items, totalResult: total, truncated }, params)
   }
 
   // 全部学期：有限并发查询后汇总；单个学期失败时保留其余学期，并记录失败项。
@@ -1107,7 +1207,7 @@ export class ZfAcademicApi {
         cursor += 1
         if (index >= total) return
         try {
-          results[index] = await this.getGrades(list[index])
+          results[index] = await this.getGrades(list[index], { isCancelled: cancelled })
         } catch (error) {
           // 会话失效必须整体中止，避免继续用无效 Cookie 打后续学期
           if (error?.sessionExpired) {
@@ -1127,6 +1227,7 @@ export class ZfAcademicApi {
 
     await Promise.all(Array.from({ length: concurrency }, () => worker()))
     if (fatal) throw fatal
+    if (cancelled()) throw apiError('成绩加载已取消')
 
     const successful = results.filter(Boolean)
     if (!successful.length && partial.length) {
@@ -1135,11 +1236,10 @@ export class ZfAcademicApi {
       failure.network = true
       throw failure
     }
-    const merged = mergeGradeGroups(successful)
-    merged.partial = partial
+    const failures = partial
       .sort((left, right) => left.index - right.index)
       .map((item) => ({ termLabel: item.termLabel, message: item.message }))
-    return merged
+    return mergeGradeGroups(successful, failures)
   }
 
   async fetchEvaluationsPage(page) {

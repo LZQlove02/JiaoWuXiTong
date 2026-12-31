@@ -85,17 +85,21 @@ describe('加密存储层（原生分支）', () => {
     writeSecure('jiaowu.data.v1.grades', 'a')
     writeSecure('jiaowu.data.v1.messages', 'b')
     writeSecure('jiaowu.portal.v1.notices.index', 'c')
-    clearSecure(['jiaowu.data.v1.'])
+    const cleared = clearSecure(['jiaowu.data.v1.'])
     expect(readSecure('jiaowu.data.v1.grades')).toBeNull()
     expect(readSecure('jiaowu.portal.v1.notices.index')).toBe('c')
+    expect(await cleared).toBe(true)
     expect(native.clear).toHaveBeenCalledWith({ prefix: 'jiaowu.data.v1.' })
   })
 
   it('单条删除同时清镜像与磁盘', async () => {
     await ensureSecureCache()
+    localStorage.setItem('jiaowu.zf.snapshot.v1', 'legacy')
     writeSecure('jiaowu.zf.snapshot.v1', 'x')
-    removeSecure('jiaowu.zf.snapshot.v1')
+    const removed = removeSecure('jiaowu.zf.snapshot.v1')
     expect(readSecure('jiaowu.zf.snapshot.v1')).toBeNull()
+    expect(await removed).toBe(true)
+    expect(localStorage.getItem('jiaowu.zf.snapshot.v1')).toBeNull()
     expect(native.remove).toHaveBeenCalledWith({ key: 'jiaowu.zf.snapshot.v1' })
   })
 
@@ -116,6 +120,108 @@ describe('加密存储层（原生分支）', () => {
       key: 'jiaowu.data.v1.grades',
       value: '{"new":true}'
     })
+  })
+
+  it('解密期间清除会阻止旧值回填、等待清理，并保留之后的新写入', async () => {
+    const key = 'jiaowu.data.v1.grades'
+    let load
+    native.loadAll.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          load = () => resolve({ entries: { [key]: 'old' } })
+        })
+    )
+    const ready = ensureSecureCache()
+    writeSecure(key, 'queued')
+    const cleared = clearSecure(['jiaowu.data.v1.'])
+    expect(readSecure(key)).toBeNull()
+    writeSecure(key, 'new')
+    load()
+    await ready
+    expect(await cleared).toBe(true)
+    expect(readSecure(key)).toBe('new')
+    expect(native.clear).toHaveBeenCalledOnce()
+    expect(native.put).toHaveBeenLastCalledWith({ key, value: 'new' })
+    expect(native.put.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+      native.clear.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('清除等待在途写入，单项删除失败仍尝试全部前缀并返回失败', async () => {
+    await ensureSecureCache()
+    let finishWrite
+    native.put.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishWrite = resolve
+        })
+    )
+    writeSecure('jiaowu.zf.snapshot.v1', 'old')
+    native.clear.mockRejectedValueOnce(new Error('disk unavailable'))
+    const cleared = clearSecure()
+    expect(native.clear).not.toHaveBeenCalled()
+    finishWrite()
+    expect(await cleared).toBe(false)
+    expect(native.clear.mock.calls.map(([arg]) => arg.prefix)).toEqual(SECURE_PREFIXES)
+    expect(readSecure('jiaowu.zf.snapshot.v1')).toBeNull()
+  })
+
+  it('清除后再次启动无法从原生缓存或迁移失败的旧明文读回数据', async () => {
+    const disk = {
+      'jiaowu.zf.snapshot.v1': 'schedule',
+      'jiaowu.data.v1.grades': 'grades',
+      'jiaowu.portal.v1.notices.index': 'notices'
+    }
+    native.loadAll.mockImplementation(async () => ({ entries: { ...disk } }))
+    native.clear.mockImplementation(async ({ prefix }) => {
+      for (const key of Object.keys(disk)) if (key.startsWith(prefix)) delete disk[key]
+    })
+    await ensureSecureCache()
+    localStorage.setItem('jiaowu.data.v1.messages', 'legacy')
+    localStorage.setItem('jiaowu.theme', 'dark')
+    expect(await clearSecure()).toBe(true)
+    resetSecureMirror()
+    await ensureSecureCache()
+    expect(secureKeys()).toEqual([])
+    expect(localStorage.getItem('jiaowu.data.v1.messages')).toBeNull()
+    expect(localStorage.getItem('jiaowu.theme')).toBe('dark')
+  })
+
+  it('旧明文删除受阻时仍尝试全部原生前缀，返回部分失败', async () => {
+    await ensureSecureCache()
+    const key = 'jiaowu.data.v1.messages'
+    const removeItem = vi.fn(() => {
+      throw new Error('storage blocked')
+    })
+    vi.stubGlobal('localStorage', { length: 1, key: () => key, removeItem })
+    try {
+      expect(await clearSecure()).toBe(false)
+      expect(native.clear).toHaveBeenCalledTimes(SECURE_PREFIXES.length)
+      expect(removeItem).toHaveBeenCalledWith(key)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('清理等待已经开始的迁移，不从迁移回填镜像', async () => {
+    const key = 'jiaowu.portal.v1.notices.index'
+    localStorage.setItem(key, 'legacy')
+    let finish
+    native.put.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        })
+    )
+    const ready = ensureSecureCache()
+    await vi.waitFor(() => expect(native.put).toHaveBeenCalledOnce())
+    const cleared = clearSecure()
+    expect(native.clear).not.toHaveBeenCalled()
+    finish()
+    await ready
+    expect(await cleared).toBe(true)
+    expect(readSecure(key)).toBeNull()
+    expect(localStorage.getItem(key)).toBeNull()
   })
 
   it('只认三类个人数据前缀，主题等偏好不迁移', () => {

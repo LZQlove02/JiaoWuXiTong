@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 
-// 原生侧实现见 android/app/src/main/java/com/lzpu/jwxt/WidgetBridgePlugin.java
+// 原生侧实现见 android/app/src/main/java/com/lzqlove/jiaowu/WidgetBridgePlugin.java
 export const WidgetBridge = registerPlugin('WidgetBridge')
 
 // 只有 Android 原生层有这个插件；Web / 其它平台一律 no-op

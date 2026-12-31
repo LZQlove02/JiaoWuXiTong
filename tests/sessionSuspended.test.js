@@ -79,6 +79,7 @@ async function bootstrapWithSnapshot() {
 
 describe('会话暂时不可用时保留登录态', () => {
   beforeEach(() => {
+    localStorage.clear()
     setActivePinia(createPinia())
     vi.clearAllMocks()
     state.snapshot = { id: 'cached-student', name: '缓存学生' }

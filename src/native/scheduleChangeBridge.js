@@ -22,16 +22,17 @@ export function applyScheduleChange(options) {
   return call('applySchedule', options)
 }
 
-export function getScheduleChangeState() {
-  return call('getState')
+export function getScheduleChangeState(studentId) {
+  return call('getState', { studentId })
 }
 
-export function markAllChangesRead() {
-  return call('markAllRead')
+export function markAllChangesRead(studentId) {
+  return call('markAllRead', { studentId })
 }
 
-export function setScheduleChangeEnabled(enabled) {
-  return call('setEnabled', { enabled })
+export async function setScheduleChangeEnabled(enabled, studentId) {
+  if (!scheduleChangeAvailable()) throw new Error('原生提醒设置不可用')
+  return ScheduleChange.setEnabled({ enabled, studentId })
 }
 
 export function requestChangeNotificationPermission() {
@@ -92,8 +93,11 @@ export async function resetCheckTimes() {
 }
 
 // 退出登录：清掉基线与变更历史，避免下一个账号看到上一个人的课表信息
-export function clearScheduleChange() {
-  return call('clear')
+export async function clearScheduleChange() {
+  if (!scheduleChangeAvailable()) return true
+  const result = await ScheduleChange.clear()
+  if (result?.cleared !== true) throw new Error('提醒数据清理失败')
+  return true
 }
 
 export function addScheduleChangeListener(handler) {

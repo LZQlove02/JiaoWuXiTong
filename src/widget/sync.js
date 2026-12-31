@@ -12,6 +12,23 @@ let lastTheme = null
 let pendingTheme = null
 let payloadSeq = 0
 let themeSeq = 0
+let payloadWrite = null
+
+// 仅靠序号不能取消已发出的原生写入。清理必须排在旧写入之后、下一账号之前。
+function enqueuePayload(write) {
+  const run = async () => {
+    try {
+      return await write()
+    } catch {
+      return false
+    }
+  }
+  const task = payloadWrite ? payloadWrite.then(run) : run()
+  payloadWrite = task
+  return task.finally(() => {
+    if (payloadWrite === task) payloadWrite = null
+  })
+}
 
 function debounce(run) {
   if (timer) clearTimeout(timer)
@@ -31,10 +48,10 @@ export function syncWidget(getContext) {
     const payload = buildWidgetPayload(context || {})
     const json = JSON.stringify(payload)
     // 同样的数据不重复写盘；缓存只在写入成功后更新，失败时下次同内容还能重试
-    if (json === lastPayload || json === pendingPayload) return
+    if (json === pendingPayload || (!pendingPayload && json === lastPayload)) return
     pendingPayload = json
     const seq = ++payloadSeq
-    const ok = await updateWidget(payload)
+    const ok = await enqueuePayload(() => seq === payloadSeq && updateWidget(payload))
     if (seq !== payloadSeq) return
     pendingPayload = ''
     if (ok) lastPayload = json
@@ -54,19 +71,17 @@ export async function syncWidgetTheme(theme) {
 }
 
 // 退出登录：立刻清空组件内容，不等防抖；保留当前角色，避免徽章回退默认值
-export function clearWidgetNow(character) {
+export async function clearWidgetNow(character) {
   if (timer) clearTimeout(timer)
   timer = null
   lastPayload = ''
   pendingPayload = ''
   payloadSeq += 1
-  if (!widgetAvailable()) return
-  clearWidget(character)
+  if (!widgetAvailable()) return true
+  return enqueuePayload(() => clearWidget(character))
 }
 
-// 回到前台时强制写一次。原生侧跨周会把 payload 改写成 stale=true（today/next 清空），
-// 而 JS 这边 lastPayload 还是旧值，普通 syncWidget 会因「内容相同」跳过，
-// 热启动就会一直停在「打开 App 同步课表」。清掉缓存强制重写即可恢复。
+// 回到前台时强制写一次，恢复跨周后原生提示同步的状态。
 export function resyncWidget(getContext) {
   if (!widgetAvailable()) return
   lastPayload = ''
@@ -86,6 +101,7 @@ export function resyncWidgetTheme(theme) {
 
 // 仅供测试或调试使用
 export function resetWidgetSync() {
+  payloadWrite = null
   if (timer) clearTimeout(timer)
   timer = null
   lastPayload = ''

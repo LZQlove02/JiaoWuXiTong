@@ -53,7 +53,7 @@ public final class ScheduleChangeEngine {
             Calendar occurrence = DateUtils.occurrenceInCurrentWeek(
                     term == null ? "" : term.startDate, currentWeek, reference.weekday);
             String range = sectionTimes == null ? null : sectionTimes.get(reference.endSection);
-            ChangeEntry entry = buildEntry(candidate, term, reference, occurrence, range, now, detectedBy);
+            ChangeEntry entry = buildEntry(candidate, term, currentWeek, occurrence, range, now, detectedBy);
             entries.add(entry);
         }
         // minSdk 23：List.sort 是 API 24，改用 Collections.sort
@@ -188,11 +188,13 @@ public final class ScheduleChangeEngine {
         }
     }
 
-    private static ChangeEntry buildEntry(Candidate candidate, TermInfo term, ScheduleSession reference,
+    private static ChangeEntry buildEntry(Candidate candidate, TermInfo term, int week,
                                           Calendar occurrence, String sectionRange,
                                           Calendar now, String detectedBy) {
         ChangeEntry entry = new ChangeEntry();
-        entry.id = idOf(candidate);
+        entry.term = term;
+        entry.week = week;
+        entry.id = idOf(candidate, term, week);
         entry.type = candidate.type;
         entry.courseId = candidate.courseId;
         entry.courseName = candidate.courseName;
@@ -216,8 +218,9 @@ public final class ScheduleChangeEngine {
                 session.weeksLabel());
     }
 
-    private static String idOf(Candidate candidate) {
-        String raw = candidate.type + "|" + candidate.courseId + "|"
+    private static String idOf(Candidate candidate, TermInfo term, int week) {
+        String raw = (term == null ? "" : term.xnm + "|" + term.xqm) + "|" + week + "|"
+                + candidate.type + "|" + candidate.courseId + "|"
                 + (candidate.from == null ? "" : candidate.from.key())
                 + "|"
                 + (candidate.to == null ? "" : candidate.to.key())

@@ -28,20 +28,18 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { safeRedirect } from '../utils/redirect'
 
 const auth = useAuthStore()
 const router = useRouter()
-const route = useRoute()
 const error = ref('')
 
 async function ssoLogin() {
   error.value = ''
   try {
+    // 成功后由 App 的登录态监听统一消费回跳目标。
     await auth.loginWithSso()
-    router.replace(safeRedirect(route.query.redirect))
   } catch (err) {
     error.value = err.message || '统一认证登录失败'
   }

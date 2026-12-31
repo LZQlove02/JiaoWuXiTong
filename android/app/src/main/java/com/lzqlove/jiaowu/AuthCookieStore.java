@@ -12,6 +12,7 @@ import java.security.KeyStore;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -29,12 +30,48 @@ public final class AuthCookieStore {
 
     private static final String PREFS = "auth_session";
     private static final String KEY = "cookie";
+    private static final String BINDING = "snapshot_binding";
     private static final String ALIAS = "jwxt_auth_cookie_key";
     private static final int IV_LENGTH = 12;
     private static final String TAG = "AuthCookieStore";
 
     private static String cached;
     private static boolean loaded;
+
+    // 清理、登录提交与异步写回共用类锁。正常的 Set-Cookie 轮换不改变账号版本。
+    private static long generation;
+    private static long keepAliveGeneration;
+    private static String pendingVerification;
+
+    // 仅暂存课表校验链最终的 Cookie。JS 校验学号后才能提交，跨登录/登出即作废。
+    static synchronized boolean stageVerification(long expected, String value) {
+        if (expected != generation || value == null || value.isEmpty()) return false;
+        pendingVerification = value;
+        return true;
+    }
+
+    static synchronized boolean acceptsVerification(String value) {
+        return pendingVerification != null && pendingVerification.equals(value);
+    }
+
+    public static synchronized long generation() {
+        return generation;
+    }
+
+    public static synchronized long keepAliveGeneration() {
+        return keepAliveGeneration;
+    }
+
+    static synchronized void invalidate() {
+        DownloadWriter.ATTACHMENTS.invalidate();
+        pendingVerification = null;
+        generation++;
+        invalidateKeepAlive();
+    }
+
+    static synchronized void invalidateKeepAlive() {
+        keepAliveGeneration++;
+    }
 
     private AuthCookieStore() {
     }
@@ -44,7 +81,7 @@ public final class AuthCookieStore {
      * 返回 false 表示加密或落盘失败（多为 Keystore 不可用）：调用方必须把失败上报给界面，
      * 否则前端会以为登录成功，下次冷启动却直接掉回登录页，用户完全无从判断。
      */
-    static synchronized boolean save(Context context, String value) {
+    private static synchronized boolean save(Context context, String value, String binding) {
         if (value == null) return false;
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -54,9 +91,14 @@ public final class AuthCookieStore {
             byte[] combined = new byte[iv.length + encrypted.length];
             System.arraycopy(iv, 0, combined, 0, iv.length);
             System.arraycopy(encrypted, 0, combined, iv.length, encrypted.length);
-            prefs(context).edit()
-                    .putString(KEY, Base64.encodeToString(combined, Base64.NO_WRAP))
-                    .apply();
+            SharedPreferences.Editor editor = prefs(context).edit()
+                    .putString(KEY, Base64.encodeToString(combined, Base64.NO_WRAP));
+            if (binding != null) editor.putString(BINDING, binding);
+            if (!editor.commit()) {
+                // commit 失败也可能更新了 SharedPreferences 的内存值，不能再读出未提交的凭据。
+                loaded = true;
+                return false;
+            }
             cached = value;
             loaded = true;
             Log.i(TAG, "save ok, length=" + value.length());
@@ -66,6 +108,22 @@ public final class AuthCookieStore {
                     + " " + error.getMessage());
             return false;
         }
+    }
+
+    // 新登录与绑定标记一次提交；服务端常规轮换只更新凭据，不改标记。
+    static synchronized String saveVerified(Context context, String value) {
+        String binding = UUID.randomUUID().toString();
+        return save(context, value, binding) ? binding : null;
+    }
+
+    static synchronized String snapshotBinding(Context context) {
+        SharedPreferences storage = prefs(context);
+        if (!storage.contains(KEY)) return "";
+        String binding = storage.getString(BINDING, "");
+        if (binding != null && !binding.isEmpty()) return binding;
+        // 旧版本只给凭据分配新标记；旧快照必须联网校验学号后才能得到同一标记。
+        String migrated = UUID.randomUUID().toString();
+        return storage.edit().putString(BINDING, migrated).commit() ? migrated : "";
     }
 
     public static synchronized String load(Context context) {
@@ -138,26 +196,35 @@ public final class AuthCookieStore {
         return prefs(context).contains(KEY);
     }
 
-    static synchronized void clear(Context context) {
-        prefs(context).edit().remove(KEY).apply();
+    static synchronized boolean clear(Context context) {
+        invalidate();
         cached = null;
         loaded = true;
+        // 两项清理都要执行，任一未落盘都必须报告失败，以便首次启动时重试。
+        boolean ticketCleared = SsoTicketStore.clear(context);
+        try {
+            boolean cookieCleared = prefs(context).edit().remove(KEY).remove(BINDING).commit();
+            return cookieCleared && ticketCleared;
+        } catch (RuntimeException error) {
+            return false;
+        }
     }
 
     /**
      * 把响应的 Set-Cookie 合并进本地会话：只保留 name=value，值为空视为删除。
      * 前后台共用同一份缓存，服务端轮换会话标识后不会继续使用旧值。
      */
-    public static synchronized void mergeSetCookies(Context context, List<String> setCookies) {
-        if (setCookies == null || setCookies.isEmpty()) return;
-        Map<String, String> jar = new LinkedHashMap<>();
+    public static synchronized boolean mergeSetCookies(Context context, long expected, List<String> setCookies) {
+        if (generation != expected || setCookies == null || setCookies.isEmpty()) return false;
         String current = load(context);
-        // 解密瞬时失败时 load 返回 null（loaded 仍为 false）。此时若继续合并，
-        // 会以「只剩本次 Set-Cookie」的空 jar 覆盖整串会话，其它 Cookie 全部丢失。
-        if (current == null && hasStoredCookie(context)) {
-            Log.w(TAG, "mergeSetCookies skipped: session not decryptable yet");
-            return;
-        }
+        // 已清理或暂时不能解密的会话都不能仅凭响应头重建。
+        if (current == null || current.isEmpty()) return false;
+        String merged = merge(current, setCookies);
+        return current.equals(merged) || save(context, merged, null);
+    }
+
+    static String merge(String current, List<String> setCookies) {
+        Map<String, String> jar = new LinkedHashMap<>();
         putCookiePairs(jar, current);
         boolean changed = false;
         for (String header : setCookies) {
@@ -173,13 +240,13 @@ public final class AuthCookieStore {
                 changed = true;
             }
         }
-        if (!changed) return;
+        if (!changed) return current;
         StringBuilder builder = new StringBuilder();
         for (Map.Entry<String, String> entry : jar.entrySet()) {
             if (builder.length() > 0) builder.append("; ");
             builder.append(entry.getKey()).append('=').append(entry.getValue());
         }
-        save(context, builder.toString());
+        return builder.toString();
     }
 
     private static void putCookiePairs(Map<String, String> target, String header) {

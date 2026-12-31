@@ -2,17 +2,83 @@ package com.lzqlove.jiaowu;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.Arrays;
 
-/** 公开资源下载的上限与流式写入行为。 */
+/** 下载限额、清理与原子发布。 */
 public class DownloadWriterTest {
+
+    @Rule public final TemporaryFolder temp = new TemporaryFolder();
+
+    @Test
+    public void unknownLengthIsBoundedAndFailureDoesNotReplacePreviousFile() throws IOException {
+        DownloadWriter writer = new DownloadWriter(true);
+        File dir = temp.newFolder();
+        File target = new File(dir, "notice.pdf");
+        byte[] exact = {1, 2, 3, 4};
+        long batch = writer.generation();
+        assertEquals(4, writer.write(batch, target, new ByteArrayInputStream(exact), -1, 4));
+        assertThrows(IOException.class, () -> writer.write(batch, target,
+                new ByteArrayInputStream(new byte[5]), -1, 4));
+        assertThrows(IOException.class, () -> writer.write(batch, target,
+                new ByteArrayInputStream(new byte[3]), 4, 4));
+        assertThrows(IOException.class, () -> writer.write(batch, target, new InputStream() {
+            @Override public int read() throws IOException { throw new IOException("断流"); }
+        }, -1, 4));
+        assertArrayEquals(exact, Files.readAllBytes(target.toPath()));
+        assertArrayEquals(new String[]{"notice.pdf"}, dir.list());
+    }
+
+    @Test
+    public void clearingBeforeResponseCannotRecreateDirectoryAndLogoutBeforeCommitDropsPartial()
+            throws IOException {
+        DownloadWriter writer = DownloadWriter.ATTACHMENTS;
+        File dir = temp.newFolder();
+        File target = new File(dir, "notice.pdf");
+        long before = writer.generation();
+        assertTrue(writer.clear(dir));
+        assertThrows(IOException.class, () -> writer.write(before, target,
+                new ByteArrayInputStream(new byte[]{1}), -1));
+        assertFalse(dir.exists());
+
+        long current = writer.generation();
+        InputStream blocked = new ByteArrayInputStream(new byte[]{1}) {
+            @Override public int read(byte[] bytes, int off, int len) {
+                int count = super.read(bytes, off, len);
+                // 正文已写，流即将关闭；模拟登出后才允许任务提交。
+                if (count == -1) AuthCookieStore.invalidate();
+                return count;
+            }
+        };
+        assertThrows(IOException.class, () -> writer.write(current, target, blocked, -1));
+        assertArrayEquals(new String[0], dir.list());
+    }
+
+    @Test
+    public void cleanupReportsUnreadableDirectoriesAndPreservesUnrelatedFiles() throws IOException {
+        File dir = temp.newFolder();
+        File other = new File(dir, "private.dat");
+        assertTrue(other.createNewFile());
+        assertTrue(new File(dir, "calendar.jpg.part").createNewFile());
+        assertTrue(new File(dir, "guide-test.jpg").createNewFile());
+        DownloadWriter writer = new DownloadWriter(false);
+        assertFalse(writer.clear(other));
+        assertTrue(writer.clear(dir));
+        assertArrayEquals(new String[]{"private.dat"}, dir.list());
+    }
 
     @Test
     public void writesOnlyUpToLimitAndReportsOverflow() throws IOException {

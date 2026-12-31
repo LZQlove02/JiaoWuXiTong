@@ -10,6 +10,25 @@ import org.junit.Test;
 public class SessionKeepAliveTest {
 
     @Test
+    public void onlyAValidPortalPayloadIsAlive() {
+        assertEquals(SessionKeepAliveService.Result.ALIVE,
+                SessionKeepAliveService.classify(200, "\uFEFF{\"items\":[]}"));
+        for (String body : new String[]{"", "  ", "error", "{}", "{\"items\":null}",
+                "{\"items\":[]", "<input name='yhm' type='hidden'>",
+                "<input TYPE=hidden name=\"yhm\">", "<html>维护中</html>"}) {
+            assertEquals(body, SessionKeepAliveService.Result.FAILED,
+                    SessionKeepAliveService.classify(200, body));
+        }
+        assertEquals(SessionKeepAliveService.Result.EXPIRED, SessionKeepAliveService.classify(401, ""));
+        assertEquals(SessionKeepAliveService.Result.EXPIRED,
+                SessionKeepAliveService.classify(200, "<INPUT name='yhm'>"));
+        for (int code : new int[]{403, 429, 500, 503}) {
+            assertEquals(SessionKeepAliveService.Result.FAILED,
+                    SessionKeepAliveService.classify(code, "<html>login_slogin</html>"));
+        }
+    }
+
+    @Test
     public void detectsLoginPageByKnownMarkers() {
         assertTrue(SessionKeepAliveService.looksLikeLoginPage("<html>login_slogin</html>"));
         assertTrue(SessionKeepAliveService.looksLikeLoginPage("<input name=\"yhm\">"));

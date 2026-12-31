@@ -185,8 +185,12 @@ watch(
 
 async function toggleChanges() {
   if (changes.enabled) {
-    await changes.setEnabled(false)
-    showToast('已关闭课表变更提醒')
+    try {
+      await changes.setEnabled(false)
+      showToast('已关闭课表变更提醒')
+    } catch {
+      showToast('课表变更提醒设置失败，请重试')
+    }
     return
   }
   requestConsent(enableChanges)

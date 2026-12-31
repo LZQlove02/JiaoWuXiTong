@@ -12,8 +12,6 @@ public abstract class BaseWidgetProvider extends AppWidgetProvider {
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         WidgetAlarmReceiver.schedule(context);
-        // 「更新于」的相对时间每小时会变旧，另排一条轻量重绘的闹钟链
-        WidgetTimeTickReceiver.schedule(context);
         WidgetUpdater.refreshAll(context);
     }
 
@@ -21,7 +19,6 @@ public abstract class BaseWidgetProvider extends AppWidgetProvider {
     public void onEnabled(Context context) {
         // 首次添加时 onUpdate 未必立刻到达，主动渲染一次占位内容
         WidgetAlarmReceiver.schedule(context);
-        WidgetTimeTickReceiver.schedule(context);
         WidgetUpdater.refreshAll(context);
     }
 

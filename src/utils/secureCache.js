@@ -16,9 +16,9 @@ const SecureCache = registerPlugin('SecureCache')
 export const SECURE_PREFIXES = ['jiaowu.zf.snapshot.v1', 'jiaowu.data.v1.', 'jiaowu.portal.v1.']
 
 const mirror = new Map()
-// 镜像尚未解密完成时发生的写入/删除：先记录，hydrate 结束后按顺序补齐，
-// 否则这些改动只停在内存里，下一次启动会被磁盘旧值覆盖。
+// 解密期间和就绪后的变更共用一条队列，避免旧写入在清理完成后重新落盘。
 const pending = []
+let draining = false
 let hydrated = false
 let hydrating = null
 
@@ -45,6 +45,8 @@ export function ensureSecureCache() {
   hydrating = hydrate().finally(() => {
     hydrated = true
     hydrating = null
+    // hydrate 最后一次 await 与 finally 之间仍可能有变更入队。
+    flushPending()
   })
   return hydrating
 }
@@ -55,8 +57,8 @@ async function hydrate() {
     const result = await SecureCache.loadAll()
     const entries = result?.entries || {}
     for (const key of Object.keys(entries)) {
-      // 解密期间已经产生新写入的键不能被磁盘旧值覆盖，否则会丢掉刚写的内容
-      if (pending.some((op) => op.type === 'put' && op.key === key)) continue
+      // 解密期间的写入、删除、按前缀清理均优先于磁盘旧值。
+      if (hasPendingChange(key)) continue
       mirror.set(key, String(entries[key]))
     }
   } catch (error) {
@@ -66,17 +68,32 @@ async function hydrate() {
   await flushPending()
 }
 
-/** 补齐 hydrate 期间发生的写入/删除，保持与内存镜像一致的最终状态。 */
+function hasPendingChange(key) {
+  return pending.some((op) => (op.prefix != null ? key.startsWith(op.prefix) : op.key === key))
+}
+
+function enqueue(op) {
+  return new Promise((resolve) => {
+    pending.push({ ...op, resolve })
+    if (hydrated) flushPending()
+    else ensureSecureCache()
+  })
+}
+
+/** 单条失败不阻断后续清理；调用方可以等到该次操作的原生结果。 */
 async function flushPending() {
+  if (draining) return
+  draining = true
   while (pending.length) {
     const op = pending.shift()
     try {
-      if (op.type === 'put') await SecureCache.put({ key: op.key, value: op.value })
-      else await SecureCache.remove({ key: op.key })
+      await op.run()
+      op.resolve(true)
     } catch (error) {
-      // 单条补齐失败不影响其余操作；该条只是缺少离线缓存
+      op.resolve(false)
     }
   }
+  draining = false
 }
 
 /** 旧版本明文缓存迁移：只有成功写入加密存储后才删除原明文。 */
@@ -97,13 +114,12 @@ async function migrateLegacy() {
     } catch (error) {
       continue
     }
-    if (!raw) continue
-    const merged = mirror.has(key) ? mirror.get(key) : raw
+    if (!raw || hasPendingChange(key)) continue
     let saved = mirror.has(key)
     if (!saved) {
       try {
         await SecureCache.put({ key, value: raw })
-        mirror.set(key, raw)
+        if (!hasPendingChange(key)) mirror.set(key, raw)
         saved = true
       } catch (error) {
         // 加密失败（Keystore 不可用）时保留明文，下次启动重试，不丢用户缓存
@@ -116,7 +132,6 @@ async function migrateLegacy() {
     } catch (error) {
       // 明文没删掉也不影响功能，下次启动会再走一遍迁移
     }
-    if (merged && !mirror.has(key)) mirror.set(key, merged)
   }
 }
 
@@ -145,51 +160,51 @@ export function writeSecure(key, value) {
     return
   }
   mirror.set(key, value)
-  if (!hydrated) {
-    pending.push({ type: 'put', key, value })
-    return
-  }
-  SecureCache.put({ key, value }).catch(() => {
-    // 加密或写入失败：镜像仍有效，仅本次离线缓存缺失
-  })
+  return enqueue({ key, run: () => SecureCache.put({ key, value }) })
 }
 
-export function removeSecure(key) {
-  if (!isNative()) {
-    try {
-      localStorage.removeItem(key)
-    } catch (error) {
-      // 存储不可用时无需处理
-    }
-    return
-  }
+export async function removeSecure(key) {
   mirror.delete(key)
-  if (!hydrated) {
-    pending.push({ type: 'remove', key })
-    return
+  let localOk = true
+  try {
+    localStorage.removeItem(key)
+  } catch (error) {
+    localOk = false
   }
-  SecureCache.remove({ key }).catch(() => {})
+  if (!isNative()) return localOk
+  const removed = await enqueue({ key, run: () => SecureCache.remove({ key }) })
+  return removed && localOk
 }
 
-/** 按前缀清理个人缓存；退出登录、会话失效时调用。 */
-export function clearSecure(prefixes = SECURE_PREFIXES) {
-  for (const key of [...mirror.keys()]) {
-    if (prefixes.some((prefix) => key === prefix || key.startsWith(prefix))) mirror.delete(key)
-  }
-  if (!isNative()) {
-    try {
-      Object.keys(localStorage)
-        .filter((key) => prefixes.some((prefix) => key === prefix || key.startsWith(prefix)))
-        .forEach((key) => localStorage.removeItem(key))
-    } catch (error) {
-      // 存储不可用时无需处理
+/** 同时处理 Web 预览和 Android 尚未迁移成功的旧版明文。 */
+export function clearLocalPrefixes(prefixes) {
+  let ok = true
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      try {
+        const key = localStorage.key(i)
+        if (key && prefixes.some((prefix) => key.startsWith(prefix))) localStorage.removeItem(key)
+      } catch (error) {
+        ok = false
+      }
     }
-    return
+  } catch (error) {
+    return false
   }
-  if (!hydrated) return
-  prefixes.forEach((prefix) => {
-    SecureCache.clear({ prefix }).catch(() => {})
-  })
+  return ok
+}
+
+/** 立即使镜像失效；所有前缀都确认删除后才返回 true。 */
+export async function clearSecure(prefixes = SECURE_PREFIXES) {
+  for (const key of mirror.keys()) {
+    if (prefixes.some((prefix) => key.startsWith(prefix))) mirror.delete(key)
+  }
+  const localOk = clearLocalPrefixes(prefixes)
+  if (!isNative()) return localOk
+  const results = await Promise.all(
+    prefixes.map((prefix) => enqueue({ prefix, run: () => SecureCache.clear({ prefix }) }))
+  )
+  return localOk && results.every(Boolean)
 }
 
 /** 当前镜像里的键名，供保留期清理遍历（避免逐条解密）。 */

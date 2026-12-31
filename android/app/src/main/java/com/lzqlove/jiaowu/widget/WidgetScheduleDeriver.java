@@ -11,8 +11,7 @@ import java.util.Locale;
  * 原生侧「今天有哪些课 / 下一节是哪节 / 今天还剩几节」的推导，口径与
  * src/widget/payload.js 的 buildWidgetPayload + pickNextClass 一致。
  *
- * 用途：App 一整天没被打开时，payload 里的 today / next 还是昨天的；midnight 闹钟
- * 调用本类按 week[] + 当前时间重算，再写回 payload 并刷新组件。
+ * 组件每次刷新按 week[] / nextWeek[] + 当前时间重算，只在本次渲染生效。
  *
  * 纯逻辑，不依赖 Android 框架，便于单测。
  */
@@ -91,9 +90,23 @@ final class WidgetScheduleDeriver {
             day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH));
     }
 
+    /** 只更新刚解析出的内存副本，不把旧快照写回存储。 */
+    static void prepareForDisplay(WidgetPayload payload, Calendar now) {
+        if (payload.stale || isStale(payload, now)) {
+            payload.markStale();
+            return;
+        }
+        if (!payload.loggedIn || !payload.scheduleLoaded) return;
+        Result result = derive(payload, now);
+        payload.today.clear();
+        payload.today.addAll(result.today);
+        payload.next = result.next;
+        payload.remainingToday = result.remainingToday;
+    }
+
     static Result derive(WidgetPayload payload, Calendar now) {
         Result result = new Result();
-        if (payload == null || payload.week.isEmpty()) return result;
+        if (payload == null) return result;
 
         int weekday = weekdayOf(now);
         int nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
@@ -121,7 +134,9 @@ final class WidgetScheduleDeriver {
             for (int offset = 1; offset <= 7; offset += 1) {
                 int target = ((weekday - 1 + offset) % 7) + 1;
                 List<WidgetPayload.WeekItem> candidates = new ArrayList<>();
-                for (WidgetPayload.WeekItem item : payload.week) {
+                List<WidgetPayload.WeekItem> week = weekday + offset > 7
+                    ? payload.nextWeek : payload.week;
+                for (WidgetPayload.WeekItem item : week) {
                     if (item.weekday == target) candidates.add(item);
                 }
                 if (candidates.isEmpty()) continue;
@@ -132,6 +147,24 @@ final class WidgetScheduleDeriver {
             }
         }
         return result;
+    }
+
+    /** 上课起始分钟不再算「下一节」，结束分钟过后才从剩余课程中减去。 */
+    static long nextRefreshMillis(WidgetPayload payload, Calendar now, long fallback) {
+        Calendar boundary = (Calendar) now.clone();
+        boundary.set(Calendar.SECOND, 0);
+        boundary.set(Calendar.MILLISECOND, 0);
+        for (WidgetPayload.ClassItem item : payload.today) {
+            int end = endMinutes(item);
+            int[] minutes = { startMinutes(item), end == Integer.MAX_VALUE ? -1 : end + 1 };
+            for (int minute : minutes) {
+                if (minute < 0 || minute >= 24 * 60) continue;
+                boundary.set(Calendar.HOUR_OF_DAY, minute / 60);
+                boundary.set(Calendar.MINUTE, minute % 60);
+                if (boundary.after(now)) fallback = Math.min(fallback, boundary.getTimeInMillis());
+            }
+        }
+        return fallback;
     }
 
     // 周一=1 … 周日=7，与 JS 侧 getWeekday 一致

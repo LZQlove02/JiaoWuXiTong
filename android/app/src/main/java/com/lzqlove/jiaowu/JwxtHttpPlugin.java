@@ -1,5 +1,6 @@
 package com.lzqlove.jiaowu;
 
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.util.Log;
 
@@ -11,9 +12,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.lzqlove.jiaowu.keepalive.SessionKeepAliveScheduler;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -23,6 +22,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.HttpUrl;
@@ -40,8 +41,8 @@ public class JwxtHttpPlugin extends Plugin {
                     + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
     private static final int MAX_REDIRECTS = 5;
-    private static final long MAX_ATTACHMENT_BYTES = 20L * 1024 * 1024;
-    private static final long MAX_ATTACHMENT_DIR_BYTES = 50L * 1024 * 1024;
+    // OkHttp 的同步 execute 不受异步 Dispatcher 并发上限约束。
+    private static final ExecutorService DOWNLOADS = Executors.newFixedThreadPool(3);
     private static final Set<String> ATTACHMENT_EXTENSIONS = new HashSet<>(Arrays.asList(
             "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
             "zip", "rar", "7z", "txt", "jpg", "jpeg", "png"));
@@ -128,7 +129,7 @@ public class JwxtHttpPlugin extends Plugin {
         publicClient.dispatcher().executorService().execute(new Runnable() {
             @Override
             public void run() {
-                try (Response response = execute(publicClient, request, HttpPolicy.PUBLIC, false)) {
+                try (Response response = execute(publicClient, request, HttpPolicy.PUBLIC, null)) {
                     String body = response.body() == null ? "" : response.body().string();
                     JSObject result = new JSObject();
                     result.put("status", response.code());
@@ -174,43 +175,25 @@ public class JwxtHttpPlugin extends Plugin {
         }
 
         final String targetName = filename;
-        publicClient.dispatcher().executorService().execute(new Runnable() {
+        final long batch = DownloadWriter.PUBLIC.generation();
+        DOWNLOADS.execute(new Runnable() {
             @Override
             public void run() {
-                try (Response response = execute(publicClient, request, HttpPolicy.PUBLIC, false)) {
-                    if (!response.isSuccessful() || response.body() == null) {
-                        call.reject("download failed: " + response.code());
-                        return;
+                try {
+                    DownloadWriter.PUBLIC.check(batch);
+                    try (Response response = execute(publicClient, request, HttpPolicy.PUBLIC, null)) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            call.reject("download failed: " + response.code());
+                            return;
+                        }
+                        File target = new File(getContext().getFilesDir(), targetName);
+                        long written = DownloadWriter.PUBLIC.write(batch, target, response.body().byteStream(),
+                                response.body().contentLength());
+                        JSObject result = new JSObject();
+                        result.put("path", target.getAbsolutePath());
+                        result.put("bytes", written);
+                        call.resolve(result);
                     }
-                    // 公开资源同样限制 20 MB：校历图片异常大时不能把整段响应读进内存
-                    long declared = response.body().contentLength();
-                    if (declared > DownloadWriter.MAX_DOWNLOAD_BYTES) {
-                        call.reject("文件超过 20 MB");
-                        return;
-                    }
-                    // 先写临时文件，超限或中断时不留下半截文件
-                    File target = new File(getContext().getFilesDir(), targetName);
-                    File partial = new File(getContext().getFilesDir(), targetName + ".part");
-                    long written;
-                    try (InputStream input = response.body().byteStream();
-                         FileOutputStream output = new FileOutputStream(partial)) {
-                        written = DownloadWriter.copyUpTo(input, output, DownloadWriter.MAX_DOWNLOAD_BYTES);
-                    }
-                    if (written > DownloadWriter.MAX_DOWNLOAD_BYTES) {
-                        // 没有声明长度的响应只能靠写入时计数发现超限
-                        partial.delete();
-                        call.reject("文件超过 20 MB");
-                        return;
-                    }
-                    if (!partial.renameTo(target)) {
-                        partial.delete();
-                        call.reject("download failed");
-                        return;
-                    }
-                    JSObject result = new JSObject();
-                    result.put("path", target.getAbsolutePath());
-                    result.put("bytes", target.length());
-                    call.resolve(result);
                 } catch (IOException e) {
                     if (isDebugBuild()) {
                         Log.d(DEBUG_TAG, "失败 DOWNLOAD " + debugUrl(request.url()) + ": " + e.getMessage());
@@ -235,9 +218,13 @@ public class JwxtHttpPlugin extends Plugin {
             return;
         }
 
-        // 前后台共用加密存储中的最新会话，冷启动后也能直接读到
-        String saved = AuthCookieStore.load(getContext());
-        final String cookie = saved == null ? "" : saved;
+        final long batch = DownloadWriter.ATTACHMENTS.generation();
+        final long epoch = AuthCookieStore.generation();
+        final String cookie = AuthCookieStore.load(getContext());
+        if (cookie == null || cookie.isEmpty()) {
+            call.reject(AuthCookieStore.hasStoredCookie(getContext()) ? SESSION_STORE_UNAVAILABLE : "尚未登录");
+            return;
+        }
         final Request request;
         try {
             Request.Builder builder = new Request.Builder()
@@ -259,50 +246,33 @@ public class JwxtHttpPlugin extends Plugin {
         }
 
         final String targetName = filename;
-        authClient.dispatcher().executorService().execute(new Runnable() {
+        final HttpExecutor.CookieHandler cookies = cookieHandler(getContext(), epoch, null);
+        DOWNLOADS.execute(new Runnable() {
             @Override
             public void run() {
-                try (Response response = execute(authClient, request, HttpPolicy.AUTH, true)) {
-                    if (!response.isSuccessful() || response.body() == null) {
-                        call.reject("下载失败：" + response.code());
-                        return;
+                try {
+                    DownloadWriter.ATTACHMENTS.check(batch);
+                    try (Response response = execute(authClient, request, HttpPolicy.AUTH, cookies)) {
+                        if (!response.isSuccessful() || response.body() == null) {
+                            call.reject("下载失败：" + response.code());
+                            return;
+                        }
+                        String contentType = response.header("Content-Type");
+                        if (contentType != null
+                                && contentType.toLowerCase(Locale.US).contains("text/html")) {
+                            call.reject("返回的是登录页或错误页，不是文件");
+                            return;
+                        }
+                        File dir = new File(getContext().getCacheDir(), "attachments");
+                        File target = new File(dir, hashOf(request.url().toString()) + "_" + targetName);
+                        long written = DownloadWriter.ATTACHMENTS.write(batch, target,
+                                response.body().byteStream(), response.body().contentLength());
+                        JSObject result = new JSObject();
+                        result.put("path", target.getAbsolutePath());
+                        result.put("name", targetName);
+                        result.put("bytes", written);
+                        call.resolve(result);
                     }
-                    String contentType = response.header("Content-Type");
-                    if (contentType != null
-                            && contentType.toLowerCase(Locale.US).contains("text/html")) {
-                        call.reject("返回的是登录页或错误页，不是文件");
-                        return;
-                    }
-                    long declared = response.body().contentLength();
-                    if (declared > MAX_ATTACHMENT_BYTES) {
-                        call.reject("文件超过 20 MB");
-                        return;
-                    }
-                    byte[] data = response.body().bytes();
-                    if (data.length > MAX_ATTACHMENT_BYTES) {
-                        call.reject("文件超过 20 MB");
-                        return;
-                    }
-                    File dir = new File(getContext().getCacheDir(), "attachments");
-                    if (!dir.isDirectory() && !dir.mkdirs()) {
-                        call.reject("无法创建附件目录");
-                        return;
-                    }
-                    File target = new File(dir, hashOf(request.url().toString()) + "_" + targetName);
-                    // 同 URL 重新下载时先移除旧文件，再按 50 MB 上限淘汰最久未使用的附件
-                    if (target.isFile()) {
-                        //noinspection ResultOfMethodCallIgnored
-                        target.delete();
-                    }
-                    pruneAttachments(dir, data.length);
-                    try (FileOutputStream output = new FileOutputStream(target)) {
-                        output.write(data);
-                    }
-                    JSObject result = new JSObject();
-                    result.put("path", target.getAbsolutePath());
-                    result.put("name", targetName);
-                    result.put("bytes", target.length());
-                    call.resolve(result);
                 } catch (IOException e) {
                     call.reject(e.getMessage() == null ? "下载失败" : e.getMessage(), e);
                 }
@@ -314,56 +284,15 @@ public class JwxtHttpPlugin extends Plugin {
     @PluginMethod
     public void clearAuthDownloads(PluginCall call) {
         File dir = new File(getContext().getCacheDir(), "attachments");
-        deleteTree(dir);
-        call.resolve();
+        if (DownloadWriter.ATTACHMENTS.clear(dir)) call.resolve();
+        else call.reject("附件缓存清理失败");
     }
 
     /** 清除校历与办事指南图片缓存（公开下载统一落在 files 目录）。 */
     @PluginMethod
     public void clearPublicDownloads(PluginCall call) {
-        File dir = getContext().getFilesDir();
-        File[] files = dir == null ? null : dir.listFiles();
-        if (files != null) {
-            for (File file : files) {
-                String name = file.getName();
-                if (name.startsWith("guide-") || name.equals("calendar.jpg")) {
-                    //noinspection ResultOfMethodCallIgnored
-                    file.delete();
-                }
-            }
-        }
-        call.resolve();
-    }
-
-    /** 附件目录超过 50 MB 时按最后修改时间从旧到新删除，给新文件腾空间。 */
-    private static void pruneAttachments(File dir, long incoming) {
-        File[] files = dir == null ? null : dir.listFiles();
-        if (files == null || files.length == 0) return;
-        long total = 0;
-        for (File file : files) total += file.length();
-        if (total + incoming <= MAX_ATTACHMENT_DIR_BYTES) return;
-        java.util.Arrays.sort(files, new java.util.Comparator<File>() {
-            @Override
-            public int compare(File left, File right) {
-                return Long.compare(left.lastModified(), right.lastModified());
-            }
-        });
-        for (File file : files) {
-            if (total + incoming <= MAX_ATTACHMENT_DIR_BYTES) break;
-            long length = file.length();
-            //noinspection ResultOfMethodCallIgnored
-            if (file.delete()) total -= length;
-        }
-    }
-
-    private static void deleteTree(File file) {
-        if (file == null || !file.exists()) return;
-        File[] children = file.listFiles();
-        if (children != null) {
-            for (File child : children) deleteTree(child);
-        }
-        //noinspection ResultOfMethodCallIgnored
-        file.delete();
+        if (DownloadWriter.PUBLIC.clear(getContext().getFilesDir())) call.resolve();
+        else call.reject("公开下载缓存清理失败");
     }
 
     private static String safeFileName(String input) {
@@ -447,38 +376,59 @@ public class JwxtHttpPlugin extends Plugin {
     public void setAuthCookies(PluginCall call) {
         String cookie = call.getString("cookie");
         String value = cookie == null ? "" : cookie;
+        JSObject result = new JSObject();
         if (!value.isEmpty()) {
-            if (!AuthCookieStore.save(getContext(), value)) {
-                // 不能假装成功：会话没落盘时，前端会认为已登录，冷启动却又掉回登录页
-                call.reject("无法保存登录会话（系统密钥库不可用），请重试");
-                return;
+            synchronized (AuthCookieStore.class) {
+                if (!AuthCookieStore.acceptsVerification(value)) {
+                    call.reject("登录校验已失效，请重试");
+                    return;
+                }
+                AuthCookieStore.invalidate();
+                // 在写入新凭据前确认旧票据已删除，避免进程中断后错配。
+                if (!SsoTicketStore.clear(getContext())) {
+                    call.reject("旧登录票据清除失败，请重试");
+                    return;
+                }
+                String binding = AuthCookieStore.saveVerified(getContext(), value);
+                if (binding == null) {
+                    // 不能假装成功：会话没落盘时，前端会认为已登录，冷启动却又掉回登录页
+                    call.reject("登录会话加密或保存失败，请重试");
+                    return;
+                }
+                result.put("binding", binding);
+                SsoLoginPlugin.onVerifiedLogin(getContext());
+                SessionKeepAliveScheduler.resumeIfEnabled(getContext());
             }
-            SessionKeepAliveScheduler.resumeIfEnabled(getContext());
         } else {
-            Log.w(DEBUG_TAG, "setAuthCookies: empty cookie, not saving");
+            call.reject("登录凭据为空");
+            return;
         }
-        call.resolve();
+        call.resolve(result);
     }
 
     @PluginMethod
     public void loadAuthCookies(PluginCall call) {
-        String cookie = AuthCookieStore.load(getContext());
-        boolean restored = cookie != null && !cookie.isEmpty();
-        // 本机存有会话但本次解密失败：交给前端保留快照登录态并重试，
-        // 直接回 restored=false 会让冷启动误跳登录页
-        boolean pending = !restored && AuthCookieStore.hasStoredCookie(getContext());
-        Log.i(DEBUG_TAG, "loadAuthCookies: restored=" + restored + ", pending=" + pending);
         JSObject result = new JSObject();
-        result.put("restored", restored);
-        result.put("pending", pending);
+        synchronized (AuthCookieStore.class) {
+            String cookie = AuthCookieStore.load(getContext());
+            boolean restored = cookie != null && !cookie.isEmpty();
+            // 有持久化会话但解密暂不可用：先区分 pending，再按相同标记判断能否展示快照。
+            result.put("restored", restored);
+            result.put("pending", !restored && AuthCookieStore.hasStoredCookie(getContext()));
+            result.put("binding", AuthCookieStore.snapshotBinding(getContext()));
+        }
         call.resolve(result);
     }
 
     @PluginMethod
     public void clearAuthCookies(PluginCall call) {
-        AuthCookieStore.clear(getContext());
-        SessionKeepAliveScheduler.cancel(getContext());
-        call.resolve();
+        boolean cleared;
+        synchronized (AuthCookieStore.class) {
+            cleared = AuthCookieStore.clear(getContext());
+            SessionKeepAliveScheduler.cancel(getContext());
+        }
+        if (cleared) call.resolve();
+        else call.reject("登录凭据未能完全清除，请重试");
     }
 
     /**
@@ -491,7 +441,13 @@ public class JwxtHttpPlugin extends Plugin {
             call.reject("url is required");
             return;
         }
-        String cookie = AuthCookieStore.load(getContext());
+        final long epoch = AuthCookieStore.generation();
+        final String verification = call.getString("verificationCookie");
+        String cookie = verification != null ? verification : AuthCookieStore.load(getContext());
+        if (verification != null && verification.trim().isEmpty()) {
+            call.reject("校验凭据为空");
+            return;
+        }
         // 本机存有会话但解密失败（Keystore 尚未就绪）时不能发无 Cookie 请求：
         // 服务端会跳转登录页，前端将误判会话失效并永久清空本地 Cookie。
         if ((cookie == null || cookie.isEmpty()) && AuthCookieStore.hasStoredCookie(getContext())) {
@@ -516,20 +472,32 @@ public class JwxtHttpPlugin extends Plugin {
 
         try {
             HttpPolicy.AUTH.check(request.url());
+            if (verification != null && !"/kbcx/xskbcx_cxXsKb.html".equals(request.url().encodedPath())) {
+                throw new IOException("临时凭据仅可用于校验学号");
+            }
         } catch (IOException e) {
             call.reject(e.getMessage());
             return;
         }
 
+        final HttpExecutor.CookieHandler cookies = cookieHandler(getContext(), epoch, verification);
         authClient.dispatcher().executorService().execute(new Runnable() {
             @Override
             public void run() {
-                try (Response response = execute(authClient, request, HttpPolicy.AUTH, true)) {
+                try (Response response = execute(authClient, request, HttpPolicy.AUTH, cookies)) {
                     String body = response.body() == null ? "" : response.body().string();
                     JSObject result = new JSObject();
                     result.put("status", response.code());
                     result.put("url", response.request().url().toString());
                     result.put("body", body);
+                    requireCurrent(epoch);
+                    if (verification != null) {
+                        String candidate = cookies.header();
+                        if (response.code() == 200 && !AuthCookieStore.stageVerification(epoch, candidate)) {
+                            throw new IOException("登录校验已失效");
+                        }
+                        result.put("verificationCookie", candidate);
+                    }
                     call.resolve(result);
                 } catch (IOException e) {
                     if (isDebugBuild()) {
@@ -553,6 +521,7 @@ public class JwxtHttpPlugin extends Plugin {
         RequestBody requestBody = RequestBody.create(
                 body == null ? "" : body,
                 MediaType.parse("application/x-www-form-urlencoded; charset=UTF-8"));
+        final long epoch = AuthCookieStore.generation();
         String cookie = AuthCookieStore.load(getContext());
         // 同 authGet：解密失败时不能发无 Cookie 请求，避免误判会话失效
         if ((cookie == null || cookie.isEmpty()) && AuthCookieStore.hasStoredCookie(getContext())) {
@@ -583,15 +552,17 @@ public class JwxtHttpPlugin extends Plugin {
             return;
         }
 
+        final HttpExecutor.CookieHandler cookies = cookieHandler(getContext(), epoch, null);
         authClient.dispatcher().executorService().execute(new Runnable() {
             @Override
             public void run() {
-                try (Response response = execute(authClient, request, HttpPolicy.AUTH, true)) {
+                try (Response response = execute(authClient, request, HttpPolicy.AUTH, cookies)) {
                     String responseBody = response.body() == null ? "" : response.body().string();
                     JSObject result = new JSObject();
                     result.put("status", response.code());
                     result.put("url", response.request().url().toString());
                     result.put("body", responseBody);
+                    requireCurrent(epoch);
                     call.resolve(result);
                 } catch (IOException e) {
                     if (isDebugBuild()) {
@@ -605,28 +576,38 @@ public class JwxtHttpPlugin extends Plugin {
 
     /**
      * 手动跟随重定向：每一跳都校验协议、端口与允许主机，超过上限直接失败，
-     * 不把请求转发到非白名单目标。keepCookies 为 true 时同步服务端下发的 Set-Cookie。
+     * 不把请求转发到非白名单目标。公开请求不使用 CookieHandler。
      * 具体循环在 {@link HttpExecutor} 中，与更新检查共用。
      */
     private Response execute(OkHttpClient client, Request request, HttpPolicy policy,
-                             boolean keepCookies) throws IOException {
+                             HttpExecutor.CookieHandler cookies) throws IOException {
+        if (cookies != null) cookies.header(); // 队列中的请求也可能已跨过登出。
         return HttpExecutor.execute(client, request, policy, MAX_REDIRECTS,
-                cookieHandler(keepCookies), observer(), keepCookies);
+                cookies, observer(), cookies != null);
     }
 
-    private HttpExecutor.CookieHandler cookieHandler(final boolean keepCookies) {
+    private static void requireCurrent(long epoch) throws IOException {
+        if (epoch != AuthCookieStore.generation()) throw new IOException("登录会话已切换");
+    }
+
+    static HttpExecutor.CookieHandler cookieHandler(Context context, long epoch, String verification) {
         return new HttpExecutor.CookieHandler() {
+            // 验证请求的 Set-Cookie 只沿本次重定向链传递，不接触持久会话。
+            private String temporary = verification;
+
             @Override
-            public String header() {
-                String cookie = AuthCookieStore.load(getContext());
-                return cookie == null ? "" : cookie;
+            public String header() throws IOException {
+                synchronized (AuthCookieStore.class) {
+                    requireCurrent(epoch);
+                    if (temporary != null && temporary.isEmpty()) throw new IOException("校验凭据已失效");
+                    return temporary != null ? temporary : AuthCookieStore.load(context);
+                }
             }
 
             @Override
             public void onResponseHeaders(List<String> setCookies) {
-                if (keepCookies) {
-                    AuthCookieStore.mergeSetCookies(getContext(), setCookies);
-                }
+                if (temporary != null) temporary = AuthCookieStore.merge(temporary, setCookies);
+                else AuthCookieStore.mergeSetCookies(context, epoch, setCookies);
             }
         };
     }

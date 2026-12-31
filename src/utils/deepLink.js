@@ -27,7 +27,7 @@ export function deepLinkPath(url) {
   if (!url) return ''
   const text = String(url).trim()
 
-  const dynamic = /^jiaowu:(?:\/\/)?(notice|course|message)\/([^/?#]+)/i.exec(text)
+  const dynamic = /^jiaowu:(?:\/\/)?(notice|course|message)\/([^/?#]+)\/?(?:[?#].*)?$/i.exec(text)
   if (dynamic) {
     const id = safeId(dynamic[2])
     if (!id) return ''
@@ -37,7 +37,20 @@ export function deepLinkPath(url) {
     return `/messages?id=${encodeURIComponent(id)}`
   }
 
-  const match = /^jiaowu:(?:\/\/)?([^/?#]+)(?:[/?#].*)?$/i.exec(text)
+  const match = /^jiaowu:(?:\/\/)?([^/?#]+)\/?(?:[?#].*)?$/i.exec(text)
   if (!match) return ''
-  return DEEP_LINK_PATHS[match[1].toLowerCase()] || ''
+  const host = match[1].toLowerCase()
+  return Object.prototype.hasOwnProperty.call(DEEP_LINK_PATHS, host) ? DEEP_LINK_PATHS[host] : ''
+}
+
+export async function openDeepLink(router, auth, url) {
+  const path = deepLinkPath(url)
+  if (!path) return
+  if (auth.restoring) await auth.bootstrap()
+  await router.isReady()
+  const current = router.currentRoute.value
+  if (current.fullPath === path) return
+  // 未登录也交给守卫保存目标；新快捷方式替换旧登录页，避免返回后再次消费。
+  if (current.name === 'login') return router.replace(path)
+  return router.push(path)
 }

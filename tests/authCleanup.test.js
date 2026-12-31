@@ -43,25 +43,28 @@ import { useAuthStore } from '../src/stores/auth'
 
 describe('退出登录的本机数据清理', () => {
   beforeEach(() => {
+    localStorage.clear()
     setActivePinia(createPinia())
     vi.clearAllMocks()
   })
 
   it('停止保持登录，并清理附件、崩溃摘要与门户缓存', async () => {
     const auth = useAuthStore()
-    await auth.logout()
-
+    const keys = [
+      'jiaowu.zf.snapshot.v1',
+      'jiaowu.portal.v1.notices.index',
+      'jiaowu.data.v1.messages'
+    ]
+    for (const key of keys) localStorage.setItem(key, 'private')
+    expect(await auth.logout()).toBe(true)
     const nativeHttp = await import('../src/api/nativeHttp')
     const support = await import('../src/native/supportBridge')
-    const { clearPortalCache } = await import('../src/utils/portalCache')
-    const { clearDataCaches } = await import('../src/utils/dataCache')
 
     expect(nativeHttp.setKeepAlive).toHaveBeenCalledWith(false)
     expect(nativeHttp.clearAuthDownloads).toHaveBeenCalled()
     expect(nativeHttp.clearPublicDownloads).toHaveBeenCalled()
     expect(support.clearCrashLog).toHaveBeenCalled()
-    expect(clearPortalCache).toHaveBeenCalled()
-    expect(clearDataCaches).toHaveBeenCalled()
+    for (const key of keys) expect(localStorage.getItem(key)).toBeNull()
   })
 
   it('冷启动判定票据失效时只清凭据与附件，保留只读缓存', async () => {

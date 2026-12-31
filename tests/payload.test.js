@@ -166,7 +166,7 @@ describe('小组件 payload：课表', () => {
     expect(sessionsInWeek(schedule.sessions, 10)[0].weekday).toBe(5)
   })
 
-  it('周次未知（weeks 为空数组）时按每周都有处理，避免组件空白', () => {
+  it('明确空周次不能复制为每周都有', () => {
     const loose = {
       ...schedule,
       sessions: [
@@ -174,7 +174,20 @@ describe('小组件 payload：课表', () => {
       ]
     }
     const payload = build({ schedule: loose })
-    expect(payload.today).toHaveLength(1)
+    expect(payload.today).toEqual([])
+    expect(payload.nextWeek.items).toEqual([])
+    expect(payload.next).toBeNull()
+  })
+
+  it('周日只用下周数据查询周一课程，兼容本周空、下周空和学期末', () => {
+    const now = new Date(2026, 10, 1, 20)
+    const odd = { ...schedule.sessions[0], weekday: 1 }
+    const even = { ...schedule.sessions[1], weekday: 1, weeks: [10] }
+    const next = (sessions) => build({ now, schedule: { ...schedule, sessions } }).next
+    expect(next([odd, even])).toMatchObject({ name: courses[1].name, dayLabel: '明天' })
+    expect(next([even])?.name).toBe(courses[1].name)
+    expect(next([odd])).toBeNull()
+    expect(next([])).toBeNull()
   })
 
   it('课表未加载时不报错，字段为空', () => {
@@ -217,13 +230,14 @@ describe('小组件 payload：课表', () => {
     expect(payload.next).toMatchObject({ name: '鸿蒙开发技术', dayLabel: '明天' })
   })
 
-  it('周次由学期起始日推算并收敛到 1-20', () => {
+  it('周次由学期起始日推算，不把第 21、22 周回退到第 20 周', () => {
     expect(currentWeekOf(term, morning)).toBe(9)
     expect(currentWeekOf({ startDate: '2026-10-01' }, morning)).toBe(5)
     // 学期还没开学时按第 1 周处理，避免出现 0 或负数周次
     expect(currentWeekOf({ startDate: '2026-12-01' }, morning)).toBe(1)
     expect(currentWeekOf(null, morning)).toBe(1)
-    expect(currentWeekOf({ startDate: '2026-08-31' }, new Date(2027, 5, 1))).toBe(20)
+    expect(currentWeekOf(term, new Date(2027, 0, 18))).toBe(21)
+    expect(currentWeekOf(term, new Date(2027, 0, 25))).toBe(22)
   })
 })
 
@@ -316,8 +330,11 @@ describe('小组件 payload：成绩', () => {
     summary: { gpa: 2.34, totalCredits: 44.7, count: 23 }
   }
 
-  it('单学期成绩直接取 summary', () => {
-    expect(gradeView(single, term)).toEqual({
+  it('单学期成绩只取同学期且完整的 summary', () => {
+    expect(gradeView(single, term)).toBeNull()
+    expect(gradeView({ ...single, term: { ...term, xqm: '12' } }, term)).toBeNull()
+    expect(gradeView({ ...single, truncated: true }, single.term)).toBeNull()
+    expect(gradeView(single, single.term)).toEqual({
       gpa: 2.34,
       totalCredits: 44.7,
       count: 23,
@@ -345,6 +362,8 @@ describe('小组件 payload：成绩', () => {
       ],
       summary: { gpa: 2.5, totalCredits: 9, count: 3 }
     }
+    expect(gradeView({ ...all, truncated: true }, term)).toBeNull()
+    expect(gradeView({ ...all, partial: ['2025_12'] }, term)).toBeNull()
     expect(gradeView(all, term)).toEqual({
       gpa: 3.6,
       totalCredits: 5,

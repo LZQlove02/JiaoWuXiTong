@@ -18,6 +18,8 @@ public final class ChangeEntry {
     public String type = "";
     public String courseId = "";
     public String courseName = "";
+    public TermInfo term;
+    public int week;
     public Snapshot from;
     public Snapshot to;
     public String detectedAt = "";
@@ -75,6 +77,8 @@ public final class ChangeEntry {
         json.put("type", type);
         json.put("courseId", courseId);
         json.put("courseName", courseName);
+        if (term != null) json.put("term", term.toJson());
+        json.put("week", week);
         json.put("from", from == null ? JSONObject.NULL : from.toJson());
         json.put("to", to == null ? JSONObject.NULL : to.toJson());
         json.put("detectedAt", detectedAt);
@@ -92,6 +96,8 @@ public final class ChangeEntry {
         entry.type = json.optString("type");
         entry.courseId = json.optString("courseId");
         entry.courseName = json.optString("courseName");
+        entry.term = TermInfo.fromJson(json.optJSONObject("term"));
+        entry.week = json.optInt("week", 0);
         entry.from = Snapshot.fromJson(json.optJSONObject("from"));
         entry.to = Snapshot.fromJson(json.optJSONObject("to"));
         entry.detectedAt = json.optString("detectedAt");

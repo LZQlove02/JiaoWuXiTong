@@ -21,6 +21,7 @@ vi.mock('../src/native/scheduleChangeBridge', () => ({
 }))
 
 import { useChangesStore } from '../src/stores/changes'
+import { useAuthStore } from '../src/stores/auth'
 
 const term = { xnm: '2026', xqm: '3', startDate: '2026-08-31' }
 const payload = (raw) => ({ rawPayload: raw, offline: false, term })
@@ -28,6 +29,7 @@ const payload = (raw) => ({ rawPayload: raw, offline: false, term })
 describe('P1-8 课表对账串行排队，不丢弃并发调用', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    useAuthStore().user = { id: 'A' }
     bridge.applyScheduleChange.mockReset()
     bridge.applyScheduleChange.mockResolvedValue(null)
   })
@@ -42,6 +44,26 @@ describe('P1-8 课表对账串行排队，不丢弃并发调用', () => {
     expect(bridge.applyScheduleChange).toHaveBeenCalledTimes(3)
     const raws = bridge.applyScheduleChange.mock.calls.map(([input]) => input.raw)
     expect(raws).toEqual(['first', 'second', 'third'])
+  })
+
+  it('换号丢弃旧队列及在途结果，B 即使离线也看不到 A', async () => {
+    const store = useChangesStore()
+    let finish
+    bridge.applyScheduleChange.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    )
+    store.applyFromSchedule(payload('first'))
+    const stale = store.applyFromSchedule(payload('second'))
+    await Promise.resolve()
+    store.resetForAccount()
+    useAuthStore().user = { id: 'B' }
+    finish({ enabled: true, entries: [{ id: 'old' }], unread: 1 })
+    await stale
+    expect(store.entries).toEqual([])
+    expect(store.bannerVisible).toBe(false)
+    expect(bridge.applyScheduleChange).toHaveBeenCalledTimes(1)
   })
 
   it('单次失败不阻断后续队列', async () => {

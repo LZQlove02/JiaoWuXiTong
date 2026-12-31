@@ -7,8 +7,15 @@ import com.lzqlove.jiaowu.DebugLog;
 import com.lzqlove.jiaowu.HttpPolicy;
 import com.lzqlove.jiaowu.SsoSilentRenewer;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.json.JSONTokener;
+
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
@@ -21,7 +28,7 @@ import okhttp3.Response;
  * 后台会话保活：用本机加密保存的会话 Cookie 查询一次教务系统的轻量 JSON 接口，
  * 让服务端会话保持活跃，降低空闲约 3 小时后的重新登录与短信验证概率。
  *
- * 只访问 zfjw HTTPS，不解析、不保存响应内容；明确判定会话失效时才停止闹钟。
+ * 只访问 zfjw HTTPS，校验轻量响应结构，不保存响应内容。
  */
 public final class SessionKeepAliveService {
 
@@ -62,22 +69,27 @@ public final class SessionKeepAliveService {
     private SessionKeepAliveService() {
     }
 
-    static Result checkNow(Context context) {
+    private static Result checkNow(Context context, long epoch) {
         // 先记开始时间：一次请求最长约 4 秒，记录「发起检查」的时刻更符合展示语义
         long checkedAt = System.currentTimeMillis();
-        Result result = runCheck(context);
-        // 先落盘检查结果：即使换票中途进程被回收，本次结果也不会丢失
-        SessionKeepAliveStore.recordCheckResult(context, checkedAt, result.name());
+        Result result = runCheck(context, epoch);
+        synchronized (AuthCookieStore.class) {
+            if (!SessionKeepAliveStore.isCurrent(context, epoch)) return Result.FAILED;
+            SessionKeepAliveStore.recordCheckResult(context, checkedAt, result.name());
+        }
         if (result == Result.EXPIRED && AuthCookieStore.hasStoredCookie(context)) {
             // 失效不等于没救：统一认证票据还在的话，先用它换一份新会话。
             // 换票成功时 renew 已经拿到教务首页 200 与新的会话 Cookie，这里不再二次查询。
             // 检查与换票各 4 秒，总计 8 秒，落在 goAsync 建议窗口内。
-            SsoSilentRenewer.Result renewed = SsoSilentRenewer.renew(context);
+            SsoSilentRenewer.Result renewed = SsoSilentRenewer.renew(context, epoch);
             DebugLog.i("JiaowuKeepAlive", "静默续期 " + renewed);
             if (renewed == SsoSilentRenewer.Result.OK) {
                 result = Result.ALIVE;
                 // 换票成功要把 EXPIRED 写入的 3 小时退避恢复为 30 分钟
-                SessionKeepAliveStore.recordCheckResult(context, checkedAt, result.name());
+                synchronized (AuthCookieStore.class) {
+                    if (!SessionKeepAliveStore.isCurrent(context, epoch)) return Result.FAILED;
+                    SessionKeepAliveStore.recordCheckResult(context, checkedAt, result.name());
+                }
             }
         }
         return result;
@@ -100,25 +112,27 @@ public final class SessionKeepAliveService {
      * 顺序与闹钟一致：先续上闹钟链防止中途被杀断链，检查完再按最终退避状态重排
      * （换票成功会把退避清掉，必须重排回 30 分钟，不能沿用检查前的 3 小时）。
      */
-    public static Result checkNowAndReschedule(Context context) {
+    public static Result checkNowAndReschedule(Context context, long epoch) {
         Context app = context.getApplicationContext();
-        SessionKeepAliveScheduler.scheduleNext(app);
-        Result result = checkNow(app);
-        SessionKeepAliveScheduler.scheduleNext(app);
-        return result;
+        synchronized (AuthCookieStore.class) {
+            if (!SessionKeepAliveStore.isCurrent(app, epoch)) return Result.FAILED;
+            SessionKeepAliveScheduler.scheduleNext(app);
+        }
+        Result result = checkNow(app, epoch);
+        synchronized (AuthCookieStore.class) {
+            if (!SessionKeepAliveStore.isCurrent(app, epoch)) return Result.FAILED;
+            SessionKeepAliveScheduler.scheduleNext(app);
+            return result;
+        }
     }
 
-    private static Result runCheck(Context context) {
-        String cookie = AuthCookieStore.load(context);
-        if (cookie == null || cookie.isEmpty()) {
-            // 区分两种 null：本机确实没有会话 → 取消闹钟；
-            // Keystore 临时不可用导致解密失败 → 保留闹钟链，下一个周期重试。
-            // 小米等 ROM 在深睡时偶发 Keystore 不可用，误判会永久砍断保活。
-            if (!AuthCookieStore.hasStoredCookie(context)) {
-                SessionKeepAliveScheduler.cancel(context);
-                return Result.EXPIRED;
-            }
-            return Result.FAILED;
+    private static Result runCheck(Context context, long epoch) {
+        String cookie;
+        synchronized (AuthCookieStore.class) {
+            if (!SessionKeepAliveStore.isCurrent(context, epoch)) return Result.FAILED;
+            cookie = AuthCookieStore.load(context);
+            // Keystore 瞬时不可用不能判定为失效，保留闹钟链。
+            if (cookie == null || cookie.isEmpty()) return Result.FAILED;
         }
         HttpUrl start = HttpUrl.parse(ENDPOINT);
         if (start == null) return Result.FAILED;
@@ -126,18 +140,19 @@ public final class SessionKeepAliveService {
             // 会话失效也保留闹钟链：等用户下次打开 App 静默换票成功后，
             // setAuthCookies 会重新排程；避免服务器一次临时跳登录页就永久停掉保活。
             // 明确退出登录 / 清空数据时由 clearAuthCookies 取消闹钟。
-            return request(context, start, cookie);
+            return request(context, start, cookie, epoch);
         } catch (IOException error) {
             // 网络不可达时保留闹钟链，下一个周期再试
             return Result.FAILED;
         }
     }
 
-    private static Result request(Context context, HttpUrl start, String cookie) throws IOException {
+    private static Result request(Context context, HttpUrl start, String cookie, long epoch) throws IOException {
         HttpUrl current = start;
         boolean usePost = true;
         long deadline = System.currentTimeMillis() + DEADLINE_MS;
         for (int hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+            if (!SessionKeepAliveStore.isCurrent(context, epoch)) return Result.FAILED;
             long remaining = deadline - System.currentTimeMillis();
             if (remaining <= 0) return Result.FAILED;
             try {
@@ -166,8 +181,9 @@ public final class SessionKeepAliveService {
                     if (location == null) return Result.FAILED;
                     HttpUrl next = current.resolve(location);
                     if (next == null) return Result.FAILED;
-                    // 会话失效时教务系统会跳到统一认证或明文登录页
-                    if ("http".equals(next.scheme()) || AUTH_HOST.equals(next.host())) {
+                    // 仅明确的登录路径代表过期，不把无关的 HTTP/维护跳转当作掉线。
+                    if ((AUTH_HOST.equals(next.host()) && next.encodedPath().equals("/authserver/login"))
+                            || (start.host().equals(next.host()) && next.encodedPath().contains("login_slogin"))) {
                         return Result.EXPIRED;
                     }
                     try {
@@ -180,23 +196,42 @@ public final class SessionKeepAliveService {
                     current = next;
                     continue;
                 }
-                if (code == 401 || code == 403) return Result.EXPIRED;
-                if (code != 200) return Result.FAILED;
-                String sample = response.body() == null
-                        ? "" : response.peekBody(4096).string();
-                String trimmed = sample.trim();
-                if (trimmed.startsWith("\uFEFF")) trimmed = trimmed.substring(1).trim();
-                if (trimmed.startsWith("<")) {
-                    if (looksLikeLoginPage(trimmed)) return Result.EXPIRED;
-                    // 非 JSON、也非明确登录页，按接口异常处理，保留闹钟
-                    return Result.FAILED;
+                String body = code == 200 ? response.peekBody(256 * 1024).string() : "";
+                Result result = classify(code, body);
+                if (result != Result.ALIVE) return result;
+                synchronized (AuthCookieStore.class) {
+                    if (!SessionKeepAliveStore.isCurrent(context, epoch)) return Result.FAILED;
+                    AuthCookieStore.mergeSetCookies(context, AuthCookieStore.generation(),
+                            response.headers("Set-Cookie"));
+                    return Result.ALIVE;
                 }
-                AuthCookieStore.mergeSetCookies(context, response.headers("Set-Cookie"));
-                return Result.ALIVE;
             }
         }
         return Result.FAILED;
     }
+
+    static Result classify(int code, String body) {
+        if (code == 401) return Result.EXPIRED;
+        if (code != 200 || body == null) return Result.FAILED;
+        String text = body.trim();
+        if (text.startsWith("\uFEFF")) text = text.substring(1).trim();
+        if (text.startsWith("<") && looksLikeLoginPage(text)) return Result.EXPIRED;
+        if (!text.startsWith("{")) return Result.FAILED;
+        try {
+            JSONTokener input = new JSONTokener(text);
+            JSONObject data = new JSONObject(input);
+            return data.optJSONArray("items") != null && input.nextClean() == 0
+                    ? Result.ALIVE : Result.FAILED;
+        } catch (JSONException error) {
+            return Result.FAILED;
+        }
+    }
+
+    private static final Pattern INPUT = Pattern.compile("<input\\b[^>]*>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern USERNAME = Pattern.compile(
+            "\\bname\\s*=\\s*[\"']yhm[\"']", Pattern.CASE_INSENSITIVE);
+    private static final Pattern HIDDEN = Pattern.compile(
+            "\\btype\\s*=\\s*[\"']?hidden\\b", Pattern.CASE_INSENSITIVE);
 
     /**
      * 只认明确的本地/统一认证登录页特征，避免正常业务页含「统一身份认证」
@@ -204,8 +239,13 @@ public final class SessionKeepAliveService {
      */
     static boolean looksLikeLoginPage(String body) {
         if (body == null) return false;
-        return body.contains("login_slogin")
-                || body.contains("name=\"yhm\"");
+        if (body.toLowerCase(Locale.US).contains("login_slogin")) return true;
+        Matcher inputs = INPUT.matcher(body);
+        while (inputs.find()) {
+            String tag = inputs.group();
+            if (USERNAME.matcher(tag).find() && !HIDDEN.matcher(tag).find()) return true;
+        }
+        return false;
     }
 
     private static boolean isRedirect(int code) {

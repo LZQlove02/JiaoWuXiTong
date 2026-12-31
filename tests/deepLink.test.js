@@ -33,11 +33,15 @@ describe('deepLinkPath', () => {
     expect(deepLinkPath('jiaowu://notice/')).toBe('')
     expect(deepLinkPath('jiaowu://notice/..%2F')).toBe('')
     expect(deepLinkPath('jiaowu://notice/%3Cscript%3E')).toBe('')
+    expect(deepLinkPath('jiaowu://notice/N1/extra')).toBe('')
     expect(deepLinkPath(`jiaowu://notice/${'a'.repeat(65)}`)).toBe('')
   })
 
   it('未知 host、空值与其它 scheme 一律返回空串', () => {
     expect(deepLinkPath('jiaowu://unknown')).toBe('')
+    expect(deepLinkPath('jiaowu://constructor')).toBe('')
+    expect(deepLinkPath('jiaowu://__proto__')).toBe('')
+    expect(deepLinkPath('jiaowu://grades/extra')).toBe('')
     expect(deepLinkPath('jiaowu://')).toBe('')
     expect(deepLinkPath('jiaowu:')).toBe('')
     expect(deepLinkPath('')).toBe('')

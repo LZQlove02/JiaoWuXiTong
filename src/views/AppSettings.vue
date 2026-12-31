@@ -79,11 +79,11 @@
         <span class="setting-left"><AppIcon name="doc" />免责声明</span>
         <span class="tiny">v{{ disclaimerVersion }}</span>
       </button>
-      <button class="setting-row" @click="askClearData">
+      <button class="setting-row" :disabled="clearing" @click="askClearData">
         <span class="setting-left"><AppIcon name="eraser" />清除本机个人数据</span>
         <span class="row-action">清除</span>
       </button>
-      <button class="setting-row" @click="askWithdrawPrivacy">
+      <button class="setting-row" :disabled="clearing" @click="askWithdrawPrivacy">
         <span class="setting-left"><AppIcon name="undo" />撤回隐私同意</span>
         <span class="row-action">撤回</span>
       </button>
@@ -98,9 +98,9 @@
         <span class="setting-left"><AppIcon name="storage" />本地缓存</span>
         <span class="tiny">{{ storageLabel }}</span>
       </div>
-      <button class="setting-row" @click="clearCache">
+      <button class="setting-row" :disabled="clearing" @click="clearCache">
         <span class="setting-left"><AppIcon name="trash" />清除缓存</span>
-        <span class="row-action">清除</span>
+        <span class="row-action">{{ clearing ? '清理中…' : '清除' }}</span>
       </button>
       <button class="setting-row" :disabled="update.checking" @click="checkUpdate">
         <span class="setting-left"><AppIcon name="refresh" />检查更新</span>
@@ -118,7 +118,9 @@
         <span class="setting-left"><AppIcon name="mail" />意见反馈</span>
         <AppIcon name="chevron-right" />
       </router-link>
-      <p class="setting-note">清除缓存不会退出登录，也不影响主题与提醒设置。</p>
+      <p class="setting-note">
+        清除公开内容、成绩、消息、评教、通知等缓存及已下载附件和图片，保留登录状态、课表快照、主题与提醒设置。
+      </p>
     </section>
 
     <transition name="fade">
@@ -153,6 +155,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUiStore } from '../stores/ui'
 import { useAuthStore } from '../stores/auth'
+import { useAcademicStore } from '../stores/academic'
+import { clearPersonalCaches, clearPublicCaches } from '../utils/retention'
+import { invalidateSessionRequests } from '../utils/sessionState'
 import { useUpdateStore } from '../stores/update'
 import {
   clearAuthDownloads,
@@ -185,6 +190,7 @@ const themeOptions = [
 ]
 
 const toast = ref('')
+const clearing = ref(false)
 const senrenSound = ref(isSenrenSoundEnabled())
 const senrenCharacters = SENREN_CHARACTERS
 const disclaimerOpen = ref(false)
@@ -264,9 +270,10 @@ function askWithdrawPrivacy() {
 async function runConfirm() {
   const action = confirm.value?.action
   confirm.value = null
-  if (!action) return
+  if (!action || clearing.value) return
+  clearing.value = true
   try {
-    await auth.logout()
+    let cleared = await auth.logout()
     if (action === 'withdraw') {
       revokePrivacy()
       revokeBackgroundConsent()
@@ -274,35 +281,50 @@ async function runConfirm() {
       try {
         await setKeepAliveNative(false)
       } catch (error) {
-        // 撤回同意后即使原生取消失败也不阻断清除流程
+        cleared = false
       }
+      if (cleared === false) window.alert('部分本机数据或后台服务未能清理，请重试。')
       window.location.reload()
       return
     }
+    if (cleared === false) window.alert('部分本机个人数据未能清除，请重试。')
+    else showToast('已清除本机个人数据')
     router.replace('/login')
-    showToast('已清除本机个人数据')
   } catch (error) {
-    showToast(error?.message || '操作失败，请重试')
+    window.alert(error?.message || '操作失败，请重试')
+  } finally {
+    clearing.value = false
   }
 }
 
-// 清理范围：公开内容缓存 + 个人数据缓存 + 已下载附件/图片，不动登录态与主题
 async function clearCache() {
-  Object.keys(localStorage)
-    .filter(
-      (key) =>
-        key.startsWith('jiaowu.cache') ||
-        key.startsWith('jiaowu.portal.v1.') ||
-        key.startsWith('jiaowu.data.v1.')
-    )
-    .forEach((key) => localStorage.removeItem(key))
+  if (clearing.value) return
+  clearing.value = true
   try {
-    await Promise.all([clearAuthDownloads(), clearPublicDownloads()])
+    invalidateSessionRequests()
+    // 复用 reset 作废各业务的在途请求，仅恢复本次承诺保留的课表上下文。
+    const academic = useAcademicStore()
+    const { terms, currentTerm, schedule } = academic
+    academic.reset()
+    Object.assign(academic, { terms, currentTerm, schedule })
+    const tasks = {
+      公开内容: clearPublicCaches(),
+      个人缓存: clearPersonalCaches({ keepSnapshot: true }),
+      附件: clearAuthDownloads(),
+      图片: clearPublicDownloads()
+    }
+    const results = await Promise.allSettled(Object.values(tasks))
+    const failed = Object.keys(tasks).filter((_, i) => {
+      const result = results[i]
+      return result.status === 'rejected' || result.value === false
+    })
+    await refreshStorage()
+    showToast(failed.length ? `部分缓存未清除：${failed.join('、')}，请重试` : '已清除本地缓存')
   } catch (error) {
-    // 原生缓存清理失败不影响 localStorage 清理结果
+    showToast('清除缓存失败，请重试')
+  } finally {
+    clearing.value = false
   }
-  await refreshStorage()
-  showToast('已清除本地缓存')
 }
 
 function showAbout() {
